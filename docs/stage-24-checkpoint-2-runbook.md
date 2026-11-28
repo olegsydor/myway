@@ -1,11 +1,11 @@
 # MyWay · Stage 24 · Checkpoint 2
 
-[Звіт про реалізацію та перевірки](stage-24-checkpoint-2-report.md)
+[Звіт про реалізацію та перевірки CP2](stage-24-checkpoint-2-report.md) · [Звіт про приватне розгортання CP3](stage-24-checkpoint-3-report.md)
 
 **Ручне приймання Checkpoint 2 завершено.** Власник підтвердив на локальному
 production smoke виправлення довідників і порядку, а також Restore реального
-development-експорту. Live deployment і gate перед публічним доступом мають
-окреме погодження.
+development-експорту. Приватне розгортання CP3 прийнято 2026-11-28.
+Публічний доступ і реєстрація залишаються вимкненими.
 
 ## Локальне приймання
 
@@ -55,7 +55,7 @@ smoke down
 
 На VPS після окремого погодження використовуйте `/opt/myway/current` як шлях до активного checkout та `/etc/myway/production.env` як файл конфігурації, власник root, права 0600. Заповніть його за шаблоном `.env.production.example`. Одинарні лапки в Compose env-файлі зберігають пробіли й літеральні спецсимволи. Змінні shell мають пріоритет над env-файлом, тому команди запускаються зі службового середовища без однойменних експортів. Перевіряйте конфігурацію через `config --quiet`. Значення секретів доступні адміністраторам Docker через конфігурацію запущених контейнерів.
 
-Caddy термінує HTTPS і обслуговує статичну збірку React. Основний origin — `https://mywaygraph.com`. Задайте `CADDY_WWW_SITE=www.mywaygraph.com` після готовності DNS для www, щоб Caddy отримав сертифікат і перенаправляв шлях та query на основний origin. Поточне значення шаблону задає зарезервоване HTTP-ім'я з доменом `.invalid`. Caddy публікує TCP 80/443. API і PostgreSQL доступні через Docker-мережі, а PostgreSQL підключений лише до внутрішньої мережі БД. API виходить до Brevo через proxy-мережу. Uvicorn приймає forwarded-заголовки від `172.30.24.2`. Caddy формує їх із фактичного TCP peer, схеми та Host. Статична адреса зарезервована поза діапазоном динамічної видачі `172.30.24.128/25`. Proxy-мережа підтримує IPv4 та IPv6 для вхідних з’єднань, а від Caddy до Uvicorn використовується IPv4. [Docker port publishing](https://docs.docker.com/engine/network/port-publishing/) · [Caddy network addresses](https://caddyserver.com/docs/conventions#network-addresses)
+Caddy термінує HTTPS і обслуговує статичну збірку React. Основний origin — `https://mywaygraph.com`. Задайте `CADDY_WWW_SITE=www.mywaygraph.com` після готовності DNS для www, щоб Caddy отримав сертифікат і перенаправляв шлях та query на основний origin. Поточне значення шаблону задає зарезервоване HTTP-ім'я з доменом `.invalid`. Основний Compose-файл передбачає публікацію TCP 80/443 для публічного режиму. У CP3 ці mappings замінює приватний override. API і PostgreSQL доступні через Docker-мережі, а PostgreSQL підключений лише до внутрішньої мережі БД. API виходить до Brevo через proxy-мережу. Uvicorn приймає forwarded-заголовки від `172.30.24.2`. Caddy формує їх із фактичного TCP peer, схеми та Host. Статична адреса зарезервована поза діапазоном динамічної видачі `172.30.24.128/25`. Proxy-мережа підтримує IPv4 та IPv6 для вхідних з’єднань, а від Caddy до Uvicorn використовується IPv4. [Docker port publishing](https://docs.docker.com/engine/network/port-publishing/) · [Caddy network addresses](https://caddyserver.com/docs/conventions#network-addresses)
 
 Caddy, API й PostgreSQL мають початкові ліміти 256 MiB, 768 MiB і 1 GiB відповідно. API працює одним worker з пулом 5 і максимум 2 додатковими з'єднаннями. Значення обрано для CPX22 і слід уточнити за фактичними метриками. API readiness перевіряє наявність застосованої ревізії Alembic, а deployment gate перевіряє конкретний head релізу.
 
@@ -72,9 +72,118 @@ Caddy, API й PostgreSQL мають початкові ліміти 256 MiB, 768
 
 `myway_admin` — bootstrap superuser та ідентичність для backup через Unix socket усередині контейнера БД. `myway_migrate` володіє схемою `public` та створеними міграціями об'єктами. `myway_runtime` має CONNECT, USAGE схеми, SELECT/INSERT/UPDATE/DELETE таблиць і USAGE/SELECT послідовностей. Гранти автоматично поширюються на нові об'єкти власника схеми. Обидві прикладні ролі без superuser, CREATE ROLE або CREATE DB. Три паролі окремі. Bootstrap виконується лише на чистому volume. Якщо ініціалізація перервана, зупиніть запуск і перевірте ролі та схему перед відновленням. Ротація на існуючому volume потребує узгодженого ALTER ROLE та оновлення захищеного файлу.
 
+## Фактичне приватне розгортання CP3
+
+### Доставка релізу
+
+На операторській машині сформували архів із прийнятого коміту
+`b2feb554f5bcdeff48ddc236a31717a9f89a8e51` через `git archive` і передали його
+на `myway-01` через SCP. Доступ до GitHub на VPS для цього не потрібен. Для
+повторення беріть SHA саме погодженого коміту, наприклад:
+
+```sh
+release=b2feb554f5bcdeff48ddc236a31717a9f89a8e51
+git archive --format=tar --output=/tmp/myway-b2feb55.tar "$release"
+shasum -a 256 /tmp/myway-b2feb55.tar
+scp /tmp/myway-b2feb55.tar myway:/tmp/myway-b2feb55.tar
+```
+
+Для фактично доставленого архіву зафіксовано SHA-256
+`4e065120db1a62578865ce860f0c10261cc91c2bac084515112b6a723f96a847`. На VPS
+звірте `sha256sum` із контрольною сумою саме переданого файлу перед розпакуванням.
+Розпакуйте архів в окремий каталог `/opt/myway/releases/b2feb55`, зафіксуйте
+повний SHA в `RELEASE_SHA` і направте symlink `/opt/myway/current` на каталог
+цього релізу. Для наступного релізу збережіть попередній каталог і його image IDs
+для rollback. Зберігайте `/etc/myway/production.env` як `root:root`, `0600`,
+а `/var/backups/myway` як `root:root`, `0700`.
+
+### Запуск і приватний доступ
+
+На VPS під root працюйте з `/opt/myway/current`. Для приватного режиму
+`PUBLIC_ORIGIN=https://localhost:18443` і `CADDY_TLS_DIRECTIVE=tls internal`
+задаються в захищеному production env. Caddy слухає контейнерний порт
+`18443` через origin із явним портом. Початковий mapping на контейнерний
+`443` спричинив збій HTTPS. Файл `/etc/myway/compose.private.yml` з режимом
+`0600` замінює список портів, залишаючи їх на loopback:
+
+```yaml
+services:
+  caddy:
+    ports: !override
+      - "127.0.0.1:18080:80"
+      - "127.0.0.1:18443:18443"
+```
+
+Для приватного стека завжди передавайте override після основного файла.
+Використовуйте release lock із загальної процедури нижче. На чистій БД
+послідовність підготовки й запуску така:
+
+```sh
+cd /opt/myway/current
+prod() {
+  docker compose --project-name myway-prod --file docker-compose.prod.yml \
+    --file /etc/myway/compose.private.yml \
+    --env-file /etc/myway/production.env "$@"
+}
+prod config --quiet
+prod build api caddy
+prod up -d --wait db
+prod run --rm migrate
+prod run --rm migrate alembic current
+prod run --rm migrate alembic check
+prod up -d --wait --no-build api caddy
+prod ps
+```
+
+Перед запуском API звірте `a24a01e4b901 (head)` та
+`No new upgrade operations detected.` Для наявної БД спочатку застосуйте
+backup gate із загальної процедури. Під час CP3 після виправлення mapping
+пересоздали лише Caddy з наявним образом:
+
+```sh
+prod up -d --no-deps --no-build --force-recreate caddy
+```
+
+Експортуйте лише публічний сертифікат внутрішнього CA Caddy через погоджений SSH
+канал. Для перевірки на VPS і на робочій станції використовуйте цей сертифікат
+з `curl --cacert`. Для браузера використовуйте тимчасову довіру до цього CA
+на робочій станції. Локальний SSH tunnel відкривається так:
+
+```sh
+ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:18443:127.0.0.1:18443 myway
+```
+
+В іншій локальній оболонці:
+
+```sh
+curl --fail --silent --show-error --cacert ./caddy-ca.crt \
+  https://localhost:18443/api/health
+```
+
+Після підтвердження здоров’я PostgreSQL/API і loopback bind перевірте SPA,
+JSON 404 для невідомого API endpoint і браузерний доступ. У CP3 перший
+користувач зареєструвався через приватний доступ. Отримання Brevo verification
+та reset листів, logout і наступний login підтверджені. Після приймання
+`REGISTRATION_ENABLED=false` було встановлено у файлі та підтверджено в
+запущеному API. Для застосування зміни env до API використовуйте
+`prod up -d --wait --no-deps --no-build api`, потім звірте лише цю змінну
+через `prod exec -T api printenv REGISTRATION_ENABLED` і повторіть health check.
+
+### Перехід CP4
+
+Після погодження публічного запуску перевірте gates нижче. У вікні CP4
+перемкніть `PUBLIC_ORIGIN` на погоджений публічний HTTPS origin, приберіть
+`tls internal` і тимчасові bind/port overrides, після чого вилучіть
+`--file /etc/myway/compose.private.yml` з production invocation. Застосуйте
+конфігурацію API і Caddy разом, щоб origin збігався на обох сервісах.
+Перевірте фінальні bindings, публічний сертифікат, health, маршрути й
+`REGISTRATION_ENABLED=false`. Після підтвердження публічного TLS видаліть
+тимчасову довіру до внутрішнього CA Caddy з робочої станції. Стан DNS і
+приватного стека до погодженого вікна CP4 зберігається.
+
 ## Порядок deployment після погодження
 
-Виконуйте під root у /opt/myway/current. Звірте Git SHA з прийнятим релізом на основі `f7c54eb95d29c8e7928a64a3783e27f6bab7cdc0`, перевірте чистий checkout і запишіть попередній тег/ID. На етапі першої перевірки обмежте доступ до Caddy через loopback bind і використовуйте окремі налаштування TLS для локального приймання. Публічне відкриття прив'язане до gate нижче.
+Виконуйте під root у `/opt/myway/current`. Звірте прийнятий Git SHA з `RELEASE_SHA` артефакту і запишіть попередній тег/ID. Для чинного приватного стека використовуйте функцію `prod` з розділу CP3, яка додає приватний override. Приклад нижче використовує основний Compose-файл для погодженого публічного режиму. На етапі першої перевірки обмежте доступ до Caddy через loopback bind і використовуйте окремі налаштування TLS для локального приймання. Публічне відкриття прив'язане до gate нижче.
 
 ```sh
 set -eu
@@ -134,7 +243,7 @@ systemd-analyze calendar '*-*-* 03:30:00 UTC'
 
 ## Gate перед публічним доступом
 
-Потрібні незалежна перевірка SSH fingerprint, firewall і зовнішніх портів IPv4/IPv6, погодження website DNS/TLS, тест відновлення provider backup та підготовлений off-host процес, app-level доставка через Brevo з перевіркою SMTP allowlist і проходженням SPF/DKIM/DMARC, перевірка метрик і сценарію рестарту на CPX22. Зберігайте `REGISTRATION_ENABLED=false` під час prelaunch і погодьте активацію реєстрації окремо. Автоматизацію off-host backup відкладено до CP5.
+Потрібні незалежна перевірка SSH fingerprint, firewall і зовнішніх портів IPv4/IPv6, погодження website DNS/TLS, тест відновлення provider backup та підготовлений off-host процес, перевірка SMTP allowlist і SPF/DKIM/DMARC (отримання листів MyWay через Brevo підтверджено в CP3), перевірка метрик і сценарію рестарту на CPX22. Зберігайте `REGISTRATION_ENABLED=false` під час prelaunch і погодьте активацію реєстрації окремо. Автоматизацію off-host backup відкладено до CP5. Решта відкритих пунктів безпеки та експлуатації наведена у [звіті CP3](stage-24-checkpoint-3-report.md#remaining-infrastructure-and-security-gates).
 
 ## Повторне ручне приймання довідників
 
