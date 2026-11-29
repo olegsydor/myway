@@ -70,7 +70,7 @@ Caddy, API й PostgreSQL мають початкові ліміти 256 MiB, 768
 
 Зберігайте immutable release tag і ID зібраних образів. Використовуйте унікальний тег на реліз, наприклад прийнятий SHA. Тримайте локальну копію попередньої пари образів і її Compose/Caddy-конфігурації.
 
-`myway_admin` — bootstrap superuser та ідентичність для backup через Unix socket усередині контейнера БД. `myway_migrate` володіє схемою `public` та створеними міграціями об'єктами. `myway_runtime` має CONNECT, USAGE схеми, SELECT/INSERT/UPDATE/DELETE таблиць і USAGE/SELECT послідовностей. Гранти автоматично поширюються на нові об'єкти власника схеми. Обидві прикладні ролі без superuser, CREATE ROLE або CREATE DB. Три паролі окремі. Bootstrap виконується лише на чистому volume. Якщо ініціалізація перервана, зупиніть запуск і перевірте ролі та схему перед відновленням. Ротація на існуючому volume потребує узгодженого ALTER ROLE та оновлення захищеного файлу.
+`myway_admin` — bootstrap superuser та ідентичність для backup через Unix socket усередині контейнера БД. `myway_migrate` володіє схемою `public` та створеними міграціями об'єктами. `myway_runtime` має CONNECT, USAGE схеми та явні права на таблиці й послідовності за [контрактом ACL](stage-24-cp4-1-4-database-acl.md). Обидві прикладні ролі без superuser, CREATE ROLE або CREATE DB. Три паролі окремі. Bootstrap виконується лише на чистому volume. Якщо ініціалізація перервана, зупиніть запуск і перевірте ролі та схему перед відновленням. Ротація на існуючому volume потребує узгодженого ALTER ROLE та оновлення захищеного файлу.
 
 ## Фактичне приватне розгортання CP3
 
@@ -217,12 +217,12 @@ python3 scripts/backup_restore.py restore-test "${ARCHIVE:?Set the verified back
   --postgres-image "$(prod config --images db)"
 ```
 
-Для нової, порожньої БД почніть із `prod up -d --wait db`. Виконайте one-shot міграцію один раз у цьому release-вікні. Звичайний старт API не запускає Alembic. Lock також спільний із systemd maintenance. Перевірте вихід `alembic current` і продовжуйте лише після підтвердження `a24a01e4b901 (head)` для цього релізу.
+Для нової, порожньої БД почніть із `prod up -d --wait db`. Виконайте one-shot міграцію один раз у цьому release-вікні. Звичайний старт API не запускає Alembic. Lock також спільний із systemd maintenance. Перевірте вихід `alembic current` і продовжуйте лише після підтвердження `a24b01e4b901 (head)` для цього релізу.
 
 ```sh
 prod run --rm migrate
 revision=$(prod run --rm migrate alembic current)
-printf '%s\n' "$revision" | grep -Fx 'a24a01e4b901 (head)'
+printf '%s\n' "$revision" | grep -Fx 'a24b01e4b901 (head)'
 prod up -d --wait --no-build api caddy
 prod ps
 curl --fail --silent --show-error https://mywaygraph.com/api/health

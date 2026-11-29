@@ -15,7 +15,7 @@ from app.core.config import get_settings
 from tests.test_auth_lifecycle import real_clients, signup
 
 PREVIOUS_HEAD = "a22a01e4b901"
-HEAD = "a24a01e4b901"
+HEAD = "a24b01e4b901"
 
 # The product dictionary in README and the original Stage 2 documentation.
 STANDARD_NODES = {

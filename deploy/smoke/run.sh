@@ -1,6 +1,8 @@
 #!/bin/sh
 # Run from a local Docker host with no other stack using 172.30.24.0/24.
 set -eu
+mode=${1:-clean}
+case "$mode" in clean|existing) ;; *) echo "Usage: $0 [clean|existing]" >&2; exit 2 ;; esac
 cd "$(dirname "$0")/../.."
 umask 077
 work=$(mktemp -d "${TMPDIR:-/tmp}/myway-cp2.XXXXXX")
@@ -81,9 +83,15 @@ docker run --rm --network none -e PUBLIC_ORIGIN=https://mywaygraph.com \
     -e CADDY_WWW_SITE=www.mywaygraph.com "myway/edge:$project" \
     caddy validate --config /etc/caddy/Caddyfile
 compose up -d --wait db smtp
-compose run --rm migrate
-compose run --rm migrate
-test "$(sql 'SELECT version_num FROM alembic_version')" = a24a01e4b901
+if [ "$mode" = existing ]; then
+    # Reproduce the accepted CP3 bootstrap on a disposable volume.
+    sql "ALTER DEFAULT PRIVILEGES FOR ROLE myway_migrate IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO myway_runtime;
+         ALTER DEFAULT PRIVILEGES FOR ROLE myway_migrate IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO myway_runtime;"
+    compose run --rm migrate alembic upgrade a24a01e4b901
+    test "$(sql "SELECT has_table_privilege('myway_runtime', 'public.alembic_version', 'UPDATE')")" = t
+else
+    compose run --rm migrate
+fi
 test "$(sql "SELECT count(*) FROM pg_roles WHERE rolname IN ('myway_runtime','myway_migrate') AND NOT (rolsuper OR rolcreatedb OR rolcreaterole OR rolreplication)")" = 2
 test "$(sql "SELECT has_schema_privilege('myway_runtime', 'public', 'CREATE')")" = f
 compose up -d --wait --no-build api caddy
@@ -96,6 +104,27 @@ do
     sleep 1
 done
 check prelaunch
+if [ "$mode" = existing ]; then
+    (export REGISTRATION_ENABLED=true; compose up -d --wait --no-build api)
+    check lifecycle
+    before=$(sql "SELECT id, email_normalized FROM users ORDER BY id")
+    compose stop caddy api
+    compose run --rm migrate
+    test "$(sql "SELECT id, email_normalized FROM users ORDER BY id")" = "$before"
+    compose run --rm migrate alembic downgrade a24a01e4b901
+    test "$(sql "SELECT has_table_privilege('myway_runtime', 'public.alembic_version', 'UPDATE')")" = t
+    compose run --rm migrate
+    compose up -d --wait --no-build api caddy
+fi
+compose run --rm migrate
+test "$(sql 'SELECT version_num FROM alembic_version')" = a24b01e4b901
+sql "SET ROLE myway_migrate; CREATE TABLE public.acl_internal_probe (id int); CREATE SEQUENCE public.acl_internal_seq;"
+# Simulate ACL loss on an already-stamped restore and prove reconciliation is repeatable.
+sql "REVOKE SELECT ON public.node_types FROM myway_runtime"
+compose run --rm migrate python -m app.commands.database_acl
+compose run --rm migrate python -m app.commands.database_acl
+compose exec -T api python - < deploy/smoke/database_acl.py
+sql "DROP TABLE public.acl_internal_probe; DROP SEQUENCE public.acl_internal_seq;"
 
 for service in api db; do
     container=$(compose ps -q "$service")
@@ -106,14 +135,27 @@ if compose exec -T caddy getent hosts db; then
     exit 1
 fi
 
-(export REGISTRATION_ENABLED=true; compose up -d --wait --no-build api)
-check lifecycle
-compose up -d --wait --no-build api
+if [ "$mode" = clean ]; then
+    (export REGISTRATION_ENABLED=true; compose up -d --wait --no-build api)
+    check lifecycle
+    compose up -d --wait --no-build api
+fi
+compose exec -T api python - refresh < deploy/smoke/database_acl.py
 # Expire only this synthetic account's mail cooldown so the reset can run immediately.
 sql "DELETE FROM auth_rate_limits WHERE key=encode(sha256(convert_to('mail:cooldown:cp2-a@example.com', 'UTF8')), 'hex')"
 check reset
 owner_id=$(sql "SELECT id FROM users WHERE email_normalized='cp2-a@example.com'")
 compose exec -T api python -m app.commands.auth grant-pro "$owner_id" --source manual
+compose exec -T api python -m app.commands.auth list-entitlements "$owner_id"
+grant_id=$(sql "SELECT id FROM entitlement_grants WHERE user_id=$owner_id")
+compose exec -T api python -m app.commands.auth revoke-pro "$grant_id"
+test "$(sql "SELECT revoked_at IS NOT NULL FROM entitlement_grants WHERE id=$grant_id")" = t
+compose exec -T api python -m app.commands.auth grant-pro "$owner_id" --source manual
+other_id=$(sql "SELECT id FROM users WHERE email_normalized='cp2-b@example.com'")
+# A revoked grant exercises the purge FK without changing this account's effective plan.
+compose exec -T api python -m app.commands.auth grant-pro "$other_id" --source manual
+other_grant=$(sql "SELECT id FROM entitlement_grants WHERE user_id=$other_id")
+compose exec -T api python -m app.commands.auth revoke-pro "$other_grant"
 check workspace --plan pro
 
 # These containers present distinct TCP peers to Caddy. The 11th attempt from the first
@@ -134,6 +176,7 @@ test "$(sql "SELECT count(*) FROM users WHERE email_normalized IN ('cp2-a@exampl
 sql "UPDATE users SET deletion_due_at=now()-interval '1 second' WHERE email_normalized='cp2-b@example.com'"
 compose exec -T api python -m app.commands.auth purge-deleted-accounts
 test "$(sql "SELECT count(*) FROM users WHERE email_normalized='cp2-b@example.com'")" = 0
+test "$(sql "SELECT count(*) FROM entitlement_grants WHERE user_id=$other_id")" = 0
 test "$(sql "SELECT count(*) FROM users WHERE email_normalized='cp2-a@example.com' AND deletion_due_at>now()")" = 1
 sql "UPDATE users SET deletion_due_at=NULL WHERE email_normalized='cp2-a@example.com'"
 

@@ -79,7 +79,7 @@ async def test_clean_and_legacy_migrations():
             )
             await connection.execute('DELETE FROM users WHERE id=$1', grant_owner)
             assert await connection.fetchval('SELECT count(*) FROM entitlement_grants') == 0
-            assert await connection.fetchval('SELECT version_num FROM alembic_version')=='a24a01e4b901'
+            assert await connection.fetchval('SELECT version_num FROM alembic_version')=='a24b01e4b901'
             if scenario=='legacy':
                 for table,rows in before.items():
                     if table == 'layouts':

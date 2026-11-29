@@ -30,9 +30,9 @@ class Client:
             HTTPCookieProcessor(CookieJar()),
         )
 
-    def request(self, path, expected, *, data=None, headers=None):
+    def request(self, path, expected, *, data=None, headers=None, method=None):
         payload = None if data is None else data if isinstance(data, bytes) else json.dumps(data).encode()
-        request = Request(self.base_url + path, data=payload, headers={
+        request = Request(self.base_url + path, data=payload, method=method, headers={
             "Origin": ORIGIN,
             "X-CSRF-Token": self.csrf_token,
             "Content-Type": "application/json",
@@ -138,9 +138,17 @@ def workspace(a, b, plan):
     assert (knows["code"], knows["name"]) == ("knows", "Knows")
     node, _ = a.request("/api/nodes", 201, data={"display_name": NODE_NAME, "node_type_id": person["id"]})
     other, _ = a.request("/api/nodes", 201, data={"display_name": "CP2 other person", "node_type_id": person["id"]})
+    edge, _ = a.request("/api/edges", 201, data={
+        "source_node_id": node["id"], "target_node_id": other["id"], "edge_type_id": knows["id"],
+    })
+    a.request(f"/api/nodes/{node['id']}", 200, method="PATCH", data={"description": "ACL update"})
+    a.request(f"/api/edges/{edge['id']}", 200, method="PATCH", data={"description": "ACL update"})
+    a.request(f"/api/edges/{edge['id']}", 204, method="DELETE", data={})
     a.request("/api/edges", 201, data={
         "source_node_id": node["id"], "target_node_id": other["id"], "edge_type_id": knows["id"],
     })
+    spare, _ = a.request("/api/nodes", 201, data={"display_name": "Disposable third node", "node_type_id": person["id"]})
+    a.request(f"/api/nodes/{spare['id']}", 204, method="DELETE", data={})
     layout, _ = a.request("/api/layouts", 201, data={
         "name": "CP2 layout",
         "positions": [
@@ -150,6 +158,15 @@ def workspace(a, b, plan):
         "annotations": [{"id": ANNOTATION_ID, "kind": "text", "x": 1, "y": 2,
                          "text": "CP2 annotation", "color": "gray", "size": "medium"}],
     })
+    a.request(f"/api/layouts/{layout['id']}/positions", 200, method="PUT", data={"positions": layout["positions"]})
+    a.request(f"/api/layouts/{layout['id']}/workspace", 200, method="PUT", data={
+        "positions": layout["positions"], "annotations": layout["annotations"],
+    })
+    spare_layout, _ = a.request("/api/layouts", 201, data={
+        "name": "Disposable layout", "positions": layout["positions"],
+    })
+    a.request(f"/api/layouts/{spare_layout['id']}", 200, method="PATCH", data={"name": "Renamed disposable layout"})
+    a.request(f"/api/layouts/{spare_layout['id']}", 204, method="DELETE", data={})
     b.request(f"/api/nodes/{node['id']}", 404)
     b.request(f"/api/layouts/{layout['id']}", 404)
     assert not b.request("/api/graph", 200)[0]["nodes"]
@@ -164,6 +181,13 @@ def workspace(a, b, plan):
     restored, _ = b.request("/api/export", 200)
     assert {record["type"] for record in restored["nodes"]} == {"person"}
     assert {record["type"] for record in restored["edges"]} == {"knows"}
+    invalid = json.loads(json.dumps(snapshot))
+    invalid["nodes"][0]["type"] = "unsupported_acl_fixture_type"
+    b.request("/api/restore?confirmed=true", 422, data=invalid)
+    after, _ = b.request("/api/export", 200)
+    assert {k: v for k, v in restored.items() if k != "exported_at"} == {
+        k: v for k, v in after.items() if k != "exported_at"
+    }
     snapshot_bytes = json.dumps(snapshot).encode()
     exact = snapshot_bytes.ljust(64 * 1024 * 1024, b" ")
     a.request("/api/restore/preview", 200, data=exact)
