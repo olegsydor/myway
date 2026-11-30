@@ -1,9 +1,11 @@
 # Stage 24 · CP4.1.5 · Production database authentication
 
-Baseline `3a10aeb493cb0cc7b154f16679567c075ec0c0bb`. Current deployed
-release `05539d21e0b28c806f759dc30b27cdf85e4c2772`. PostgreSQL 17.12 and Alembic
-`a24b01e4b901`. This is the local implementation and proposed rollout.
-The [CP4.1.4 ACL contract](stage-24-cp4-1-4-database-acl.md) still applies.
+**Status:** Successfully deployed and manually accepted on 2026-11-30.
+
+Implementation baseline `3a10aeb493cb0cc7b154f16679567c075ec0c0bb`. Previous
+production release `05539d21e0b28c806f759dc30b27cdf85e4c2772`. Deployed release
+`4c1ae7b6ac498e7fd71ed97bb76197350909e166`. PostgreSQL 17.12 and Alembic
+`a24b01e4b901`. The [CP4.1.4 ACL contract](stage-24-cp4-1-4-database-acl.md) still applies.
 
 ## Authentication contract
 
@@ -151,16 +153,184 @@ copies. The pinned database image reported PostgreSQL 17.12.
 | Full backend regression | **192/192 passed**. |
 | Full frontend regression | macOS **302/302**. Linux amd64 **301/302**, reproducing the known baseline failure at `applicationMenu.test.ts:105`. Build and lint passed on both platforms with 14 existing lint warnings. |
 
-Production cutover and production replication inventory are pending approval.
+The production cutover and replication preflight are recorded below.
 The existing password verifiers and role boundaries were kept. The password-file
 helper supports colons and backslashes and rejects CR/LF fields, which cannot
 be represented safely in this passfile format. A force-killed client can leave
 a protected temporary file until the container is removed, so use graceful
 shutdown or remove the container before disposing of the test environment.
 
-Proposed commit scope is the twelve files in the inventory above. No migrations,
+The implementation commit contains the twelve files in the inventory above. No migrations,
 ACL contract changes, application API changes, or frontend changes are included.
 
 ```text
 Require SCRAM for production PostgreSQL connections
 ```
+
+## Production Deployment and Acceptance
+
+The following records the supplied operator results from 2026-11-30. Production
+used PostgreSQL 17.12 and remained at Alembic head `a24b01e4b901`. The deployment
+introduced no migrations and found no schema drift. Registration and public
+access remained disabled.
+
+### Preflight
+
+- Verified production health and available host resources, and acquired the release lock.
+- Confirmed PostgreSQL OS-level administrative recovery, independent Hetzner console access, and a fresh administrator connection over the existing SCRAM path.
+- Confirmed zero active replication connections, zero replication slots, and no WAL receiver. PostgreSQL was out of recovery.
+- Confirmed no MyWay maintenance timers and no required physical replication consumers under the current architecture.
+
+### Release delivery
+
+The release archive SHA-256 matched on Mac and Hetzner.
+
+`1043622e98ff1b82e25ec764b1ed6308e995c5d83381564e7f005ec2d197a7d3`
+
+Candidate Compose configuration validation and the image build passed.
+Both images were built for `linux/amd64`.
+
+| Image | Production image ID |
+| --- | --- |
+| Backend | `sha256:796ea3dba6f398987a64c4d827e37b240460b2b4af6bbfef02dca6be4b016522` |
+| Caddy | `sha256:d1b22313b6cd591efc090613821543791b51ed41282f3208722ecc788445adc6` |
+
+### Pre-upgrade recovery point
+
+The production backup directory was:
+
+`/var/backups/myway/pre-upgrade-4c1ae7b-20261130T143414Z/database-backup/myway-20261130T143423Z-9a85658b76d34e038a46afd2b1c146a2`
+
+The archive measured **50,058 bytes**. Directory mode was `0700` and file
+mode was `0600`. Independent SHA-256 verification, the isolated
+transactional restore, and temporary container cleanup all passed.
+
+The original HBA was preserved on the host and inside the persistent database
+volume. Its SHA-256 was:
+
+`af0fdb739b67d1a552cd82c19311b813e753d4f651a61e6b563f48b55dca5e74`
+
+A production environment backup was retained with mode `0600`.
+
+### HBA cutover
+
+The candidate passfile helper worked with production credentials before cutover.
+Atomic replacement and reload both passed. The replacement was owned by
+`postgres:postgres` with mode `0600`. PostgreSQL parsed four rules, with
+zero parse errors and zero trust rules. Configuration load time was
+**2026-11-30 14:56:39 UTC**. The same authenticated administrator session
+(backend PID `393890`) remained connected throughout cutover.
+
+Hardened HBA SHA-256:
+
+`0132608758601bd56e080f9e5f4450a93bdb90d8001d73d0c1c04d9e8a0a104e`
+
+Each of the four endpoints passed valid authentication, passwordless rejection,
+incorrect-password rejection, and physical replication rejection.
+**Pre-recreation authentication: 16/16 passed.**
+
+### PostgreSQL container recreation
+
+API and Caddy stopped gracefully with exit code 0. PostgreSQL was recreated
+on **2026-11-30 at 15:09:44 UTC**.
+
+| Container | ID |
+| --- | --- |
+| Previous PostgreSQL | `5466e514ef580e6d2a4083e3e720f3140e5e19334faf4b894383e4fc01eef276` |
+| New PostgreSQL | `b3b02bd38053620baf9e3f6f83e728f79b6bb24d7dd4e86381a40081510d8b51` |
+
+PostgreSQL detected the existing database directory and skipped initialization.
+It started with the new release bind mounts on the same persistent volume,
+`myway-prod_postgres_data`, whose creation timestamp was still
+**2026-11-28 19:46:27 UTC**. The database port remained unpublished.
+The hardened HBA checksum, permissions, and policy matched their
+pre-recreation values.
+
+**Post-recreation authentication: 16/16 passed. Combined production
+administrator authentication: 32/32 passed.**
+
+### Data and ACL preservation
+
+| Table | Row count before and after recreation |
+| --- | ---: |
+| `alembic_version` | 1 |
+| `auth_action_tokens` | 2 |
+| `auth_rate_limits` | 15 |
+| `auth_sessions` | 5 |
+| `edges` | 2 |
+| `edge_types` | 11 |
+| `entitlement_grants` | 0 |
+| `layout_annotations` | 0 |
+| `layout_node_positions` | 3 |
+| `layouts` | 1 |
+| `nodes` | 3 |
+| `node_types` | 8 |
+| `users` | 1 |
+
+All 13 row counts matched. This establishes row-count preservation. A
+complete row-by-row content comparison was not supplied.
+
+### Post-recreation ACL verification — PASS
+
+- All three database role attributes matched the accepted baseline. All 13
+  application tables and all nine sequences remained owned by `myway_migrate`.
+- All 13 runtime table privilege sets matched the CP4.1.4 contract.
+  Column-level UPDATE on `entitlement_grants` was limited to `revoked_at`.
+- Runtime USAGE was granted on exactly six sequences:
+  - `auth_action_tokens_id_seq`
+  - `auth_sessions_id_seq`
+  - `edges_id_seq`
+  - `layouts_id_seq`
+  - `nodes_id_seq`
+  - `users_id_seq`
+- Runtime had no privileges on the remaining three sequences and no SELECT
+  or UPDATE privileges on any sequence. There were zero default ACL entries.
+- Runtime database CONNECT and public schema USAGE were both true. Database
+  CREATE and public schema CREATE were both false.
+
+### Post-recreation migration and runtime authentication — PASS
+
+`alembic current` returned `a24b01e4b901 (head)`, and `alembic check` reported
+`No new upgrade operations detected.` A fresh connection authenticated as
+`myway_runtime`. No migrations were executed.
+
+### Application activation — PASS
+
+API and Caddy started successfully on release
+`4c1ae7b6ac498e7fd71ed97bb76197350909e166`. PostgreSQL container identity
+was unchanged during application startup. Production health returned
+`{"status":"ok","environment":"production","database":"ok"}`.
+Registration and public access remained disabled.
+
+### Post-upgrade authenticated backup and restore — PASS
+
+The backup directory was
+`/var/backups/myway/post-upgrade-4c1ae7b-20261130T152725Z/database-backup/myway-20261130T152731Z-359bb20dd5704c66a3b80f52350f5a9f`.
+
+The archive measured **50,058 bytes**. Directory mode was `0700` and file
+mode was `0600`. SHA-256 verification, authenticated backup under the
+SCRAM-only production HBA, and isolated transactional restore all passed.
+The isolated PostgreSQL container was removed, and the post-restore
+production health check passed.
+
+### Operator CLI — PASS
+
+`python -m app.commands.auth list-entitlements 2` succeeded and returned
+an empty grants list.
+
+### Manual functional acceptance — 10/10 PASS
+
+The product owner confirmed all ten scenarios.
+
+1. Login.
+2. Existing graph loading.
+3. Node creation, editing and deletion.
+4. Edge creation, editing and deletion.
+5. Node positioning, Save and reload.
+6. Annotation creation, editing and deletion.
+7. Layout creation and switching.
+8. JSON Export.
+9. Logout and subsequent Login.
+10. Restore / Replace from a verified JSON snapshot.
+
+Production rollback was prepared and did not need to be invoked.
