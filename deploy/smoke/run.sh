@@ -10,7 +10,11 @@ project=$(basename "$work" | tr '[:upper:]' '[:lower:]' | tr '.' '-')
 env_file="$work/smoke.env"
 origin=https://localhost:18443
 
+legacy_db=false
+if [ "$mode" = existing ]; then legacy_db=true; fi
+
 compose() {
+    if [ "$legacy_db" = true ]; then set -- --file deploy/smoke/legacy-db.yml "$@"; fi
     docker compose --project-name "$project" --file docker-compose.prod.yml \
         --file deploy/smoke/compose.yml --env-file "$env_file" "$@"
 }
@@ -35,7 +39,7 @@ PUBLIC_ORIGIN=$origin
 MYWAY_HTTP_BIND=127.0.0.1:18080
 MYWAY_HTTPS_BIND=127.0.0.1:18443
 CADDY_TLS_DIRECTIVE=tls internal
-POSTGRES_ADMIN_PASSWORD='dummy admin @ : / % #'
+POSTGRES_ADMIN_PASSWORD='dummy admin @ : / % # \\ escaped'
 POSTGRES_MIGRATION_PASSWORD='dummy migrator @ : / % #'
 POSTGRES_PASSWORD='dummy runtime @ : / % #'
 AUTH_SECRET='cp2-local-synthetic-secret-only-0123456789abc'
@@ -61,9 +65,7 @@ check() {
     python3 deploy/smoke/check.py "$@" --ca "$work/caddy-ca.crt" --mail "$work/mail"
 }
 
-sql() {
-    compose exec -T db sh -ec 'psql -XAt -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "$1"' sh "$1"
-}
+. deploy/smoke/database-auth.sh
 
 compose config --quiet
 compose build api caddy
@@ -118,6 +120,8 @@ if [ "$mode" = existing ]; then
 fi
 compose run --rm migrate
 test "$(sql 'SELECT version_num FROM alembic_version')" = a24b01e4b901
+if [ "$mode" = existing ]; then transition_hba; else check_hardened_hba; fi
+compose run --rm --no-deps migrate alembic current
 sql "SET ROLE myway_migrate; CREATE TABLE public.acl_internal_probe (id int); CREATE SEQUENCE public.acl_internal_seq;"
 # Simulate ACL loss on an already-stamped restore and prove reconciliation is repeatable.
 sql "REVOKE SELECT ON public.node_types FROM myway_runtime"
@@ -182,7 +186,9 @@ sql "UPDATE users SET deletion_due_at=NULL WHERE email_normalized='cp2-a@example
 
 compose stop db
 test "$(curl -sS --cacert "$work/caddy-ca.crt" -o /dev/null -w '%{http_code}' "$origin/api/health")" = 503
+legacy_db=false
 compose up -d --wait --force-recreate db
+check_hardened_hba
 compose up -d --wait --force-recreate --no-build api caddy
 check persist
 

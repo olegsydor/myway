@@ -8,7 +8,7 @@ from pathlib import Path
 import sys
 import tempfile
 
-from backup_restore import BackupError, DRILL_DB, create_backup, disposable_postgres, restored_database, run
+from backup_restore import BackupError, DRILL_DB, DRILL_PASSWORD, create_backup, disposable_postgres, restored_database, run
 
 
 SOURCE_DB = "myway_backup_source"
@@ -18,10 +18,11 @@ def api(container, database, image, *command, stdin=None):
     return run([
         "docker", "run", "--rm", "-i", "--pull=never", "--network", f"container:{container}",
         "--env", f"POSTGRES_DB={database}", "--env", "POSTGRES_USER=postgres",
-        "--env", "POSTGRES_PASSWORD=drill-only", "--env", "POSTGRES_HOST=127.0.0.1",
+        "--env", "POSTGRES_PASSWORD", "--env", "POSTGRES_HOST=127.0.0.1",
         "--env", "APP_ENV=test", "--env", "MAIL_MODE=file",
         image, *command,
-    ], step=f"Isolated application check ({command[-1]})", stdin=stdin, fixture_diagnostics=True)
+    ], step=f"Isolated application check ({command[-1]})", stdin=stdin, fixture_diagnostics=True,
+       env={**os.environ, "POSTGRES_PASSWORD": DRILL_PASSWORD})
 
 
 def require(condition, message):

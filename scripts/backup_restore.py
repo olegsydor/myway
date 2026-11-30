@@ -20,23 +20,18 @@ from uuid import uuid4
 ROOT = Path(__file__).resolve().parents[1]
 IMAGE = "postgres:17"
 DRILL_DB = "myway_restore_test"
-DB_TOOLS = """
-set -eu
-unset PGHOST PGHOSTADDR PGPORT PGDATABASE PGUSER PGSERVICE PGOPTIONS PGPASSFILE
-export PGCONNECT_TIMEOUT=10
-export PGPASSWORD="$POSTGRES_PASSWORD"
-exec "$@" --no-password --host=/var/run/postgresql --username="$POSTGRES_USER" --dbname="$POSTGRES_DB"
-"""
+DRILL_PASSWORD = "drill-only"
+DB_TOOLS = (ROOT / "deploy/db-client.sh").read_text()
 
 
 class BackupError(Exception):
     pass
 
 
-def run(command, *, step, stdin=None, stdout=subprocess.PIPE, cwd=None, strict_stderr=False, fixture_diagnostics=False):
+def run(command, *, step, stdin=None, stdout=subprocess.PIPE, cwd=None, strict_stderr=False, fixture_diagnostics=False, env=None):
     result = subprocess.run(
         command, stdin=stdin if stdin is not None else subprocess.DEVNULL,
-        stdout=stdout, stderr=subprocess.PIPE, cwd=cwd, check=False,
+        stdout=stdout, stderr=subprocess.PIPE, cwd=cwd, check=False, env=env,
     )
     if result.returncode:
         reason = ""
@@ -149,9 +144,11 @@ def disposable_postgres(database=DRILL_DB, *, image=IMAGE):
     container = run([
         "docker", "run", "--detach", "--rm", "--pull=never", "--name", name,
         "--network=none", "--tmpfs=/var/lib/postgresql/data",
-        "--env", "POSTGRES_USER=postgres", "--env", f"POSTGRES_DB={database}", "--env", "POSTGRES_PASSWORD=drill-only",
+        "--env", "POSTGRES_USER=postgres", "--env", f"POSTGRES_DB={database}", "--env", "POSTGRES_PASSWORD",
+        "--env", "POSTGRES_INITDB_ARGS=--auth-local=scram-sha-256 --auth-host=scram-sha-256",
+        "--env", "POSTGRES_HOST_AUTH_METHOD=scram-sha-256",
         image,
-    ], step="Start isolated PostgreSQL").decode().strip()
+    ], step="Start isolated PostgreSQL", env={**os.environ, "POSTGRES_PASSWORD": DRILL_PASSWORD}).decode().strip()
     try:
         deadline = time.monotonic() + 60
         while subprocess.run(
@@ -170,12 +167,10 @@ def disposable_postgres(database=DRILL_DB, *, image=IMAGE):
 def restored_database(directory, *, image=IMAGE):
     # Check bytes before creating a target. There is no destination argument.
     with verified_archive(directory) as dump, disposable_postgres(image=image) as container:
-        run([
-            "docker", "exec", "-i", container, "pg_restore",
-            "--host=/var/run/postgresql", "--username=postgres", f"--dbname={DRILL_DB}",
-            "--no-password", "--no-owner", "--no-privileges", "--no-tablespaces",
-            "--single-transaction", "--exit-on-error",
-        ], step="Restore into isolated PostgreSQL", stdin=dump, strict_stderr=True)
+        prefix = ["docker", "exec", "-i", container]
+        run(database_command(prefix, "pg_restore", "--no-owner", "--no-privileges",
+                             "--no-tablespaces", "--single-transaction", "--exit-on-error"),
+            step="Restore into isolated PostgreSQL", stdin=dump, strict_stderr=True)
         yield container
 
 

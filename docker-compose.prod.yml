@@ -37,6 +37,8 @@ services:
     environment:
       POSTGRES_DB: myway
       POSTGRES_USER: myway_admin
+      POSTGRES_INITDB_ARGS: --auth-local=scram-sha-256 --auth-host=scram-sha-256
+      POSTGRES_HOST_AUTH_METHOD: scram-sha-256
       POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?Set POSTGRES_ADMIN_PASSWORD}
       POSTGRES_MIGRATION_PASSWORD: ${POSTGRES_MIGRATION_PASSWORD:?Set POSTGRES_MIGRATION_PASSWORD}
       POSTGRES_RUNTIME_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
@@ -44,6 +46,9 @@ services:
       - postgres_data:/var/lib/postgresql/data
       - ./deploy/db-entrypoint.sh:/myway-db-entrypoint.sh:ro
       - ./deploy/init-db.sh:/docker-entrypoint-initdb.d/10-myway.sh:ro
+      - ./deploy/init-db-hba.sh:/docker-entrypoint-initdb.d/20-myway-hba.sh:ro
+      - ./deploy/install-db-hba.sh:/myway-install-db-hba.sh:ro
+      - ./deploy/pg_hba.conf:/myway-pg_hba.conf:ro
     networks: [database]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
