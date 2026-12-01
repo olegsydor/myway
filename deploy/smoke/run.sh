@@ -3,6 +3,10 @@
 set -eu
 mode=${1:-clean}
 case "$mode" in clean|existing) ;; *) echo "Usage: $0 [clean|existing]" >&2; exit 2 ;; esac
+if ! curl --version | grep -q '^Features:.* HTTP2'; then
+    echo "Production smoke requires curl with HTTP/2 support." >&2
+    exit 1
+fi
 cd "$(dirname "$0")/../.."
 umask 077
 work=$(mktemp -d "${TMPDIR:-/tmp}/myway-cp2.XXXXXX")
@@ -28,7 +32,7 @@ esac
 
 # Compose gives inherited variables precedence over its explicit env file.
 unset MYWAY_RELEASE SMOKE_DIR PUBLIC_ORIGIN MYWAY_HTTP_BIND MYWAY_HTTPS_BIND \
-    CADDY_TLS_DIRECTIVE CADDY_WWW_SITE POSTGRES_ADMIN_PASSWORD POSTGRES_MIGRATION_PASSWORD \
+    CADDY_TLS_DIRECTIVE CADDY_WWW_SITE MYWAY_HSTS_MAX_AGE POSTGRES_ADMIN_PASSWORD POSTGRES_MIGRATION_PASSWORD \
     POSTGRES_PASSWORD AUTH_SECRET SMTP_HOST SMTP_PORT SMTP_FROM SMTP_USERNAME SMTP_PASSWORD \
     REGISTRATION_ENABLED COMPOSE_PROFILES
 
@@ -52,6 +56,7 @@ ENV
 echo "Smoke project and release: $project"
 echo "Smoke evidence and synthetic backup: $work"
 finish() {
+    docker rm -fv "$project-public-headers" >/dev/null 2>&1 || true
     compose logs --no-color db api caddy smtp > "$work/services.log" || true
     compose down >/dev/null
 }
@@ -81,9 +86,39 @@ if grep -q 'replace-local-placeholder' "$work/rejected-config.log"; then
     echo "Production validation logged a placeholder credential value." >&2
     exit 1
 fi
-docker run --rm --network none -e PUBLIC_ORIGIN=https://mywaygraph.com \
-    -e CADDY_WWW_SITE=www.mywaygraph.com "myway/edge:$project" \
-    caddy validate --config /etc/caddy/Caddyfile
+compose config --format json | python3 deploy/caddy-preflight.py
+. deploy/smoke/hsts.sh
+
+# Use the real public hostnames through curl --connect-to and force local issuance.
+# Validate the unmodified production config above without network access.
+sed '1a\
+	local_certs
+' deploy/Caddyfile > "$work/Caddyfile.public"
+chmod 644 "$work/Caddyfile.public"
+for age in 300 31536000; do
+    docker run --rm --network none -e PUBLIC_ORIGIN=https://mywaygraph.com \
+        -e CADDY_WWW_SITE=www.mywaygraph.com -e MYWAY_HSTS_MAX_AGE="$age" \
+        "myway/edge:$project" caddy validate --config /etc/caddy/Caddyfile
+    public="$project-public-headers"
+    docker run -d --name "$public" -p 127.0.0.1::80 -p 127.0.0.1::443 \
+        -e PUBLIC_ORIGIN=https://mywaygraph.com -e CADDY_WWW_SITE=www.mywaygraph.com \
+        -e MYWAY_HSTS_MAX_AGE="$age" -v "$work/Caddyfile.public:/etc/caddy/Caddyfile:ro" \
+        "myway/edge:$project" >/dev/null
+    http_bind=$(docker port "$public" 80/tcp)
+    https_bind=$(docker port "$public" 443/tcp)
+    attempt=0
+    until docker exec "$public" cat /data/caddy/pki/authorities/local/root.crt > "$work/caddy-public-ca.crt" 2>/dev/null &&
+        curl --noproxy '*' --silent --fail --cacert "$work/caddy-public-ca.crt" \
+            --connect-to "mywaygraph.com:443:$https_bind" https://mywaygraph.com/ >/dev/null
+    do
+        attempt=$((attempt + 1))
+        test "$attempt" -lt 15
+        sleep 1
+    done
+    python3 deploy/smoke/check.py public-headers --ca "$work/caddy-public-ca.crt" \
+        --public-ports "${http_bind##*:}" "${https_bind##*:}" --hsts-age "$age"
+    docker rm -fv "$public" >/dev/null
+done
 compose up -d --wait db smtp
 if [ "$mode" = existing ]; then
     # Reproduce the accepted CP3 bootstrap on a disposable volume.
@@ -106,6 +141,8 @@ do
     sleep 1
 done
 check prelaunch
+check headers
+compose exec -T api python - < deploy/smoke/direct_headers.py
 if [ "$mode" = existing ]; then
     (export REGISTRATION_ENABLED=true; compose up -d --wait --no-build api)
     check lifecycle
@@ -161,6 +198,7 @@ compose exec -T api python -m app.commands.auth grant-pro "$other_id" --source m
 other_grant=$(sql "SELECT id FROM entitlement_grants WHERE user_id=$other_id")
 compose exec -T api python -m app.commands.auth revoke-pro "$other_grant"
 check workspace --plan pro
+check authenticated-headers
 
 # These containers present distinct TCP peers to Caddy. The 11th attempt from the first
 # peer must be throttled despite changing spoofed headers. The second peer gets its own bucket.
@@ -185,12 +223,15 @@ test "$(sql "SELECT count(*) FROM users WHERE email_normalized='cp2-a@example.co
 sql "UPDATE users SET deletion_due_at=NULL WHERE email_normalized='cp2-a@example.com'"
 
 compose stop db
-test "$(curl -sS --cacert "$work/caddy-ca.crt" -o /dev/null -w '%{http_code}' "$origin/api/health")" = 503
+check unavailable-db
 legacy_db=false
 compose up -d --wait --force-recreate db
 check_hardened_hba
 compose up -d --wait --force-recreate --no-build api caddy
 check persist
+compose stop api
+check unavailable-api
+compose up -d --wait --no-build api
 
 python3 scripts/backup_restore.py backup "$work/backups" --production-env "$env_file" --project-name "$project"
 set -- "$work"/backups/myway-*

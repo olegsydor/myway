@@ -237,9 +237,7 @@ async def cancel_deletion(
 
 @router.get("/entitlements")
 async def entitlements(
-    response: Response,
     user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_db_session),
 ) -> Entitlements:
-    response.headers["Cache-Control"] = "no-store"
     return await public_entitlements(session, user.id)

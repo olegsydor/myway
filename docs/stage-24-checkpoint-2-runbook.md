@@ -9,7 +9,7 @@ development-експорту. Приватне розгортання CP3 при
 
 ## Локальне приймання
 
-Працюйте з кореня checkout. Для повного smoke потрібні локальні Docker Engine/Compose, Python 3.10+, OpenSSL і curl. Тест створює окремий Compose-проєкт, публікує лише Caddy на loopback (18080/TCP, 18443/TCP) і використовує синтетичні акаунти, секрети та SMTP sink. Підмережа `172.30.24.0/24` має бути вільна. Одночасно запускайте один production-подібний стек на Docker host.
+Працюйте з кореня checkout. Для повного smoke потрібні локальні Docker Engine/Compose, Python 3.10+, OpenSSL і curl із підтримкою HTTP/2. Тест створює окремий Compose-проєкт, публікує лише Caddy на loopback (18080/TCP, 18443/TCP) і використовує синтетичні акаунти, секрети та SMTP sink. Підмережа `172.30.24.0/24` має бути вільна. Одночасно запускайте один production-подібний стек на Docker host.
 
 ```sh
 git rev-parse HEAD
@@ -115,6 +115,16 @@ services:
 ```
 
 Для приватного стека завжди передавайте override після основного файла.
+Залишайте `MYWAY_HSTS_MAX_AGE=0` у production env. Caddy також використовує
+`0` за замовчуванням для приватного профілю. Entrypoint перевіряє точне
+поєднання origin, TLS, www і дозволеного HSTS перед кожним запуском Caddy.
+Для кандидата зібраного релізу до зупинки чинних сервісів виконайте
+`candidate config --format json | python3 deploy/caddy-preflight.py`
+з каталогу кандидата. Не виводьте розгорнуту конфігурацію в термінал.
+Preflight працює без мережі, опублікованих портів і production mounts.
+Єдиний HTTPS-заголовок `Strict-Transport-Security: max-age=0`
+очищає попередню HSTS-політику localhost у клієнта після відповіді через довірений
+TLS. Збережіть внутрішній CA та приватний mapping портів до окремого погодження CP4.3.
 Використовуйте release lock із загальної процедури нижче. На чистій БД
 послідовність підготовки й запуску така:
 
@@ -169,17 +179,58 @@ JSON 404 для невідомого API endpoint і браузерний дос
 `prod up -d --wait --no-deps --no-build api`, потім звірте лише цю змінну
 через `prod exec -T api printenv REGISTRATION_ENABLED` і повторіть health check.
 
-### Перехід CP4
+### Заголовки HTTP та майбутній перехід на публічний HTTPS (CP4.3)
 
-Після погодження публічного запуску перевірте gates нижче. У вікні CP4
-перемкніть `PUBLIC_ORIGIN` на погоджений публічний HTTPS origin, приберіть
-`tls internal` і тимчасові bind/port overrides, після чого вилучіть
-`--file /etc/myway/compose.private.yml` з production invocation. Застосуйте
-конфігурацію API і Caddy разом, щоб origin збігався на обох сервісах.
-Перевірте фінальні bindings, публічний сертифікат, health, маршрути й
-`REGISTRATION_ENABLED=false`. Після підтвердження публічного TLS видаліть
-тимчасову довіру до внутрішнього CA Caddy з робочої станції. Стан DNS і
-приватного стека до погодженого вікна CP4 зберігається.
+Див. [звіт CP4.1.6](stage-24-cp4-1-6-http-security-headers.md) з процедурою
+приватного rollout і rollback та командами перевірки сирих заголовків.
+
+Caddy встановлює фінальні HTTPS-заголовки під час запису відповіді, після
+отримання заголовків upstream. Маршрут помилок Caddy встановлює ту саму
+політику, а API-відповіді мають одне поле `Cache-Control: no-store`.
+Прямий FastAPI зберігає `no-store`, `no-referrer` і `nosniff` також
+на ранніх та необроблених помилках. FastAPI не надсилає HSTS.
+HTML і SPA fallback мають `Cache-Control: no-cache` з наявними валідаторами.
+Інші статичні ресурси зберігають попередню політику. Автоматичний HTTP → HTTPS
+redirect Caddy може містити `Server: Caddy`, оскільки його генерує окремий
+вбудований маршрут. HSTS у plaintext HTTP відсутній.
+
+Під час окремо погодженого CP4.3 збережіть захищену копію production env і
+поточний release, візьміть release lock та перевірте DNS, firewall і план
+rollback. Встановіть `PUBLIC_ORIGIN=https://mywaygraph.com`,
+`MYWAY_HSTS_MAX_AGE=300`, `REGISTRATION_ENABLED=false` і залиште
+`CADDY_TLS_DIRECTIVE` порожнім для автоматичного публічного TLS.
+Після готовності DNS для `www` встановіть `CADDY_WWW_SITE=www.mywaygraph.com`.
+Встановіть `MYWAY_HTTP_BIND=80` та `MYWAY_HTTPS_BIND=443` і приберіть
+`--file /etc/myway/compose.private.yml` із публічної Compose-команди.
+Перевірте `prod config --quiet`, підготуйте образи й виконайте preflight
+`prod config --format json | python3 deploy/caddy-preflight.py`.
+Після успішної перевірки застосуйте зміну до
+API та Caddy через `prod up -d --no-deps --no-build api caddy`.
+Зовні перевірте сертифікат без вимкнення TLS-верифікації, Location для HTTP
+та `www`, health, один HSTS `max-age=300`, заголовки API й відсутність
+опублікованих портів PostgreSQL та FastAPI. Після підтвердження публічного
+TLS видаліть тимчасову довіру до внутрішнього CA Caddy з робочої станції.
+Зміну на
+`MYWAY_HSTS_MAX_AGE=31536000` погодьте окремо після приймання публічного
+HTTPS і застосуйте пересозданням лише Caddy. Обидва публічні значення
+діють лише для відповідного hostname, без `includeSubDomains` і preload.
+
+Для rollback відновіть попередні env, release та приватний override за
+загальним runbook. Уже збережений HSTS на публічному hostname діє до
+закінчення строку або до отримання `max-age=0` по довіреному HTTPS на
+цьому hostname. Під час повторного приймання тримайте відкриту вкладку,
+перейдіть на наступний реліз і назад та перезавантажте її після кожної
+зміни. Старі вкладки можуть послатися на чанк, якого немає в активному
+образі, до перезавантаження HTML. `no-cache` забезпечує повторну валідацію
+HTML наступного запиту.
+
+CSP, Permissions-Policy, COOP, CORP, COEP, HSTS preload, `includeSubDomains`
+і довготривалий immutable cache залишаються окремими рішеннями.
+
+Для локального приймання CP4.1.6 виконайте `deploy/smoke/run.sh clean` і
+`deploy/smoke/run.sh existing` послідовно. Обидва режими перевіряють
+окремі поля HTTP/1.1 і HTTP/2, HTML `304`, правильний API `no-store`
+і відповіді при зупиненій тестовій БД або API.
 
 ## Порядок deployment після погодження
 

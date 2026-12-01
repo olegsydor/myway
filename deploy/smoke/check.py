@@ -8,6 +8,7 @@ from pathlib import Path
 import re
 import socket
 import ssl
+import subprocess
 from urllib.error import HTTPError
 from urllib.request import build_opener, HTTPCookieProcessor, HTTPSHandler, Request
 from uuid import uuid4
@@ -19,6 +20,160 @@ ACCOUNT_A = "cp2-a@example.com"
 ACCOUNT_B = "cp2-b@example.com"
 NODE_NAME = "CP2 graph persistence"
 ANNOTATION_ID = "578bb0f9-7dce-4d67-9bb8-d301ac8d0b04"
+
+
+def assert_edge_headers(headers, path, cache, hsts_age=0):
+    for name, value in {
+        "Strict-Transport-Security": f"max-age={hsts_age}",
+        "Referrer-Policy": "no-referrer",
+        "X-Content-Type-Options": "nosniff",
+        "X-Frame-Options": "DENY",
+        "Server": None,
+        "Cache-Control": cache,
+        "Access-Control-Allow-Origin": None,
+    }.items():
+        assert headers.get_all(name, []) == ([] if value is None else [value]), (path, name)
+
+
+def curl_response(ca, protocol, path, status, *options, origin=ORIGIN):
+    raw = subprocess.check_output([
+        "curl", "--noproxy", "*", "--silent", "--show-error", "--max-time", "25",
+        f"--http{protocol}", "--cacert", str(ca), "--dump-header", "-",
+        *options, origin + path,
+    ])
+    metadata, separator, body = raw.partition(b"\r\n\r\n")
+    assert separator, path
+    line, _, fields = metadata.partition(b"\n")
+    assert line.split()[:2] == [f"HTTP/{protocol}".encode(), str(status).encode()], (path, line)
+    return BytesParser(policy=policy.HTTP).parsebytes(fields + b"\r\n\r\n"), body
+
+
+def curl_headers(ca, protocol, path, status, *options, origin=ORIGIN):
+    return curl_response(ca, protocol, path, status, *options, origin=origin)[0]
+
+
+def api_probe(ca, protocol, path, status, *options, mime="application/json", proxied=True):
+    headers, body = curl_response(ca, protocol, path, status, *options)
+    assert_edge_headers(headers, path, "no-store")
+    content_types = headers.get_all("Content-Type", [])
+    assert [value.split(";", 1)[0] for value in content_types] == ([mime] if mime else []), path
+    assert bool(headers.get_all("Via")) == proxied, path
+    return (json.loads(body) if mime == "application/json" else body), headers
+
+
+def check_api_matrix(ca, protocol):
+    for path, status, expected in (
+        ("/api", 404, {"detail": "Not Found"}),
+        ("/api/unknown", 404, {"detail": "Not Found"}),
+        ("/api/health", 200, {"status": "ok", "environment": "production", "database": "ok"}),
+        ("/api/graph", 401, {"detail": "authentication_required"}),
+    ):
+        assert api_probe(ca, protocol, path, status)[0] == expected
+    foreign = ("-H", "Origin: https://foreign.invalid")
+    assert api_probe(ca, protocol, "/api/health", 200, *foreign)[0]["status"] == "ok"
+    assert api_probe(ca, protocol, "/api/auth/login", 403, *foreign, "-d", "{}")[0] == {
+        "detail": "origin_failed",
+    }
+    origin = ("-H", f"Origin: {ORIGIN}")
+    assert api_probe(ca, protocol, "/api/auth/login", 415, *origin, "-d", "{}")[0] == {
+        "detail": "json_required",
+    }
+    assert api_probe(ca, protocol, "/api/auth/login", 413, *origin, "-H",
+                     "Content-Type: application/json", "-d", " " * 16385)[0] == {
+        "detail": "request_too_large",
+    }
+    csrf, headers = api_probe(ca, protocol, "/api/auth/csrf", 200)
+    assert csrf["csrf_token"]
+    assert_cookie(headers, "csrf")
+    cookies, headers = api_probe(ca, protocol, "/api/__smoke/cookies", 200)
+    assert cookies == {"ok": True}
+    assert [field.split(";", 1)[0] for field in headers.get_all("Set-Cookie", [])] == [
+        "smoke_one=one", "smoke_two=two",
+    ]
+    assert api_probe(ca, protocol, "/api/__smoke/unhandled", 500, mime="text/plain")[0] == (
+        b"Internal Server Error"
+    )
+
+
+def check_authenticated_headers(ca):
+    for protocol in ("1.1", "2"):
+        csrf, headers = api_probe(ca, protocol, "/api/auth/csrf", 200)
+        login, headers = api_probe(
+            ca, protocol, "/api/auth/login", 200, "-H", f"Origin: {ORIGIN}",
+            "-H", "Content-Type: application/json", "-H", f"X-CSRF-Token: {csrf['csrf_token']}",
+            "-b", assert_cookie(headers, "csrf"), "-d",
+            json.dumps({"email": ACCOUNT_A, "password": RESET_PASSWORD}),
+        )
+        assert login["user"]["email"] == ACCOUNT_A
+        cookie = ("-b", assert_cookie(headers, "session"))
+        auth = (*cookie, "-H", f"X-CSRF-Token: {login['csrf_token']}")
+        assert api_probe(ca, protocol, "/api/graph", 403, *cookie)[0] == {"detail": "csrf_failed"}
+        graph, _ = api_probe(ca, protocol, "/api/graph", 200, *auth)
+        assert any(node["label"] == NODE_NAME for node in graph["nodes"])
+        layouts, _ = api_probe(ca, protocol, "/api/layouts", 200, *auth)
+        layout = next(row for row in layouts if row["name"] == "CP2 layout")
+        workspace, _ = api_probe(ca, protocol, f"/api/layouts/{layout['id']}", 200, *auth)
+        assert workspace["positions"] and workspace["annotations"]
+        assert api_probe(ca, protocol, "/api/auth/entitlements", 200, *auth)[0]["plan"] == "pro"
+        assert api_probe(ca, protocol, "/api/layouts/not-an-id", 422, *auth)[0]["detail"]
+        export, headers = api_probe(ca, protocol, "/api/export", 200, *auth)
+        assert export["nodes"] and export["edges"]
+        assert re.fullmatch(r'attachment; filename="my-way-export-\d{4}-\d{2}-\d{2}\.json"',
+                            headers["Content-Disposition"])
+
+
+def check_edge(ca, client):
+    home, _ = client.request("/", 200)
+    assets = re.findall(rb'["\'](/assets/[^"\']+\.(?:js|css))["\']', home)
+    assert {asset.rsplit(b".", 1)[1] for asset in assets} == {b"js", b"css"}
+    for protocol in ("1.1", "2"):
+        for path in ("/", "/index.html", "/workspace/deep/path"):
+            headers, body = curl_response(ca, protocol, path, 200)
+            assert_edge_headers(headers, path, "no-cache")
+            assert headers.get_content_type() == "text/html"
+            assert body == home
+            assert headers["ETag"] and headers["Last-Modified"]
+            for validator in (f'If-None-Match: {headers["ETag"]}',
+                              f'If-Modified-Since: {headers["Last-Modified"]}'):
+                unchanged, body = curl_response(ca, protocol, path, 304, "-H", validator)
+                assert_edge_headers(unchanged, path, "no-cache")
+                assert unchanged["ETag"] == headers["ETag"]
+                assert not body
+        for asset in assets + [b"/favicon.svg"]:
+            path = asset.decode()
+            headers = curl_headers(ca, protocol, path, 200)
+            assert_edge_headers(headers, path, None)
+            assert headers.get_content_type() == {
+                ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml",
+            }[Path(path).suffix]
+            assert headers["ETag"] and headers["Last-Modified"]
+        check_api_matrix(ca, protocol)
+    redirect = curl_headers(ca, "1.1", "/workspace/deep/path?probe=1", 308,
+                            origin="http://localhost:18080")
+    assert redirect["Location"] == ORIGIN + "/workspace/deep/path?probe=1"
+    assert not redirect.get_all("Strict-Transport-Security")
+
+
+def check_public_profile(ca, http_port, https_port, hsts_age):
+    apex = "mywaygraph.com"
+    www = f"www.{apex}"
+    path = "/workspace/deep/path?probe=1"
+    for protocol in ("1.1", "2"):
+        for hostname, status, cache in ((apex, 200, "no-cache"), (www, 301, None)):
+            headers, body = curl_response(
+                ca, protocol, path, status, "--connect-to", f"{hostname}:443:127.0.0.1:{https_port}",
+                origin=f"https://{hostname}",
+            )
+            assert_edge_headers(headers, path, cache, hsts_age=hsts_age)
+            if hostname == www:
+                assert headers.get_all("Location") == [f"https://{apex}{path}"]
+            else:
+                assert headers.get_content_type() == "text/html" and b'id="root"' in body
+    for hostname in (apex, www):
+        headers = curl_headers(ca, "1.1", path, 308, "--connect-to",
+                               f"{hostname}:80:127.0.0.1:{http_port}", origin=f"http://{hostname}")
+        assert headers.get_all("Location") == [f"https://{hostname}{path}"]
+        assert not headers.get_all("Strict-Transport-Security")
 
 
 class Client:
@@ -45,8 +200,8 @@ class Client:
         with response:
             assert response.code == expected, f"{path}: expected {expected}, received {response.code}"
             body = response.read()
-            if path.startswith("/api"):
-                assert response.headers["Cache-Control"] == "no-store", path
+            if path.split("?", 1)[0] == "/api" or path.startswith("/api/"):
+                assert_edge_headers(response.headers, path, "no-store")
             if body and response.headers.get_content_type() == "application/json":
                 body = json.loads(body)
             return body, response.headers
@@ -68,12 +223,15 @@ class Client:
 
 
 def assert_cookie(headers, name):
-    cookie = headers["Set-Cookie"]
-    assert cookie.startswith(f"__Host-myway_{name}=")
+    cookies = [cookie for cookie in headers.get_all("Set-Cookie", [])
+               if cookie.startswith(f"__Host-myway_{name}=")]
+    assert len(cookies) == 1
+    cookie = cookies[0]
     assert {"secure", "httponly", "path=/", "samesite=lax"} <= {
         part.strip().lower() for part in cookie.split(";")
     }
     assert "domain=" not in cookie.lower()
+    return cookie.split(";", 1)[0]
 
 
 def mail_token(directory, recipient, purpose):
@@ -90,10 +248,7 @@ def mail_token(directory, recipient, purpose):
 def prelaunch(client):
     home, headers = client.request("/#verify-email/" + "x" * 48, 200)
     assert b'id="root"' in home
-    assert headers["Strict-Transport-Security"] == "max-age=31536000"
-    assert headers["Referrer-Policy"] == "no-referrer"
-    assert headers["X-Content-Type-Options"] == "nosniff"
-    assert headers["X-Frame-Options"] == "DENY"
+    assert_edge_headers(headers, "/", "no-cache")
     assert client.request("/workspace/deep/path", 200)[0] == home
     assert client.request("/api/health", 200)[0] == {
         "status": "ok", "environment": "production", "database": "ok",
@@ -172,7 +327,9 @@ def workspace(a, b, plan):
     assert not b.request("/api/graph", 200)[0]["nodes"]
     assert a.request("/api/auth/entitlements", 200)[0]["plan"] == plan
     assert b.request("/api/auth/entitlements", 200)[0]["plan"] == "free"
-    snapshot, _ = a.request("/api/export", 200)
+    snapshot, headers = a.request("/api/export", 200)
+    assert re.fullmatch(r'attachment; filename="my-way-export-\d{4}-\d{2}-\d{2}\.json"',
+                        headers["Content-Disposition"])
     assert {record["type"] for record in snapshot["nodes"]} == {"person"}
     assert {record["type"] for record in snapshot["edges"]} == {"knows"}
     b.request("/api/import", 201, data=snapshot)
@@ -221,12 +378,15 @@ def check_rate_limit(client, attempts):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("phase", choices=("prelaunch", "lifecycle", "reset", "workspace", "persist", "rate"))
+    parser.add_argument("phase", choices=("prelaunch", "headers", "public-headers", "authenticated-headers", "lifecycle", "reset", "workspace",
+                                         "persist", "rate", "unavailable-db", "unavailable-api"))
     parser.add_argument("--ca", type=Path, required=True)
     parser.add_argument("--mail", type=Path)
     parser.add_argument("--attempts", type=int, default=1)
     parser.add_argument("--family", choices=("ipv4", "ipv6"), default="ipv4")
     parser.add_argument("--plan", choices=("free", "pro"), default="free")
+    parser.add_argument("--public-ports", nargs=2, type=int, metavar=("HTTP", "HTTPS"))
+    parser.add_argument("--hsts-age", type=int, choices=(0, 300, 31536000))
     args = parser.parse_args()
     if args.phase == "rate":
         resolve = socket.getaddrinfo
@@ -238,11 +398,25 @@ def main():
             return resolve(host, port, *rest, **kwargs)
 
         socket.getaddrinfo = resolve_caddy
-        check_rate_limit(Client(args.ca, "https://localhost"), args.attempts)
+        check_rate_limit(Client(args.ca), args.attempts)
     else:
         client = Client(args.ca)
         if args.phase == "prelaunch":
             prelaunch(client)
+        elif args.phase == "headers":
+            check_edge(args.ca, client)
+        elif args.phase == "public-headers":
+            check_public_profile(args.ca, *args.public_ports, args.hsts_age)
+        elif args.phase == "authenticated-headers":
+            check_authenticated_headers(args.ca)
+        elif args.phase in ("unavailable-db", "unavailable-api"):
+            status = 503 if args.phase == "unavailable-db" else 502
+            for protocol in ("1.1", "2"):
+                path = "/api/health"
+                if status == 503:
+                    assert api_probe(args.ca, protocol, path, 503)[0] == {"status": "unavailable"}
+                else:
+                    assert api_probe(args.ca, protocol, path, 502, mime=None, proxied=False)[0] == b""
         elif args.phase == "lifecycle":
             lifecycle(client, Client(args.ca), args.mail)
         elif args.phase == "reset":

@@ -32,10 +32,4 @@ async def auth_boundary(request: Request, call_next):
                 valid = bool(csrf_value) and hmac.compare_digest(request.headers.get("x-csrf-token", ""), csrf_value)
         if not valid:
             return JSONResponse({"detail": "csrf_failed"}, status_code=403)
-    response = await call_next(request)
-    response.headers["Cache-Control"] = "no-store"
-    response.headers["Referrer-Policy"] = "no-referrer"
-    response.headers["X-Content-Type-Options"] = "nosniff"
-    if settings.is_production:
-        response.headers["Strict-Transport-Security"] = "max-age=31536000"
-    return response
+    return await call_next(request)

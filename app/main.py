@@ -17,11 +17,18 @@ from app.routers.edge_types import router as edge_types_router
 
 from app.core.config import get_settings
 from app.core.database import get_db_session
+from app.core.response_headers import ResponseHeaders
 
 
 settings = get_settings()
 
-app = FastAPI(
+class MyWayAPI(FastAPI):
+    def build_middleware_stack(self):
+        # Wrap ServerErrorMiddleware as well as the application's own middleware.
+        return ResponseHeaders(super().build_middleware_stack())
+
+
+app = MyWayAPI(
     title="My Way API",
     version="0.1.0",
     openapi_url=None if settings.is_production else "/openapi.json",

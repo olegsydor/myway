@@ -5,19 +5,26 @@
 	}
 }
 
-{$PUBLIC_ORIGIN} {
-	{$CADDY_TLS_DIRECTIVE}
-	header {
-		Strict-Transport-Security "max-age=31536000"
+(https_response_headers) {
+	header @https {
+		Strict-Transport-Security "max-age={$MYWAY_VALIDATED_HSTS_MAX_AGE}"
 		X-Content-Type-Options nosniff
 		Referrer-Policy no-referrer
 		X-Frame-Options DENY
+		-Server
+		defer
 	}
+}
+
+{$PUBLIC_ORIGIN} {
+	{$CADDY_TLS_DIRECTIVE}
+	@https protocol https
+	import https_response_headers
 
 	@api path /api /api/*
 	handle @api {
 		route {
-			header Cache-Control no-store
+			header >Cache-Control no-store
 			request_body {
 				max_size 67108864
 			}
@@ -31,12 +38,26 @@
 	}
 
 	handle {
-		root * /srv
-		try_files {path} /index.html
-		file_server
+		route {
+			root * /srv
+			try_files {path} /index.html
+			@html path / *.html
+			header @html >Cache-Control no-cache
+			file_server
+		}
+	}
+
+	handle_errors {
+		import https_response_headers
+		# Caddy restores the original request URI before executing error routes.
+		header @api >Cache-Control no-store
+		respond "" {err.status_code}
 	}
 }
 
 {$CADDY_WWW_SITE} {
+	@https protocol https
+	import https_response_headers
+	header -Server
 	redir {$PUBLIC_ORIGIN}{uri} permanent
 }

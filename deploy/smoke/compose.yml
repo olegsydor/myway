@@ -1,11 +1,14 @@
 services:
   caddy:
-    environment:
-      PUBLIC_ORIGIN: https://localhost
+    ports: !override
+      - "${MYWAY_HTTP_BIND}:80"
+      - "${MYWAY_HTTPS_BIND}:18443"
   api:
+    command: ["uvicorn", "header_fixture:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1", "--no-access-log", "--proxy-headers", "--forwarded-allow-ips", "172.30.24.2"]
     environment:
       SSL_CERT_FILE: /smoke/smtp.crt
     volumes:
+      - ./deploy/smoke/header_fixture.py:/app/header_fixture.py:ro
       - ${SMOKE_DIR:?Set SMOKE_DIR}/smtp.crt:/smoke/smtp.crt:ro
     networks: [proxy, database, mail]
   smtp:

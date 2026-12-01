@@ -95,6 +95,7 @@ services:
       PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:-https://mywaygraph.com}
       CADDY_WWW_SITE: ${CADDY_WWW_SITE:-http://www.disabled.invalid}
       CADDY_TLS_DIRECTIVE: ${CADDY_TLS_DIRECTIVE:-}
+      MYWAY_HSTS_MAX_AGE: ${MYWAY_HSTS_MAX_AGE-0}
     ports:
       - "${MYWAY_HTTP_BIND:-80}:80"
       - "${MYWAY_HTTPS_BIND:-443}:443"
