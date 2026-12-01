@@ -1,8 +1,8 @@
 # Stage 24 — CP4.1.6 · HTTP Security Headers
 
-Baseline Git `0e5faf55f65fcef7b56475beda2aacc0cf1c5473`. The deployed release at
-review is `4c1ae7b6ac498e7fd71ed97bb76197350909e166`. Alembic stays at
-`a24b01e4b901`. This report prepares a private rollout for separate approval.
+**Completed and production accepted on 2026-12-01.** Baseline Git
+`0e5faf55f65fcef7b56475beda2aacc0cf1c5473`. The active production release is
+`22a54260eba7b4a570be84b55bd1be7de52fa7a6`. Alembic remains at `a24b01e4b901`.
 
 ## Audit and policy
 
@@ -307,11 +307,162 @@ are deferred.
 Review old asset retention and recovery for tabs open across release changes.
 SPA routing, asset retention and automatic reload stay outside CP4.1.6.
 
-## Proposed commit
+## Production deployment and acceptance
+
+### Preflight and recovery point
+
+The operator acquired the deployment lock and verified production health,
+PostgreSQL 17.12 health, 3.0 GiB of available RAM and 66 GiB of available disk
+space. Registration and public application access were disabled. The private
+HTTP and HTTPS loopback bindings were in place. No MyWay maintenance timers
+were configured.
+
+| Backup | Production directory | Archive size |
+| --- | --- | ---: |
+| Pre-upgrade | `/var/backups/myway/pre-upgrade-22a5426-20261201T163736Z/database-backup/myway-20261201T163743Z-745e229bf24541b79a678876c296f2f1` | 50,206 bytes |
+| Post-upgrade, 2026-12-01 17:09:44 UTC | `/var/backups/myway/post-upgrade-22a5426-20261201T170934Z/database-backup/myway-20261201T170944Z-2a04a6277ce745b4b9cde974806e7a82` | 50,739 bytes |
+
+Both backup directories had mode `0700` and the files had mode `0600`.
+Independent SHA-256 verification passed for both archives. The pre-upgrade
+drill used the pinned PostgreSQL image. Each isolated restore completed in
+one transaction and was followed by removal of its temporary container. Both backups
+remain on the production host. Off-host backup remains a CP5 deliverable.
+
+### Candidate delivery and validation
+
+The release archive SHA-256 was verified independently on the Mac and
+Hetzner as `eea81910035403ea02b335e87a36c786330d88017e71b6f227e5eb6e5c571082`.
+The candidate was extracted to `/opt/myway/releases/22a5426`. The Caddyfile,
+entrypoint validator, preflight helper, Dockerfile and Compose configuration
+passed infrastructure review. The entrypoint and Python preflight files had
+mode `0644` and were invoked explicitly through their interpreters.
+
+Protected copies of the previous and candidate env were root-owned with mode
+`0600`. The only candidate changes were the release identifier and the
+explicit HSTS age. The non-secret private settings confirmed at acceptance
+were:
+
+| Setting | Value |
+| --- | --- |
+| `PUBLIC_ORIGIN` | `https://localhost:18443` |
+| `CADDY_TLS_DIRECTIVE` | `tls internal` |
+| `CADDY_WWW_SITE` | `http://www.disabled.invalid` |
+| `MYWAY_HTTP_BIND` | `127.0.0.1:18080` |
+| `MYWAY_HTTPS_BIND` | `127.0.0.1:18443` |
+| `MYWAY_HSTS_MAX_AGE` | `0` |
+| `REGISTRATION_ENABLED` | `false` |
+
+Candidate Compose validation passed. Both images built for `linux/amd64`.
+
+| Image | ID |
+| --- | --- |
+| Backend | `sha256:b46794a5523de64d769612f7f8edde21a7e5925faeb17f64361e789e52a58a67` |
+| Edge | `sha256:b85fa5e6c8e248bedab61fb603656272c75ef155137d5a95d2a6905f5769ff77` |
+
+The isolated Caddy preflight exited with code 0 and returned
+`Valid configuration`. The live production env and PostgreSQL identity
+remained unchanged during candidate preparation.
+
+### Rollout and database continuity
+
+The rollout replaced release `4c1ae7b6ac498e7fd71ed97bb76197350909e166` with
+`22a54260eba7b4a570be84b55bd1be7de52fa7a6`. Only API and Caddy were stopped
+and recreated. Both previous containers exited with code 0. The operator
+updated the protected production env and the current release symlink under
+the deployment lock, then started both services with `--no-deps` and
+`--no-build`. The API became healthy and Caddy started successfully.
+Production rollback was unnecessary.
+
+PostgreSQL remained running throughout. All four before/after comparisons
+matched:
+
+| Comparison | Preserved evidence |
+| --- | --- |
+| Container identity | `b3b02bd38053620baf9e3f6f83e728f79b6bb24d7dd4e86381a40081510d8b51`, created `2026-11-30T15:09:44.407924544Z`, started `2026-11-30T15:09:44.63939483Z` |
+| Persistent volume | `myway-prod_postgres_data` |
+| Release-specific bind mounts | Unchanged. Retain `/opt/myway/releases/4c1ae7b` while the running PostgreSQL container uses its bind mounts. |
+| HBA SHA-256 | `0132608758601bd56e080f9e5f4450a93bdb90d8001d73d0c1c04d9e8a0a104e` |
+
+The rollout performed no database migration, schema change, ACL change or
+HBA change. PostgreSQL did not restart or recreate. The final identity
+comparison after acceptance and the restore drill also matched.
+
+### Production HTTP and network acceptance
+
+Before the rollout, production API responses contained two separate
+instances each of `Cache-Control: no-store`, `Referrer-Policy: no-referrer`,
+`Strict-Transport-Security: max-age=31536000` and
+`X-Content-Type-Options: nosniff`. After the rollout, raw HTTPS responses had
+exactly one applicable `Cache-Control` and one each of
+`Referrer-Policy: no-referrer`, `Strict-Transport-Security: max-age=0`,
+`X-Content-Type-Options: nosniff` and `X-Frame-Options: DENY`. `Server` was
+absent, `Via` was preserved on proxied responses, and no unexpected
+`Access-Control-Allow-Origin` was present.
+
+All 10 raw header cardinality cases passed, with each route checked over
+both HTTP/1.1 and HTTP/2.
+
+| Route | Status | Cache-Control |
+| --- | ---: | --- |
+| `/` | 200 | `no-cache` |
+| `/login` | 200 | `no-cache` |
+| `/api/health` | 200 | `no-store` |
+| Unknown API route | 404 | `no-store` |
+| Unauthenticated `/api/graph` | 401 | `no-store` |
+
+An HTTP/2 conditional HTML request returned `304` with the original ETag
+and `no-cache`. Health returned `200` to a foreign Origin without CORS
+permission. Plaintext HTTP returned `308`, preserved the path and query,
+and carried no HSTS. The automatic redirect retained the documented
+`Server: Caddy` exception. Failure cases `500`, `502` and `503` were
+exercised only in isolated local environments.
+
+Docker port mappings and host listeners confirmed private HTTP on
+`127.0.0.1:18080` and private HTTPS on `127.0.0.1:18443`. Public HTTP and
+HTTPS, PostgreSQL and FastAPI ports were unpublished. Registration remained
+disabled. Independent external firewall connectivity retesting remains
+pending.
+
+### Manual functional acceptance and observation
+
+The operator accepted **10/10** scenarios with nine PASS results and one
+PASS with observation.
+
+1. Login.
+2. Graph and workspace loading.
+3. Node and edge rendering.
+4. Node movement, Save and Reload.
+5. Annotation editing.
+6. Layout switching.
+7. SPA navigation and direct URL reload.
+8. JSON Export.
+9. Restore / Replace.
+10. Logout and repeated Login.
+
+During one login through a direct URL, the operator saw an unexpected graph
+viewport scale or position. **Arrange → Fit to workspace** restored the
+expected viewport. The operator could not reproduce the issue in subsequent
+attempts. All remaining functional cases behaved as expected. This is a
+non-blocking deferred UI reliability observation with unknown cause. A
+CP4.1.6 regression has not been established. Investigate separately if the
+issue becomes reproducible. Automatic fitting, viewport resets and frontend
+changes are outside this closure. **Frontend Asset Versioning & Deployment
+Recovery** remains a separate deferred item.
+
+### Closure
+
+Final health after the post-upgrade restore drill was
+`{"status":"ok","environment":"production","database":"ok"}`. CP4.1.6 is
+complete and production accepted. CP4.1 Security Preflight is complete
+across its six checkpoints. CP4.2 DNS Configuration is next. Public HTTPS
+activation and external connectivity acceptance remain separate upcoming
+checkpoints. The limitations and deferred policies above still apply.
+
+## Implementation commit and scope
 
 `Normalize production HTTP security headers and cache policies`
 
-Exact file scope:
+Exact scope of the implementation commit:
 
 - `.env.production.example`
 - `app/core/auth_middleware.py`
