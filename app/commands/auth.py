@@ -3,6 +3,7 @@ import argparse
 import asyncio
 import getpass
 import json
+import sys
 from datetime import datetime
 from sqlalchemy import delete, select
 from email_validator import validate_email
@@ -12,6 +13,9 @@ from app.core.mail import send_action
 from app.core.security import db_now, issue_action, revoke_all
 from app.models import EntitlementGrant, User
 from app.models.auth import ActionToken, AuthRateLimit, AuthSession
+from app.services.account_provisioning import (
+    InvalidInvitationEmail, InvitationConflict, InvitationDatabaseError, invite_account,
+)
 from app.services.entitlements import active_grants, lock_owner
 
 
@@ -66,6 +70,23 @@ async def manage_entitlements(args, session):
     print(json.dumps(audit))
 
 
+async def run_invite(email: str) -> int:
+    try:
+        result = await invite_account(AsyncSessionFactory, email)
+    except InvalidInvitationEmail:
+        outcome, status = "invalid_email", 2
+    except InvitationConflict:
+        outcome, status = "account_conflict", 3
+    except InvitationDatabaseError:
+        outcome, status = "database_error", 4
+    else:
+        outcome, status = ("email_submitted", 0) if result.email_submitted else ("email_unconfirmed", 5)
+        print(json.dumps({"action": "invite", "created": True, "user_id": result.user_id, "outcome": outcome}))
+        return status
+    print(json.dumps({"action": "invite", "created": None if status == 4 else False, "outcome": outcome}))
+    return status
+
+
 async def run(args):
     if args.action == "purge-deleted-accounts":
         deleted = await purge_due_accounts(AsyncSessionFactory)
@@ -114,8 +135,14 @@ async def run(args):
             await session.commit()
         print(json.dumps({"operator": getpass.getuser(), "action": args.action, "user_id": getattr(args, "user_id", None), "at": now.isoformat()}))
 
+class InvitationArgumentParser(argparse.ArgumentParser):
+    def error(self, message):
+        super().error("Invalid invitation usage. Expected: invite --email EMAIL")
+
+
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser_type = InvitationArgumentParser if sys.argv[1:2] == ["invite"] else argparse.ArgumentParser
+    parser = parser_type(description=__doc__)
     commands = parser.add_subparsers(dest="action", required=True)
     for name in ("block", "unblock", "bootstrap"):
         child = commands.add_parser(name)
@@ -132,8 +159,13 @@ def main():
     commands.add_parser("list-entitlements").add_argument("user_id", type=int)
     commands.add_parser("revoke-pro").add_argument("grant_id", type=int)
     commands.add_parser("cleanup")
+    commands.add_parser("invite", help="Create a pending account and submit an activation message").add_argument(
+        "--email", required=True,
+    )
     commands.add_parser("purge-deleted-accounts", help="Permanently remove accounts past their deletion deadline")
     args = parser.parse_args()
+    if args.action == "invite":
+        raise SystemExit(asyncio.run(run_invite(args.email)))
     if getattr(args, "reason", None) and len(args.reason) > 1000:
         parser.error("Reason exceeds 1000 characters")
     try:

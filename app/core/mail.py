@@ -33,9 +33,11 @@ def send_sync(email, purpose, token):
             smtp.login(settings.smtp_username, settings.smtp_password)
         smtp.send_message(message)
 
-async def send_action(email, purpose, token):
+async def send_action(email, purpose, token) -> bool:
     try:
         await run_in_threadpool(send_sync, email, purpose, token)
     except Exception:
         # Never include exception text: SMTP errors may contain recipient or payload.
         logger.error("Auth email delivery failed; resend remains available")
+        return False
+    return True

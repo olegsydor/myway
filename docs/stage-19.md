@@ -78,6 +78,15 @@ python -m app.commands.auth cleanup
 
 Bootstrap refuses an already password-enabled/verified account and email collisions. Ordinary registration, resend and reset cannot claim an unactivated legacy row. Bootstrap mail delivery failure leaves the controlled activation eligible for resend. It never changes ownership links.
 
+For new accounts with public registration disabled, use
+`python -m app.commands.auth invite --email <email>` in a release that includes
+CP4.5.5.0. The operator creates a pending account and the recipient sets a
+password through the existing email verification flow. See the
+[invitation procedure and outcome codes](stage-24-cp4-5-5-0-account-provisioning.md#operator-procedure).
+Exit 0 confirms submission to the configured transport, including SMTP in
+production or the file sink in development. SMTP acceptance does not
+guarantee inbox delivery.
+
 Block/unblock and protected operations lock the same user row. An operation authorized before block may commit first; once block commits, subsequent operations fail. Block revokes existing sessions/tokens and does not delete graph data. After a temporary block expires, a new login is required. A displayed graph is hidden on the next failed request, focus check or heartbeat; there is no push channel capable of retracting already delivered data.
 
 ## API

@@ -264,6 +264,25 @@ def prelaunch(client):
     assert client.request("/api/auth/register", 403, data=register)[0] == {"detail": "registration_disabled"}
 
 
+def invitation(client, mail):
+    email = "invite-smoke@example.com"
+    client.csrf()
+    assert client.request("/api/auth/login", 401, data={"email": email, "password": PASSWORD})[0] == {
+        "detail": "invalid_credentials",
+    }
+    token = mail_token(mail, email, "verify-email")
+    client.request("/api/auth/email/verify", 204, data={"token": token, "password": PASSWORD})
+    client.csrf()
+    client.login(email)
+    assert client.request("/api/graph", 200)[0]["nodes"] == []
+    assert client.request("/api/layouts", 200)[0] == []
+    assert client.request("/api/auth/entitlements", 200)[0]["plan"] == "free"
+    assert client.request("/api/auth/register", 403, data={
+        "email": email, "password": PASSWORD, "display_name": "Smoke",
+    })[0] == {"detail": "registration_disabled"}
+    client.logout()
+
+
 def lifecycle(a, b, mail):
     for client, email in ((a, ACCOUNT_A), (b, ACCOUNT_B)):
         client.csrf()
@@ -378,7 +397,7 @@ def check_rate_limit(client, attempts):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("phase", choices=("prelaunch", "headers", "public-headers", "authenticated-headers", "lifecycle", "reset", "workspace",
+    parser.add_argument("phase", choices=("prelaunch", "headers", "public-headers", "authenticated-headers", "invitation", "lifecycle", "reset", "workspace",
                                          "persist", "rate", "unavailable-db", "unavailable-api"))
     parser.add_argument("--ca", type=Path, required=True)
     parser.add_argument("--mail", type=Path)
@@ -419,6 +438,8 @@ def main():
                     assert api_probe(args.ca, protocol, path, 502, mime=None, proxied=False)[0] == b""
         elif args.phase == "lifecycle":
             lifecycle(client, Client(args.ca), args.mail)
+        elif args.phase == "invitation":
+            invitation(client, args.mail)
         elif args.phase == "reset":
             client.csrf()
             client.request("/api/auth/password/forgot", 202, data={"email": ACCOUNT_A})

@@ -181,6 +181,14 @@ if [ "$mode" = clean ]; then
     check lifecycle
     compose up -d --wait --no-build api
 fi
+invite_result=$(compose exec -T api python -m app.commands.auth invite --email invite-smoke@example.com)
+printf '%s\n' "$invite_result" | python3 -c '
+import json, sys
+result = json.load(sys.stdin)
+assert type(result["user_id"]) is int and result["user_id"] > 0
+assert result == dict(action="invite", created=True, user_id=result["user_id"], outcome="email_submitted")
+'
+check invitation
 compose exec -T api python - refresh < deploy/smoke/database_acl.py
 # Expire only this synthetic account's mail cooldown so the reset can run immediately.
 sql "DELETE FROM auth_rate_limits WHERE key=encode(sha256(convert_to('mail:cooldown:cp2-a@example.com', 'UTF8')), 'hex')"
