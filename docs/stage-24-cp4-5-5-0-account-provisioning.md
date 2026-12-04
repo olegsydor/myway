@@ -2,8 +2,7 @@
 
 Implementation baseline: `4746831c56b3536c20586aade9ef6381445c8a71`.
 Deployed baseline: `22a54260eba7b4a570be84b55bd1be7de52fa7a6`.
-Expected Alembic head: `a24b01e4b901`. This checkpoint records local
-implementation and verification. Production rollout and acceptance are pending.
+Expected Alembic head: `a24b01e4b901`. **Completed — Production Accepted on 2026-12-04.**
 
 ## Operator procedure
 
@@ -178,7 +177,113 @@ validated the public profile with local certificates. Live ACME issuance,
 renewal and actual production certificate preservation remain outside this
 verification.
 
-## File inventory
+## Production acceptance and closure
+
+The operator supplied production command outputs and manual acceptance results.
+**D1–D9 completed successfully on 2026-12-04.**
+
+| Release evidence | Value |
+| --- | --- |
+| Previous production release | `22a54260eba7b4a570be84b55bd1be7de52fa7a6` |
+| New active production release | `5180368da6cb815d9cc5ca8dda1db9054c25b2af` |
+| Implementation commit message | Add operator account invitations for closed registration |
+| Alembic head | `a24b01e4b901` |
+
+The release introduced no migration and the rollout executed none.
+
+### Recovery point and candidate preparation
+
+The recovery directory was
+`/var/backups/myway/pre-invite-release-20261204T173429Z`. The database archive
+directory was `myway-20261204T173840Z-87d57a3801484c9fb4f6258208126be9` and
+the archive size was 53,239 bytes. The recovery directory and files were
+protected, and the previous production environment was preserved.
+Independent SHA-256 verification and an isolated single-transaction restore
+passed. The temporary PostgreSQL container was removed. Production
+PostgreSQL identity remained unchanged. Application services kept running
+during backup, and the backup remains local to the VPS.
+
+The Git archive was transferred and its SHA-256 verified. The candidate
+release directory was created. Production Compose configuration and edge
+build inputs were unchanged. The candidate environment differed only in
+`MYWAY_RELEASE`. Candidate Compose validation and Caddy preflight passed.
+An initial network-isolated CLI help probe failed because required database
+settings were missing. The repeated probe with synthetic settings succeeded
+without a code correction.
+
+| Image | ID |
+| --- | --- |
+| Previous backend | `sha256:b46794a5523de64d769612f7f8edde21a7e5925faeb17f64361e789e52a58a67` |
+| New backend | `sha256:6437ce4e12a4712de969637d3283d8c4eb5ff9b0e7910d925b4e5a4a3ca15c24` |
+| Edge reused under both release tags | `sha256:b85fa5e6c8e248bedab61fb603656272c75ef155137d5a95d2a6905f5769ff77` |
+
+### Activation and infrastructure continuity
+
+API and Caddy were stopped before switching the production configuration and
+release symlink. Both application containers were recreated under one release
+tag using:
+
+```sh
+prod up -d --no-deps --no-build --pull never --force-recreate --wait --wait-timeout 120 api caddy
+```
+
+Application startup completed in **7.4 seconds**, measured for startup only.
+
+| Container | ID |
+| --- | --- |
+| New API | `95e6852b35fc8603c3ec1a10fce9314899abfa316bf8e800874076568dfcbc16` |
+| New Caddy | `78edbe2bbcf7acb35b1cb8c32e99403d989a1f8c442eb71a1867f522b5c7919b` |
+| Preserved PostgreSQL | `b3b02bd38053620baf9e3f6f83e728f79b6bb24d7dd4e86381a40081510d8b51` |
+
+Before/after comparisons confirmed unchanged PostgreSQL container identity,
+startup timestamp, volume, mounts and HBA checksum. Caddy mounts and both
+public TLS certificate fingerprints also matched. Retain release directory
+`4c1ae7b` because the running PostgreSQL container still uses its bind mounts.
+
+| Public hostname | Preserved certificate fingerprint |
+| --- | --- |
+| `mywaygraph.com` | `20:87:7B:DC:50:1C:F7:D5:FC:99:73:51:6D:AC:5A:F8:BC:25:EF:BB:3A:43:E9:BE:12:17:3E:23:3D:2A:F9:F0` |
+| `www.mywaygraph.com` | `04:EA:93:F0:51:ED:DD:E4:D4:84:D9:72:15:F1:D7:1D:D5:8B:6A:CB:D9:4C:93:7F:9B:B4:23:89:47:5A:33:FE` |
+
+Public HTTPS health passed. Running settings were
+`PUBLIC_ORIGIN=https://mywaygraph.com`, `REGISTRATION_ENABLED=false` and
+`MYWAY_HSTS_MAX_AGE=300`.
+
+### Manual acceptance
+
+| Phase | Result | Passed scenarios |
+| --- | --- | --- |
+| D8 — Post-deployment regression | **8/8 PASS** | REG-01 existing session, REG-02 workspace integrity, REG-03 layouts and annotations, REG-04 reload, REG-05 logout, REG-06 login, REG-07 registration restriction, REG-08 Account Settings |
+| D9.1 — Test A invitation | **10/10 PASS** | INV-P01 CLI invitation, INV-P02 email delivery, INV-P03 sender identity, INV-P04 activation URL, INV-P05 activation, INV-P06 login, INV-P07 empty workspace, INV-P08 default entitlement, INV-P09 registration restriction, INV-P10 token reuse prevention |
+| D9.2 — Duplicate protection | **5/5 PASS** | DUP-01 exit code 3, DUP-02 no new invitation email observed, DUP-03 existing session preserved, DUP-04 existing password works, DUP-05 Free plan preserved |
+| D9.3 — Test B invitation | **7/7 PASS** | TEST-B-01 CLI exit code 0, TEST-B-02 email delivery, TEST-B-03 activation, TEST-B-04 login, TEST-B-05 empty workspace, TEST-B-06 default Free plan, TEST-B-07 independent browser sessions |
+
+**Total production manual acceptance was 30/30 PASS.** Both test accounts
+are retained for CP4.5.5–CP4.5.7.
+
+### Architecture and remaining limitations
+
+The independent provisioning service remains reusable by a future Admin
+API. The CLI serves operator provisioning. The future Admin Panel remains
+separate work, and administrative access to personal user workspaces remains
+excluded.
+
+- Rollback was verified in isolation. Production rollback was unnecessary.
+- Commit acknowledgement loss was verified through fault injection.
+- SMTP failure and concurrent invitations remain covered by local tests.
+  Neither failure scenario was deliberately induced in production.
+- PostgreSQL continuity checks establish infrastructure identity.
+  Byte-for-byte data equality was outside those checks.
+- Public TLS renewal remains to be verified. Off-host backup remains in CP5.
+- The known Linux frontend test failure and existing lint warnings remain
+  baseline issues.
+- SMTP IP allowlist verification remains outstanding. Server-side session
+  token replay verification is planned for CP4.5.7.
+
+**CP4.5.5.0 is closed as production accepted. CP4.5.5 Data Portability is
+unblocked.**
+
+## Implementation file inventory
 
 - `app/commands/auth.py`
 - `app/core/mail.py`
