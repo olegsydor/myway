@@ -126,3 +126,55 @@ Distinct synthetic markers were used, including:
 - `Private Annotation B`
 
 No unauthorized cross-account visibility or modification was observed in the tested UI scenarios.
+
+## CP4.5.8 — Documentation & Closure
+
+**CP4.5 Functional Acceptance is ACCEPTED.** All mandatory functional acceptance requirements are satisfied. CP4.5.7 Multi-user Data Isolation is accepted within the documented UI, API, session, and database scopes. CP4.5.8 Documentation & Closure is completed. No unresolved mandatory CP4.5 blocker remains. The coverage limits and deferred work below still apply. This decision covers CP4.5 only. Complete Stage 24 acceptance and production readiness remain separate decisions.
+
+### Reconciled checkpoint hierarchy
+
+| Checkpoint | Scope and supporting acceptance record | Status |
+|---|---|---|
+| CP4.5.1 | [Authentication and session management](#cp451--authentication), including closed public registration | ACCEPTED |
+| CP4.5.2 | [Email delivery and password recovery](#cp452--password-recovery) | ACCEPTED |
+| CP4.5.3 | [Graph editing and navigation](#cp453--graph-workspace) | ACCEPTED |
+| CP4.5.4 | [Layouts, groups, and annotations](#cp454--layouts-groups-and-annotations) | ACCEPTED |
+| ↳ CP4.5.5.0 | [Administrative account provisioning](stage-24-cp4-5-5-0-account-provisioning.md#production-acceptance-and-closure), prerequisite to Data Portability | ACCEPTED |
+| CP4.5.5 | [Data export, import, and restore](#cp455--data-portability) | ACCEPTED |
+| CP4.5.6 | [Account settings and entitlements](#cp456--plans-and-account-lifecycle) | ACCEPTED |
+| ↳ CP4.5.6.1 | Free plan restrictions, 8/8 | ACCEPTED |
+| ↳ CP4.5.6.2 | Pro entitlement lifecycle, 12/12 | ACCEPTED |
+| ↳ CP4.5.6.3 | Account lifecycle, 28/28 | ACCEPTED |
+| CP4.5.7 | Multi-user Data Isolation across the following four checkpoints | ACCEPTED |
+| ↳ CP4.5.7.1 | [UI and workspace isolation](#cp4571--ui-tenant-isolation), 11/11 | ACCEPTED |
+| ↳ CP4.5.7.2 | [API authorization and cross-tenant access](stage-24-cp4-5-7-2-api-authorization.md) | ACCEPTED |
+| ↳ CP4.5.7.3 | [Server-side session invalidation](stage-24-cp4-5-7-3-session-invalidation.md) | ACCEPTED |
+| ↳ CP4.5.7.4 | [Database Tenant Integrity](stage-24-cp4-5-7-4-database-tenant-integrity.md), including static review, read-only production catalog evidence, isolated behavioral acceptance, cleanup, and final documentation | ACCEPTED |
+| CP4.5.8 | CP4.5-wide documentation and formal closure | COMPLETED |
+
+### Separate acceptance inventories
+
+| Inventory | Result and counting scope |
+|---|---|
+| Functional acceptance | **157/157** operator-confirmed manual checks through CP4.5.7.1. The 30 Administrative Account Provisioning checks are included once. The CP4.5.6 parent count of 48 is the sum of its three child counts. |
+| API authorization | **44/44** production API probes. Baseline and positive controls, fixture cleanup (8/8), final inventory (2/2), and adjusted baseline comparison (2/2) remain separate supporting checks. |
+| Server-side session invalidation | **9/9** functional scenarios. Historical probe classifications and procedural limitations remain in the source report. |
+| Database Tenant Integrity | **663/663** distinct accepted live cases, comprising 364 expected rejections and 299 expected successes and controls. Offline checks and historical attempts are outside this total. |
+
+The accepted application release for the API, session and database records is `5180368da6cb815d9cc5ca8dda1db9054c25b2af`. The database audit used PostgreSQL 17.12 and Alembic head `a24b01e4b901`, with production read-only catalog evidence and isolated behavioral testing. The earlier operator-confirmed functional checks span their recorded acceptance dates and release evidence.
+
+### Coverage limits and evidence qualifications
+
+- **SI-04.** Functional acceptance rests on the observed HTTP 401 with `session_expired`. The original probe classification remains **INCONCLUSIVE**. HTTP 202 for the reset request was not directly observed. Continuity of the original B1 control session between SI-01 and SI-02 and completion of local replay-probe cleanup were not independently confirmed.
+- **API and recovery evidence.** The API checkpoint verified its recorded final inventories and adjusted baseline comparisons. It did not independently establish a byte-level database comparison. The timing of password recovery relative to the provisioning rollout was not independently established.
+- **Database and application boundaries.** Independent enforcement of `uq_edges_user_id_id` remains catalog-only. RLS is absent in the audited configuration. The shared runtime role could read the two specified synthetic rows in BND01. Application authorization remains the tenant-visibility boundary. These findings apply to the approved cases and configuration.
+
+### Deferred work and scope exclusions
+
+Approved deferred work includes [F2 editing](stage-14.md#agreed-f2-deferral), last-active-layout restoration, API schema consistency and strict input validation, and the Audit Tooling Consolidation backlog. PostgreSQL Schema Round-trip Semantic Equivalence is a proposed research direction. The accepted database findings cover only the four reviewed CHECK equivalences under their documented conditions.
+
+Automatic Pro expiration, physical production account purge, and production rollback after a partially executed Restore were outside the recorded acceptance exercises. These are coverage exclusions. No unresolved mandatory acceptance blocker was identified.
+
+### Handoff
+
+The next checkpoint is **CP4.6 — Documentation & Closure**, covering the broader CP4 Domain and HTTPS scope. It requires separate authorization.
