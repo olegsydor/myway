@@ -1,5 +1,6 @@
 {
 	admin off
+	metrics
 	servers {
 		protocols h1 h2
 	}
@@ -60,4 +61,16 @@
 	import https_response_headers
 	header -Server
 	redir {$PUBLIC_ORIGIN}{uri} permanent
+}
+
+# Internal only, no Compose port mapping. Loopback for container smoke.
+http://:9180 {
+    @collector {
+        remote_ip 172.30.24.128 127.0.0.1
+        path /metrics
+    }
+    route {
+        metrics @collector
+        respond 404
+    }
 }

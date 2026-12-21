@@ -1,0 +1,94 @@
+{
+  "groups": [
+    {
+      "name": "myway-production",
+      "interval": "1m",
+      "rules": [
+        {
+          "alert": "MyWayDiskWarning",
+          "expr": "max without(service) ((100 * node_filesystem_avail_bytes{instance=\"myway-prod\"} / node_filesystem_size_bytes{instance=\"myway-prod\"} < 20) and (100 * node_filesystem_avail_bytes{instance=\"myway-prod\"} / node_filesystem_size_bytes{instance=\"myway-prod\"} >= 10))",
+          "labels": {
+            "severity": "warning",
+            "service": "myway"
+          },
+          "annotations": {
+            "summary": "My Way / DiskWarning"
+          },
+          "for": "1m"
+        },
+        {
+          "alert": "MyWayDiskCritical",
+          "expr": "max without(service) (100 * node_filesystem_avail_bytes{instance=\"myway-prod\"} / node_filesystem_size_bytes{instance=\"myway-prod\"} < 10)",
+          "labels": {
+            "severity": "critical",
+            "service": "myway"
+          },
+          "annotations": {
+            "summary": "My Way / DiskCritical"
+          },
+          "for": "0m"
+        },
+        {
+          "alert": "MyWayServerErrors",
+          "expr": "max without(service) (sum(increase(caddy_http_request_duration_seconds_count{instance=\"myway-prod\",job=\"myway-edge\",handler=\"subroute\",code=~\"5[0-9][0-9]\"}[5m])) >= 5)",
+          "labels": {
+            "severity": "critical",
+            "service": "myway"
+          },
+          "annotations": {
+            "summary": "My Way / ServerErrors"
+          },
+          "for": "6m"
+        },
+        {
+          "alert": "MyWayDiskSignalMissing",
+          "expr": "max without(service) (absent_over_time(node_filesystem_avail_bytes{instance=\"myway-prod\"}[5m]))",
+          "labels": {
+            "severity": "critical",
+            "service": "myway"
+          },
+          "annotations": {
+            "summary": "My Way / DiskSignalMissing"
+          },
+          "for": "0m"
+        },
+        {
+          "alert": "MyWayDiskSizeSignalMissing",
+          "expr": "max without(service) (absent_over_time(node_filesystem_size_bytes{instance=\"myway-prod\"}[5m]))",
+          "labels": {
+            "severity": "critical",
+            "service": "myway"
+          },
+          "annotations": {
+            "summary": "My Way / DiskSizeSignalMissing"
+          },
+          "for": "0m"
+        },
+        {
+          "alert": "MyWayEdgeSignalMissing",
+          "expr": "max without(service) (absent_over_time(caddy_http_request_duration_seconds_count{instance=\"myway-prod\",job=\"myway-edge\",handler=\"subroute\"}[5m]))",
+          "labels": {
+            "severity": "critical",
+            "service": "myway"
+          },
+          "annotations": {
+            "summary": "My Way / EdgeSignalMissing"
+          },
+          "for": "0m"
+        },
+        {
+          "alert": "MyWayCollectorError",
+          "expr": "max without(service) ((up{instance=\"myway-prod\"} == 0) or (node_textfile_scrape_error{instance=\"myway-prod\"} > 0))",
+          "labels": {
+            "severity": "critical",
+            "service": "myway"
+          },
+          "annotations": {
+            "summary": "My Way / CollectorError"
+          },
+          "for": "2m"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+# CP6.3.6-C candidate. Dedicated capacity for monitoring only.
+[Unit]
+Description=My Way monitoring bounded state filesystem
+
+[Mount]
+What=/var/lib/myway-monitoring/wal.img
+Where=/var/lib/myway-alloy
+Type=ext4
+Options=loop,nosuid,nodev,noexec,errors=remount-ro
+TimeoutSec=30s

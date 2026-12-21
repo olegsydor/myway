@@ -1,0 +1,55 @@
+[Unit]
+Description=My Way Grafana Alloy monitoring
+Wants=network-online.target
+After=network-online.target var-lib-myway\x2dalloy.mount
+BindsTo=var-lib-myway\x2dalloy.mount
+RequiresMountsFor=/var/lib/myway-alloy
+AssertPathIsMountPoint=/var/lib/myway-alloy
+StartLimitIntervalSec=10min
+StartLimitBurst=3
+
+[Service]
+Type=simple
+User=alloy
+Group=alloy
+EnvironmentFile=/etc/myway-alloy/cloud.env
+ExecStartPre=/usr/local/bin/myway-alloy validate /etc/myway-alloy/config.alloy
+ExecStart=/usr/local/bin/myway-alloy run --disable-reporting --server.http.listen-addr=127.0.0.1:12345 --storage.path=/var/lib/myway-alloy/data /etc/myway-alloy/config.alloy
+UMask=0077
+Restart=on-failure
+RestartSec=30s
+TimeoutStopSec=30s
+
+CPUQuota=10%
+CPUWeight=25
+MemoryHigh=256M
+MemoryMax=384M
+MemorySwapMax=0
+TasksMax=128
+IOWeight=25
+
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateDevices=yes
+TemporaryFileSystem=/tmp:rw,nosuid,nodev,noexec,size=16M,mode=1777
+TemporaryFileSystem=/var/tmp:rw,nosuid,nodev,noexec,size=16M,mode=1777
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+InaccessiblePaths=-/run/docker.sock -/var/lib/docker -/var/lib/containerd
+
+StandardOutput=journal
+StandardError=journal
+LogRateLimitIntervalSec=30s
+LogRateLimitBurst=100
+
+[Install]
+WantedBy=multi-user.target

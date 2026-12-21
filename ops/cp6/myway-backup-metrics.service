@@ -1,0 +1,19 @@
+[Unit]
+Description=My Way CP5 numeric status projection
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I -B /etc/myway-alloy/cp5_bridge.py
+UMask=0077
+TimeoutStartSec=25s
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/myway/metrics
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectHome=yes
+PrivateNetwork=yes
+RestrictAddressFamilies=AF_UNIX
+InaccessiblePaths=/etc/myway-alloy/cloud.env -/etc/myway -/run/docker.sock -/var/lib/docker
+LimitCORE=0
+MemoryMax=96M
+CPUQuota=10%

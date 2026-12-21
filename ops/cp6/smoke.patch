@@ -1,0 +1,111 @@
+--- a/deploy/smoke/check.py
++++ b/deploy/smoke/check.py
+@@ -1,5 +1,7 @@
+ """HTTPS acceptance checks against the disposable CP2 Compose project."""
+ import argparse
++import os
++RUN = os.environ.get("CP6_RUN", "local-fixture")
+ from email import policy
+ from email.parser import BytesParser
+ from http.cookiejar import CookieJar
+@@ -14,11 +16,11 @@
+ from uuid import uuid4
+ 
+ ORIGIN = "https://localhost:18443"
+-PASSWORD = "CP2 local account password"
+-RESET_PASSWORD = "CP2 local replacement password"
++PASSWORD = "cp6_password_" + RUN
++RESET_PASSWORD = "cp6_replacement_" + RUN
+ ACCOUNT_A = "cp2-a@example.com"
+ ACCOUNT_B = "cp2-b@example.com"
+-NODE_NAME = "CP2 graph persistence"
++NODE_NAME = "cp6_node_" + RUN
+ ANNOTATION_ID = "578bb0f9-7dce-4d67-9bb8-d301ac8d0b04"
+ 
+ 
+@@ -214,7 +216,7 @@
+     def login(self, email, password=PASSWORD):
+         body, headers = self.request("/api/auth/login", 200, data={"email": email, "password": password})
+         self.csrf_token = body["csrf_token"]
+-        assert_cookie(headers, "session")
++        self.session_value = assert_cookie(headers, "session").split("=",1)[1]
+ 
+     def logout(self):
+         self.request("/api/auth/logout", 204, data={})
+@@ -305,6 +307,12 @@
+     a.login(ACCOUNT_A, RESET_PASSWORD)
+     b.csrf()
+     b.login(ACCOUNT_B)
++    query = "cp6_search_" + RUN
++    a.request("/api/graph?q=" + query, 200)
++    a.request("/api/layouts/" + query, 422)
++    markers = [PASSWORD, RESET_PASSWORD, NODE_NAME, "cp6_annotation_"+RUN,
++               "cp6_file_"+RUN, query, a.csrf_token, a.session_value]
++    Path(os.environ["CP6_MARKERS"]).write_text(chr(10).join(markers))
+     kinds, _ = a.request("/api/node-types", 200)
+     relationships, _ = a.request("/api/edge-types", 200)
+     person, knows = kinds[0], relationships[0]
+@@ -315,7 +323,7 @@
+     edge, _ = a.request("/api/edges", 201, data={
+         "source_node_id": node["id"], "target_node_id": other["id"], "edge_type_id": knows["id"],
+     })
+-    a.request(f"/api/nodes/{node['id']}", 200, method="PATCH", data={"description": "ACL update"})
++    a.request(f"/api/nodes/{node['id']}", 200, method="PATCH", data={"description": "cp6_file_" + RUN})
+     a.request(f"/api/edges/{edge['id']}", 200, method="PATCH", data={"description": "ACL update"})
+     a.request(f"/api/edges/{edge['id']}", 204, method="DELETE", data={})
+     a.request("/api/edges", 201, data={
+@@ -330,7 +338,7 @@
+             {"node_id": other["id"], "x": 25, "y": 9},
+         ],
+         "annotations": [{"id": ANNOTATION_ID, "kind": "text", "x": 1, "y": 2,
+-                         "text": "CP2 annotation", "color": "gray", "size": "medium"}],
++                         "text": "cp6_annotation_" + RUN, "color": "gray", "size": "medium"}],
+     })
+     a.request(f"/api/layouts/{layout['id']}/positions", 200, method="PUT", data={"positions": layout["positions"]})
+     a.request(f"/api/layouts/{layout['id']}/workspace", 200, method="PUT", data={
+@@ -351,10 +359,12 @@
+                         headers["Content-Disposition"])
+     assert {record["type"] for record in snapshot["nodes"]} == {"person"}
+     assert {record["type"] for record in snapshot["edges"]} == {"knows"}
++    assert "cp6_file_" + RUN in json.dumps(snapshot)
+     b.request("/api/import", 201, data=snapshot)
+     b.request("/api/restore/preview", 200, data=snapshot)
+     b.request("/api/restore?confirmed=true", 200, data=snapshot)
+     restored, _ = b.request("/api/export", 200)
++    assert "cp6_file_" + RUN in json.dumps(restored)
+     assert {record["type"] for record in restored["nodes"]} == {"person"}
+     assert {record["type"] for record in restored["edges"]} == {"knows"}
+     invalid = json.loads(json.dumps(snapshot))
+--- a/deploy/smoke/run.sh
++++ b/deploy/smoke/run.sh
+@@ -14,6 +14,8 @@
+ env_file="$work/smoke.env"
+ origin=https://localhost:18443
+ 
++export CP6_RUN=$(python3 -c 'import secrets; print(secrets.token_hex(12))')
++export CP6_MARKERS="$work/markers"
+ legacy_db=false
+ if [ "$mode" = existing ]; then legacy_db=true; fi
+ 
+@@ -58,7 +60,9 @@
+ finish() {
+     docker rm -fv "$project-public-headers" >/dev/null 2>&1 || true
+     compose logs --no-color db api caddy smtp > "$work/services.log" || true
+-    compose down >/dev/null
++    compose down --volumes --remove-orphans >/dev/null
++    docker image rm "myway/backend:$project" "myway/edge:$project" >/dev/null 2>&1 || true
++    rm -rf -- "$work"
+ }
+ trap finish EXIT
+ mkdir "$work/mail"
+@@ -207,6 +211,10 @@
+ compose exec -T api python -m app.commands.auth revoke-pro "$other_grant"
+ check workspace --plan pro
+ check authenticated-headers
++compose logs --no-color db api caddy smtp > "$work/logs"
++compose exec -T caddy wget -qO- http://127.0.0.1:9180/metrics > "$work/metrics"
++python3 deploy/smoke/privacy.py "$work"
++exit 0
+ 
+ # These containers present distinct TCP peers to Caddy. The 11th attempt from the first
+ # peer must be throttled despite changing spoofed headers. The second peer gets its own bucket.

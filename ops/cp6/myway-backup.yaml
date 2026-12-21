@@ -1,0 +1,65 @@
+{
+  "groups": [
+    {
+      "name": "myway-backup",
+      "interval": "1m",
+      "rules": [
+        {
+          "alert": "MyWayBackupFailed",
+          "expr": "max without(service) (time() - myway_backup_failed_seconds{instance=~\"myway-prod|myway-drill-cp56-20261221\",job=\"myway-host\"} < 3600)",
+          "labels": {
+            "service": "myway",
+            "severity": "critical"
+          },
+          "annotations": {
+            "summary": "{{ $labels.instance }} | My Way backup failed or exceeded 25 minutes. Check CP5 status and B2."
+          }
+        },
+        {
+          "alert": "MyWayBackupMissing",
+          "expr": "max without(service) ((myway_backup_last_attempt_slot_seconds{instance=~\"myway-prod|myway-drill-cp56-20261221\",job=\"myway-host\"} < scalar(floor(vector((time() - 300) / 14400))) * 14400) or (time() - myway_backup_missed_seconds{instance=~\"myway-prod|myway-drill-cp56-20261221\",job=\"myway-host\"} < 3600))",
+          "labels": {
+            "service": "myway",
+            "severity": "critical"
+          },
+          "annotations": {
+            "summary": "{{ $labels.instance }} | My Way scheduled backup did not start within five minutes. Check timer and release lock."
+          }
+        },
+        {
+          "alert": "MyWayBackupAgeWarning",
+          "expr": "max without(service) (((time() - myway_backup_verified_snapshot_seconds{instance=~\"myway-prod|myway-drill-cp56-20261221\",job=\"myway-host\"}) >= 16200) and ((time() - myway_backup_verified_snapshot_seconds{instance=~\"myway-prod|myway-drill-cp56-20261221\",job=\"myway-host\"}) < 21600))",
+          "labels": {
+            "service": "myway",
+            "severity": "warning"
+          },
+          "annotations": {
+            "summary": "{{ $labels.instance }} | My Way verified B2 snapshot is at least 4.5 hours old."
+          }
+        },
+        {
+          "alert": "MyWayBackupStale",
+          "expr": "max without(service) (((time() - myway_backup_verified_snapshot_seconds{instance=~\"myway-prod|myway-drill-cp56-20261221\",job=\"myway-host\"}) >= 21600) or ((time() - myway_backup_verified_snapshot_seconds{instance=~\"myway-prod|myway-drill-cp56-20261221\",job=\"myway-host\"}) < 0))",
+          "labels": {
+            "service": "myway",
+            "severity": "critical"
+          },
+          "annotations": {
+            "summary": "{{ $labels.instance }} | My Way B2 snapshot is missing, invalid or at least six hours old."
+          }
+        },
+        {
+          "alert": "MyWayBackupTelemetryMissing",
+          "expr": "max without(service) ((time() - myway_backup_observed_seconds{instance=\"myway-prod\",job=\"myway-host\"} > 300) or (myway_backup_observed_seconds{instance=\"myway-prod\",job=\"myway-host\"} > time() + 60) or absent_over_time(myway_backup_failed_seconds{instance=\"myway-prod\",job=\"myway-host\"}[5m]) or absent_over_time(myway_backup_last_attempt_slot_seconds{instance=\"myway-prod\",job=\"myway-host\"}[5m]) or absent_over_time(myway_backup_missed_seconds{instance=\"myway-prod\",job=\"myway-host\"}[5m]) or absent_over_time(myway_backup_observed_seconds{instance=\"myway-prod\",job=\"myway-host\"}[5m]) or absent_over_time(myway_backup_verified_snapshot_seconds{instance=\"myway-prod\",job=\"myway-host\"}[5m]))",
+          "labels": {
+            "service": "myway",
+            "severity": "critical"
+          },
+          "annotations": {
+            "summary": "{{ $labels.instance }} | My Way backup telemetry is unavailable. Check the collector before trusting backup status."
+          }
+        }
+      ]
+    }
+  ]
+}
