@@ -1,0 +1,10 @@
+[Unit]
+Description=My Way PostgreSQL UTC backup slots
+
+[Timer]
+OnCalendar=*-*-* 00,04,08,12,16,20:00:00 UTC
+Persistent=true
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,22 @@
+[Unit]
+Description=My Way encrypted PostgreSQL backup
+Wants=network-online.target
+After=network-online.target docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/myway-backup
+ExecStopPost=/usr/bin/rm -f /var/lib/myway-backup/archive.age
+ExecStart=/usr/bin/python3 -I -B /opt/myway-backup/scripts/cp5_backup.py
+LoadCredential=backup.json:/etc/myway/backup.json
+StateDirectory=myway-backup
+StateDirectoryMode=0700
+UMask=0077
+LimitCORE=0
+LimitFSIZE=268435456
+TimeoutStartSec=25min
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/run/lock
+NoNewPrivileges=true
