@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="832" height="312" viewBox="-10.5 -3 312 117" role="img" aria-label="My Way">
+  <g fill="none" stroke="#284E69" stroke-width="9" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M5 73C12 60 21 21 25 17C34 5 23 71 31 68C36 66 52 11 60 12C67 13 41 81 66 72"/>
+    <path transform="translate(77 0)" d="M0 40C-6 78 10 82 25 39C18 78 3 110 -11 99C-21 89 14 80 34 68"/>
+    <path d="M139 23C133 36 135 75 144 73C152 71 164 29 168 29C172 29 159 76 171 72C184 69 205 25 198 10"/>
+    <path d="M234 41C224 28 190 71 207 73C220 75 231 50 234 41C230 57 225 84 251 62"/>
+    <path transform="translate(252 0)" d="M0 40C-6 78 10 82 25 39C18 78 3 110 -11 99C-21 89 14 80 34 68"/>
+  </g>
+</svg>
