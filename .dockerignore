@@ -17,3 +17,14 @@
 **/*.secrets
 **/secrets
 **/.git
+
+# Historical CP5.2.4 provisioning manifests
+scripts/cp524_offline/*credentials*.json
+
+# Local environment tooling and generated analysis output
+**/.envrc
+**/.direnv
+**/.ruff_cache
+.coverage
+.coverage.*
+htmlcov

@@ -53,3 +53,11 @@ to record a fragment now and organize it later.
   operations and history rewrites without explicit approval.
 - Summarize changes, checks, remaining risks and any next action. Distinguish local
   edits, commits, pushes, deployment and Product Owner acceptance.
+
+## Workspace maintenance
+
+- Use the main repository as the authoritative development workspace. Record approved decisions in repository documentation.
+- Put stage assignments and completion reports in `docs/stages/stage-NN/`, permanent product documentation in `docs/product/`, and approved brand assets in `docs/design/`.
+- Keep historical experiments, input packages and intermediate design variants outside Git. Keep private operational evidence and credentials outside the repository.
+- Review tracked, staged and untracked files at the end of each checkpoint. Report unexpected files before cleanup.
+- Avoid unnecessary working copies. Preserve existing manual arrangements, unrelated work and user files.

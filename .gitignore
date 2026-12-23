@@ -25,3 +25,20 @@ alembic/versions/__pycache__/
 *.secret
 *.secrets
 secrets/
+
+# Historical development input packages at the repository root
+/stage-[0-9][0-9]-input.zip
+/stage-[0-9][0-9]-input-HEAD.zip
+/stage-16-ui-input.zip
+/stage-20-backend.zip
+
+# Historical CP5.2.4 local provisioning manifests
+/scripts/cp524_offline/*credentials*.json
+
+# Local environment tooling and generated analysis output
+.envrc
+.direnv/
+.ruff_cache/
+/.coverage
+/.coverage.*
+/htmlcov/
