@@ -1,0 +1,603 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNTYiIGhlaWdodD0iMjU2IiB2aWV3Qm94PSIwIDAgMTAwIDEwMCIgcm9sZT0iaW1nIiBhcmlhLWxhYmVsPSJNeSBXYXkiPgogIDxyZWN0IHg9IjAiIHk9IjAiIHdpZHRoPSIxMDAiIGhlaWdodD0iMTAwIiByeD0iMjMiIGZpbGw9IiMyODRFNjkiLz4KICA8ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSg0IDApIiBmaWxsPSJub25lIiBzdHJva2U9IiNGN0Y2RjAiIHN0cm9rZS13aWR0aD0iMTAiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+CiAgICA8cGF0aCBkPSJNMTMgNzggQzIxIDY3IDI1IDM4IDI5IDM4IEMzNSAzOCAyMSA3OSAzMyA3NyBDNDQgNzUgNDggMjcgNTMgMjcgQzU5IDI3IDQyIDcyIDU2IDY5IEM2OS41IDY2IDc4IDMxIDc3IDE2Ii8+CiAgPC9nPgo8L3N2Zz4K"><title>My Way · Concept C · CP7 Revision 01</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#dfe6e4;color:#1e3543;font:15px "Helvetica Neue",Arial,sans-serif;overflow:hidden}nav,header,.row,.dock,.zoom,.bar,.top,button,.entry,.toast{display:flex;align-items:center;gap:10px}nav{height:50px;justify-content:center;font-size:13px}nav select{width:320px}button,input,select,textarea{font:inherit;color:inherit;border:none;background:transparent}button{cursor:pointer;justify-content:center;font-weight:500;min-height:36px;padding:7px 12px;border-radius:24px;white-space:nowrap;color:#284e69}button:hover,.entry:hover,.soft{background:#e6eeef}button:focus-visible{outline:2px solid #c2754c}button svg,.entry svg{width:19px;height:19px;flex:none}.primary,.primary:hover{background:#284e69;color:white}.outline{border:1px solid #c6d0d0}.danger{color:#a13f36}.spacer{flex:1}main{width:1440px;height:900px;position:absolute;top:50px;left:50%;transform-origin:top center;overflow:hidden;background:#f7f6f0}header{height:76px;background:#fffefa;border-bottom:1px solid #dadfd9;padding:0 28px;gap:18px;position:relative;z-index:4}header img{width:113px}i{height:30px;width:1px;background:#d9dfdb;margin:0 7px}.find{position:absolute;left:555px;width:330px;background:#f2f3ed;height:42px;color:#536c76;padding:0 20px}small,.muted,label{font-size:14px;color:#567078;line-height:1.5}.avatar,.symbol,.num{display:inline-grid;place-items:center;border-radius:50%;width:35px;height:35px;background:#e9dfce;font-size:13px;font-weight:600;flex:none}.symbol{background:var(--bg);color:var(--fg)}.num{width:26px;height:26px;background:#284e69;color:white}.dock,.zoom,.bar,.toast{position:absolute;bottom:23px;left:540px;transform:translateX(-50%);border:1px solid #d3ddda;background:#fffefa;padding:9px;border-radius:38px;box-shadow:0 3px 12px #284e6908;z-index:2}.dock button{height:44px}.zoom{left:23px;transform:none;bottom:33px;padding:3px 6px;gap:2px;font-size:14px}.zoom button{padding:6px 9px}.bar{bottom:auto;top:94px;padding:7px 16px;font-size:14px}.toast{bottom:107px;border-radius:18px;padding:16px 22px;gap:18px}.counter{position:absolute;bottom:43px;right:28px;color:#59717c;font-size:14px}
+aside,.menu,.dialog{position:absolute;background:#fffefa;padding:26px 28px;border:1px solid #dadfd9;z-index:3}aside{right:0;top:76px;width:360px;height:824px;overflow:auto;border-width:0 0 0 1px}.top{margin:-9px -12px 28px 0;color:#284e69;font-weight:500}.top button{padding:8px}.menu{border-radius:18px;width:275px;padding:12px;z-index:6;box-shadow:0 10px 32px #1e354318}.menu button{justify-content:flex-start;width:100%}.dialog{left:50%;top:50%;transform:translate(-50%,-50%);width:450px;border-radius:20px;box-shadow:0 0 0 2000px #1e354330;z-index:7}h1,h2,h3,p{margin:0 0 18px}h1,h2,h3,.prose{font:normal 31px/1.2 Georgia,serif;overflow-wrap:anywhere}h1{font-size:38px}h3{font-size:21px}.prose{font-size:17px;line-height:1.6;margin-bottom:24px}hr{border:none;border-top:1px solid #daddd6;margin:26px 0}.entry{cursor:pointer;gap:14px;padding:10px 4px;border-radius:10px;line-height:1.4;font-weight:500;text-align:left;white-space:normal;justify-content:flex-start;width:100%;color:#1e3543}.entry small{display:block;font-weight:400;font-size:13px}.entry span{overflow-wrap:anywhere}.row{flex-wrap:wrap;margin:12px 0}.row>*{max-width:100%}label{display:block;margin:15px 0 5px}input,textarea,select{width:100%;padding:11px;border-radius:10px;border:1px solid #bdcbc9;background:white;color:#1e3543}textarea{height:98px;resize:none}nav select{padding:6px 12px}p{line-height:1.55}.full{width:100%}.stack button{margin:7px 0}.center{position:absolute;top:47%;left:50%;transform:translate(-50%,-50%);text-align:center;width:680px}.center .row{justify-content:center}.login{width:380px;text-align:left}.login img{display:block;width:168px;margin:0 auto 46px}.login h2{text-align:center}.login button{margin-top:18px}.login input{height:48px}.canvas{position:absolute;inset:0;touch-action:none;cursor:grab}.canvas text{pointer-events:none;user-select:none}.card,.wire{cursor:pointer}.card:hover .base,.card:focus .base{stroke:#507d8d;stroke-width:2.4}.card:focus{outline:none}.wire:hover .trace{stroke:#b45f38;stroke-width:3.5}.tip{position:absolute;z-index:8;background:#fffefa;border:1px solid #d1d9d6;border-radius:12px;padding:12px 16px;pointer-events:none;max-width:290px;box-shadow:0 4px 16px #1e354318;line-height:1.5}.hint{background:#eef1eb;border-radius:12px;padding:13px 15px;font-size:14px;line-height:1.5;margin:17px 0}.swatch{width:30px;height:30px;border-radius:50%}.swatch:first-child{outline:2px solid #284e69;outline-offset:3px}
+.dock{left:581px;gap:7px;font-size:14px}.dock button{padding:7px 11px}.zoom{left:20px;gap:0}.zoom button{padding:6px 8px}.bar{top:17px;left:1055px;z-index:5;border:0;padding:0;box-shadow:none;font-size:13px}.bar button{font-size:13px}.counter{background:#f7f6f0e8;padding:6px 10px;border-radius:12px;bottom:39px}.center{width:780px}.center.login{width:380px}.top{margin-bottom:22px}aside hr{margin:21px 0}.entry{padding:9px 4px}.toast{left:720px;bottom:110px}.levels{display:flex;gap:2px}.levels button{padding:6px 9px}.login input{width:100%}input[type=range]{accent-color:#284e69}.entry small{font-size:13px}
+main{top:0;transform-origin:top center}aside{height:calc(100% - 76px);overscroll-behavior:contain;padding-bottom:48px}.dock{left:720px}.with-panel .dock{left:574px}.canvas{user-select:none}.canvas.annotating :is(.card,.wire){pointer-events:none;opacity:.67}.canvas .card{cursor:grab}.dragging *{cursor:grabbing!important;user-select:none}.canvas [data-note]{cursor:move}.canvas [data-handle]{cursor:nwse-resize}.top{position:sticky;top:-26px;background:#fffefa;padding:14px 0;z-index:1;margin-bottom:8px}.top strong{font-weight:500}.entry small{line-height:1.55}.prose{white-space:pre-wrap}.entry{font-weight:500}.entry span{min-width:0}.find{left:560px;width:310px}.counter{pointer-events:none}.row{gap:7px}.toast{max-width:940px;max-height:110px;box-shadow:0 5px 24px #1e354315;z-index:5}.toast span{max-width:400px;overflow-wrap:anywhere;overflow:auto;max-height:74px}.with-panel .toast{left:540px}.menu{top:68px;left:160px;max-height:70%;overflow:auto}.menu.right{right:24px;left:auto}.menu.arr{top:auto;bottom:102px;left:670px}.top+small{display:block;margin-bottom:10px}button:disabled{opacity:.42;cursor:default}.actions{display:flex;gap:3px}.actions button{font-size:21px}.entry:hover{background:#eff3f1}.tip{overflow-wrap:anywhere;max-height:250px;overflow:hidden}.error{color:#a13f36;line-height:1.45;margin-top:8px}.canvas .wire:hover .trace{stroke:#ac542c}.brand{padding:0}.status{font-size:14px}.small{font-size:13px}.noteText{font-family:Georgia,serif;font-style:italic}.layoutName{max-width:165px;overflow:hidden;text-overflow:ellipsis}.row .compact{width:140px}.row label{flex:1}input[type=color]{height:42px;padding:4px}.active{background:#e2ecef}.hint{overflow-wrap:anywhere}.menu hr{margin:8px 0}.dialog{max-height:85%;overflow:auto}details{margin-top:18px}summary{cursor:pointer;color:#284e69}select{min-width:0}.canvas .card:active{cursor:grabbing}#err:empty{display:none}.stack{overflow-wrap:anywhere}.center h1{font-size:34px}.panel-bottom{margin-top:22px}.wrap{white-space:normal;text-align:left}.top .spacer{min-width:0}.formbuttons{position:sticky;bottom:-48px;background:#fffefa;padding:12px 0 16px;margin:12px 0 0}body{background:#f7f6f0}.muted{overflow-wrap:anywhere}button svg{pointer-events:none}
+input.target{border-color:#284e69;box-shadow:0 0 0 2px #829fa944}
+aside .facts{display:grid;grid-template-columns:minmax(70px,1fr) minmax(0,1.55fr);gap:8px;margin:0;line-height:1.5;overflow-wrap:anywhere}.facts dt{font-size:14px;color:#567078}.facts dd{margin:0;text-align:right}
+.itemView .prose{margin-bottom:16px}.itemView hr{margin:17px 0}.itemView h3{margin-bottom:10px}.itemView .entry{padding:6px 4px}.itemView .entry small{line-height:1.35}
+.detailPair{display:grid;grid-template-columns:1fr 1.45fr 30px;gap:5px;margin:8px 0}.detailPair input{min-width:0;padding:9px}.detailPair button{padding:0}
+.selection .row{gap:5px}.selection .row button{padding:7px 10px}.selection .hint{margin:14px 0}
+.selection .align{padding:9px 4px;text-align:left;justify-content:flex-start;border-radius:9px}
+.selection .align svg{margin-right:3px}.selection h3{margin-bottom:9px}.selection hr{margin:15px 0}
+.menu .label{display:block;padding:4px 12px 6px}.menu .danger:disabled{color:#82463b}
+.layoutName{max-width:130px}.menu button:disabled:hover{background:none}.status{flex-wrap:nowrap}
+@media(max-aspect-ratio:17/10){.itemView .prose{line-height:1.45}.itemView hr{margin:13px 0}.itemView .entry{padding:5px 4px}}
+/* The suggestion list stays in the panel's flow, even for one match. */
+.picker{position:relative}
+.picker input{padding-right:34px;text-overflow:ellipsis}
+.picker input:focus{outline:none;border-color:#284e69;box-shadow:0 0 0 2px #829fa944}
+.picker:after{content:'';position:absolute;right:16px;top:15px;width:7px;height:7px;border:solid #567078;border-width:0 1.6px 1.6px 0;transform:rotate(45deg);pointer-events:none}
+.picker:has([aria-expanded=true]):after{transform:rotate(225deg);top:19px}
+.suggestions{position:relative;margin-top:6px;max-height:222px;overflow:auto;overscroll-behavior:contain;background:#fffefa;border:1px solid #cbd7d5;border-radius:12px;padding:5px;box-shadow:0 4px 12px #1e35430e}
+.suggestions [role=option]{display:flex;align-items:center;gap:10px;min-height:42px;padding:6px 9px;border-radius:8px;font-size:15px;line-height:1.35;cursor:pointer;overflow-wrap:anywhere}
+.suggestions .symbol{width:28px;height:28px}
+.suggestions .symbol svg{width:16px;height:16px}
+.suggestions [aria-selected=true]{background:#e6eeef;color:#1e3543}
+.suggestions.more{box-shadow:0 4px 12px #1e35430e,inset 0 -10px 10px -10px #284e6938}
+.suggestions small{display:block;padding:8px 10px}
+</style><main id="app"></main><script>
+const {N,E,colors,I,types,rels,bands,logo}={"N": [["Кінотеатр «Ліра»", "place", 350, 193, 189], ["Ніч короткого кіно", "event", 597, 181, 207], ["Лев Мирний", "person", 834, 195, 151], ["Віра Горова", "person", 1079, 182, 160], ["Кіноклуб «Кадр»", "org", 344, 376, 184], ["Марта Лісова", "person", 578, 398, 165, "Ми до ранку дивилися короткі фільми в «Лірі». Вона позичила мені камеру, а за тиждень ми вже проявляли першу плівку.", "First met · September 2008"], ["Плівкова фотографія", "hobby", 820, 407, 217], ["Проявлення плівки", "skill", 1083, 405, 207], ["Тарас Явір", "person", 327, 556, 156], ["Софія Клен", "person", 574, 565, 156], ["Перша плівка", "story", 834, 526, 166, "На першій плівці майже всі дахи вийшли білими. Поки я шукала хоч один вдалий кадр, Марта піднесла негатив до лампи й засміялася. На самому краєчку, де я випадково натиснула на спуск, було видно її руку. Вона якраз показувала мені, як тримати камеру.\n\nКоли ми добирали знімки для серії «Дахи», я поставила цей першим. Інакше здавалося, що я навчилася всього сама."], ["Серія «Дахи»", "project", 1083, 534, 163], ["Остап Береза", "person", 340, 739, 166], ["Соломія Грабовська", "person", 585, 703, 217], ["Андрій Луговий", "person", 846, 743, 182], ["Виставка у дворі", "event", 1075, 705, 195], ["Школа фотографії", "org", 8090, 0, 218], ["Софія Квітень", "person", 8680, -2418, 229], ["Андрій Горіх", "person", 8680, -2340, 229], ["Лев Вітер", "person", 8680, -2262, 229], ["Ігор Клен", "person", 8680, -2184, 229], ["Анна Верба", "person", 8680, -2106, 229], ["Юлія Крук", "person", 8680, -2028, 229], ["Ілля Гук", "person", 8680, -1950, 229], ["Остап Мороз", "person", 8680, -1872, 229], ["Ілля Вітер", "person", 8680, -1794, 229], ["Ігор Берест", "person", 8680, -1716, 229], ["Дарина Сокіл", "person", 8680, -1638, 229], ["Олена Гук", "person", 8680, -1560, 229], ["Олесь Коваль", "person", 8680, -1482, 229], ["Віра Гай", "person", 8680, -1404, 229], ["Микита Вітер", "person", 8680, -1326, 229], ["Дарина Берест", "person", 8680, -1248, 229], ["Олеся Клен", "person", 8680, -1170, 229], ["Євген Лоза", "person", 8680, -1092, 229], ["Наталя Квітень", "person", 8680, -1014, 229], ["Лідія Квітень", "person", 8680, -936, 229], ["Антон Крук", "person", 8680, -858, 229], ["Євген Крук", "person", 8680, -780, 229], ["Надія Шелест", "person", 8680, -702, 229], ["Тарас Корінь", "person", 8680, -624, 229], ["Наталя Гук", "person", 8680, -546, 229], ["Ярина Гук", "person", 8680, -468, 229], ["Марія Мороз", "person", 8680, -390, 229], ["Олесь Берест", "person", 8680, -312, 229], ["Владислава Коваленко-Городецька", "person", 8680, -234, 229], ["Олеся Гай", "person", 8680, -156, 229], ["Олександр Романович Черненко", "person", 8680, -78, 229], ["Віра Дощ", "person", 8680, 0, 229], ["Соломія Зелінська-Квітко", "person", 8680, 78, 229], ["Тарас Жук", "person", 8680, 156, 229], ["Марія-Анна Левицька-Вишневецька", "person", 8680, 234, 229], ["Тарас Дощ", "person", 8680, 312, 229], ["Євген Шелест", "person", 8680, 390, 229], ["Олеся Дуб", "person", 8680, 468, 229], ["Марко Сокіл", "person", 8680, 546, 229], ["Лідія Вітер", "person", 8680, 624, 229], ["Ярина Лис", "person", 8680, 702, 229], ["Роман Вовк", "person", 8680, 780, 229], ["Роман Сокіл", "person", 8680, 858, 229], ["Ірина Корінь", "person", 8680, 936, 229], ["Дарина Крук", "person", 8680, 1014, 229], ["Роман Дуб", "person", 8680, 1092, 229], ["Наталя Сніг", "person", 8680, 1170, 229], ["Олеся Лоза", "person", 8680, 1248, 229], ["Микита Горіх", "person", 8680, 1326, 229], ["Ілля Квітень", "person", 8680, 1404, 229], ["Надія Сокіл", "person", 8680, 1482, 229], ["Марко Горіх", "person", 8680, 1560, 229], ["Роман Грім", "person", 8680, 1638, 229], ["Дарина Гук", "person", 8680, 1716, 229], ["Лев Жук", "person", 8680, 1794, 229], ["Катерина Лис", "person", 8680, 1872, 229], ["Надія Сніг", "person", 8680, 1950, 229], ["Орися Гук", "person", 8680, 2028, 229], ["Орися Шелест", "person", 8680, 2106, 229], ["Юлія Корінь", "person", 8680, 2184, 229], ["Лідія Вовк", "person", 8680, 2262, 229], ["Наталя Грім", "person", 8680, 2340, 229], ["Оксана Дуб", "person", 8680, 2418, 229], ["Юлія Лис", "person", 9070, -1870, 202], ["Орися Горіх", "person", 9070, -1784, 202], ["Данило Вітер", "person", 9070, -1698, 202], ["Наталя Верес", "person", 9070, -1612, 202], ["Юрій Клен", "person", 9070, -1526, 202], ["Марко Вітер", "person", 9070, -1440, 202], ["Данило Дуб", "person", 9070, -1354, 202], ["Олена Гай", "person", 9070, -1268, 202], ["Софія Лоза", "person", 9070, -1182, 202], ["Лідія Корінь", "person", 9070, -1096, 202], ["Ярина Мороз", "person", 9070, -1010, 202], ["Андрій Квітень", "person", 9070, -924, 202], ["Юлія Коваль", "person", 9070, -838, 202], ["Лев Лоза", "person", 9070, -752, 202], ["Орися Дуб", "person", 9070, -666, 202], ["Лідія Лис", "person", 9070, -580, 202], ["Дарина Горіх", "person", 9070, -494, 202], ["Тарас Клен", "person", 9070, -408, 202], ["Данило Жук", "person", 9070, -322, 202], ["Микита Квітень", "person", 9070, -236, 202], ["Катерина Мороз", "person", 9070, -150, 202], ["Олесь Дуб", "person", 9070, -64, 202], ["Богдан Шелест", "person", 9070, 22, 202], ["Євген Верба", "person", 9070, 108, 202], ["Максим Верес", "person", 9070, 194, 202], ["Анна Горіх", "person", 9070, 280, 202], ["Максим Вітер", "person", 9070, 366, 202], ["Софія Берест", "person", 9070, 452, 202], ["Лев Мороз", "person", 9070, 538, 202], ["Марко Грім", "person", 9070, 624, 202], ["Дарина Грім", "person", 9070, 710, 202], ["Олеся Коваль", "person", 9070, 796, 202], ["Надія Крук", "person", 9070, 882, 202], ["Марія Коваль", "person", 9070, 968, 202], ["Ярина Дуб", "person", 9070, 1054, 202], ["Софія Грім", "person", 9070, 1140, 202], ["Ігор Вітер", "person", 9070, 1226, 202], ["Софія Сокіл", "person", 9070, 1312, 202], ["Іван Вернигора", "person", 9070, 1398, 202], ["Наталя Дуб", "person", 9070, 1484, 202], ["Анна Квітень", "person", 9070, 1570, 202], ["Ярина Лоза", "person", 9070, 1656, 202], ["Олена Квітень", "person", 9070, 1742, 202], ["Орися Корінь", "person", 9070, 1828, 202], ["Анна Гук", "person", 9070, 1914, 202], ["Студія «Сонце»", "org", -2319, -3001, 216], ["Наталя Мороз", "person", -2280, -2885, 216], ["Олесь Сніг", "person", -2336, -2752, 216], ["Остап Дощ", "person", -2316, -2687, 216], ["Олена Клен", "person", -2029, -2982, 216], ["Зустріч «Сонце»", "event", -2014, -2840, 216], ["Ілля Вовк", "person", -2019, -2753, 216], ["Дарина Гай", "person", -1993, -2623, 216], ["Богдан Вовк", "person", -1695, -2902, 216], ["Лідія Сніг", "person", -1726, -2777, 216], ["Серія «Сонце»", "project", -1727, -2671, 216], ["Марко Жук", "person", -1716, -2560, 216], ["Остап Вітер", "person", -1412, -2886, 216], ["Оксана Корінь", "person", -1404, -2735, 216], ["Лідія Гай", "person", -1416, -2650, 216], ["Майстерня «Сонце»", "place", -1397, -2553, 216], ["Віра Верба", "person", -1123, -3001, 216], ["Ілля Грім", "person", -1103, -2882, 216], ["Данило Лоза", "person", -1111, -2747, 216], ["Марія Дуб", "person", -1128, -2675, 216], ["Гурток «Сонце»", "hobby", -825, -2928, 216], ["Віра Вітер", "person", -807, -2846, 216], ["Юрій Крук", "person", -812, -2714, 216], ["Марко Лоза", "person", -811, -2613, 216], ["Антон Гай", "person", 15, -2929, 216], ["Практика «Сонце»", "skill", -26, -2807, 216], ["Олесь Лис", "person", -20, -2679, 216], ["Анна Сніг", "person", -21, -2538, 216], ["Максим Гук", "person", 317, -2885, 216], ["Надія Гай", "person", 262, -2726, 216], ["Спогад «Сонце»", "story", 290, -2660, 216], ["Микита Берест", "person", 301, -2514, 216], ["Юрій Гай", "person", 609, -2962, 216], ["Олесь Сокіл", "person", 573, -2887, 216], ["Дарина Жук", "person", 606, -2740, 216], ["Луна", "pet", 601, -2627, 216], ["Лев Горіх", "person", 893, -2931, 216], ["Студія «Море»", "org", 919, -2828, 216], ["Марко Берест", "person", 876, -2691, 216], ["Олеся Дощ", "person", 906, -2603, 216], ["Зустріч «Море»", "event", 1192, -2872, 216], ["Віра Жук", "person", 1204, -2782, 216], ["Антон Вітер", "person", 1196, -2641, 216], ["Марко Шелест", "person", 1188, -2569, 216], ["Наталя Шелест", "person", 1512, -2853, 216], ["Серія «Море»", "project", 1495, -2728, 216], ["Остап Лоза", "person", 1495, -2622, 216], ["Дарина Вітер", "person", 1469, -2491, 216], ["Дарина Квітень", "person", 2289, -2959, 216], ["Микита Грім", "person", 2285, -2829, 216], ["Майстерня «Море»", "place", 2308, -2759, 216], ["Ілля Коваль", "person", 2309, -2627, 216], ["Ярина Вітер", "person", 2609, -2910, 216], ["Юрій Гук", "person", 2562, -2799, 216], ["Софія Коваль", "person", 2585, -2672, 216], ["Гурток «Море»", "hobby", 2584, -2576, 216], ["Остап Коваль", "person", 2881, -2887, 216], ["Оксана Горіх", "person", 2909, -2757, 216], ["Данило Грім", "person", 2914, -2650, 216], ["Марко Верес", "person", 2862, -2552, 216], ["Практика «Море»", "skill", 3206, -3014, 216], ["Орися Грім", "person", 3181, -2912, 216], ["Ілля Лоза", "person", 3180, -2798, 216], ["Наталя Корінь", "person", 3200, -2654, 216], ["Ігор Горіх", "person", 3473, -2943, 216], ["Спогад «Море»", "story", 3482, -2824, 216], ["Юрій Лоза", "person", 3516, -2748, 216], ["Роман Крук", "person", 3464, -2625, 216], ["Максим Мороз", "person", 3798, -2905, 216], ["Тарас Гай", "person", 3788, -2809, 216], ["Студія «Захід»", "org", 3802, -2685, 216], ["Оксана Сокіл", "person", 3768, -2598, 216], ["Богдан Лис", "person", 4552, -2862, 216], ["Юлія Дощ", "person", 4558, -2755, 216], ["Ярина Верес", "person", 4594, -2670, 216], ["Зустріч «Захід»", "event", 4574, -2520, 216], ["Оксана Мороз", "person", 4907, -3002, 216], ["Зустріч «Захід»", "event", 4859, -2857, 216], ["Ігор Коваль", "person", 4857, -2745, 216], ["Орися Сніг", "person", 4858, -2652, 216], ["Серія «Захід»", "project", 5171, -2965, 216], ["Надія Лис", "person", 5203, -2840, 216], ["Віра Крук", "person", 5188, -2731, 216], ["Надія Верес", "person", 5163, -2615, 216], ["Олена Вітер", "person", 5504, -2900, 216], ["Майстерня «Захід»", "place", 5462, -2798, 216], ["Богдан Вітер", "person", 5496, -2683, 216], ["Данило Верба", "person", 5501, -2565, 216], ["Катерина Грім", "person", 5768, -2865, 216], ["Анна Шелест", "person", 5802, -2733, 216], ["Гурток «Захід»", "hobby", 5802, -2625, 216], ["Марія Гай", "person", 5805, -2497, 216], ["Андрій Вітер", "person", 6053, -2968, 216], ["Марія Шелест", "person", 6107, -2880, 216], ["Максим Гай", "person", 6097, -2773, 216], ["Практика «Захід»", "skill", 6077, -2647, 216], ["Марія Квітень", "person", -2323, -1986, 216], ["Юрій Корінь", "person", -2286, -1895, 216], ["Данило Верес", "person", -2295, -1757, 216], ["Роман Мороз", "person", -2319, -1666, 216], ["Спогад «Захід»", "story", -2016, -1967, 216], ["Олесь Лоза", "person", -2021, -1855, 216], ["Олесь Корінь", "person", -2012, -1747, 216], ["Віра Мороз", "person", -2030, -1640, 216], ["Микита Сокіл", "person", -1683, -2081, 216], ["Студія «Парк»", "org", -1716, -1983, 216], ["Данило Клен", "person", -1724, -1841, 216], ["Роман Коваль", "person", -1725, -1748, 216], ["Роман Лоза", "person", -1399, -2053, 216], ["Євген Сніг", "person", -1434, -1920, 216], ["Зустріч «Парк»", "event", -1387, -1830, 216], ["Юлія Шелест", "person", -1383, -1695, 216], ["Марко Сніг", "person", -627, -2021, 216], ["Ірина Клен", "person", -635, -1881, 216], ["Остап Сніг", "person", -620, -1778, 216], ["Серія «Парк»", "project", -645, -1642, 216], ["Ірина Гай", "person", -316, -1940, 216], ["Тарас Лис", "person", -311, -1832, 216], ["Євген Сокіл", "person", -318, -1751, 216], ["Юрій Грім", "person", -328, -1633, 216], ["Майстерня «Парк»", "place", 3, -2077, 216], ["Майстерня «Парк»", "place", -35, -1967, 216], ["Юлія Сніг", "person", -31, -1858, 216], ["Оксана Жук", "person", -38, -1728, 216], ["Максим Жук", "person", 305, -2027, 216], ["Гурток «Парк»", "hobby", 310, -1898, 216], ["Ярина Жук", "person", 269, -1816, 216], ["Остап Гай", "person", 278, -1688, 216], ["Юрій Верес", "person", 579, -1966, 216], ["Віра Дуб", "person", 567, -1888, 216], ["Практика «Парк»", "skill", 588, -1747, 216], ["Віра Сокіл", "person", 606, -1653, 216], ["Роман Гук", "person", 906, -1929, 216], ["Ілля Горіх", "person", 879, -1812, 216], ["Юлія Лоза", "person", 901, -1717, 216], ["Лавка біля брами", "story", 889, -1584, 216, "Після пар ми з Вірою Сокіл сідали на лавку біля бічної брами парку й чекали, поки Катерина Гай закінчить зміну в кав’ярні. Віра ділила яблуко на три частини. Катеринина до її приходу завжди встигала потемніти.\n\nТорік я йшла повз ту браму. Лавку переставили на сонце, і я вперше подумала, скільки вечорів Віра могла б бути вдома на годину раніше. Їй узагалі було в інший бік."], ["Марія Сніг", "person", 1673, -2080, 216], ["Юлія Жук", "person", 1697, -1939, 216], ["Лев Корінь", "person", 1688, -1821, 216], ["Катерина Гай", "person", 1657, -1717, 216], ["Студія «Сад»", "org", 1974, -2007, 216], ["Антон Шелест", "person", 1992, -1888, 216], ["Ярина Берест", "person", 1969, -1816, 216], ["Софія Корінь", "person", 1989, -1690, 216], ["Віра Горіх", "person", 2264, -1957, 216], ["Зустріч «Сад»", "event", 2269, -1876, 216], ["Олесь Верес", "person", 2312, -1724, 216], ["Марія Корінь", "person", 2260, -1634, 216], ["Ірина Вітер", "person", 2577, -2113, 216], ["Наталя Лис", "person", 2557, -1969, 216], ["Серія «Сад»", "project", 2566, -1882, 216], ["Олесь Верба", "person", 2568, -1780, 216], ["Максим Коваль", "person", 2904, -2068, 216], ["Богдан Берест", "person", 2859, -1949, 216], ["Оксана Гай", "person", 2914, -1819, 216], ["Майстерня «Сад»", "place", 2879, -1731, 216], ["Тарас Шелест", "person", 3177, -1989, 216], ["Юлія Клен", "person", 3196, -1887, 216], ["Надія Вовк", "person", 3194, -1760, 216], ["Орися Мороз", "person", 3164, -1663, 216], ["Гурток «Сад»", "hobby", 4006, -1987, 216], ["Богдан Коваль", "person", 3999, -1849, 216], ["Євген Квітень", "person", 3980, -1751, 216], ["Надія Мороз", "person", 3972, -1600, 216], ["Максим Сніг", "person", 4249, -2103, 216], ["Практика «Сад»", "skill", 4268, -1975, 216], ["Оксана Лоза", "person", 4274, -1855, 216], ["Роман Сніг", "person", 4282, -1733, 216], ["Роман Клен", "person", 4590, -2049, 216], ["Лев Шелест", "person", 4602, -1904, 216], ["Спогад «Сад»", "story", 4589, -1826, 216], ["Андрій Жук", "person", 4555, -1721, 216], ["Наталя Коваль", "person", 4859, -2021, 216], ["Богдан Жук", "person", 4903, -1903, 216], ["Олеся Гук", "person", 4873, -1791, 216], ["Студія «Схід»", "org", 4855, -1661, 216], ["Наталя Лоза", "person", 5193, -1946, 216], ["Дарина Корінь", "person", 5161, -1834, 216], ["Олесь Горіх", "person", 5187, -1717, 216], ["Марко Клен", "person", 5198, -1620, 216], ["Зустріч «Схід»", "event", 5451, -2085, 216], ["Дарина Верес", "person", 5496, -1976, 216], ["Лідія Горіх", "person", 5501, -1825, 216], ["Олена Мороз", "person", 5453, -1753, 216], ["Лідія Дуб", "person", 6279, -2016, 216], ["Серія «Схід»", "project", 6263, -1933, 216], ["Лев Сніг", "person", 6262, -1795, 216], ["Євген Верес", "person", 6280, -1704, 216], ["Лідія Верес", "person", 6572, -1966, 216], ["Олесь Клен", "person", 6556, -1877, 216], ["Майстерня «Схід»", "place", 6554, -1753, 216], ["Антон Верес", "person", 6578, -1655, 216], ["Богдан Клен", "person", -2287, -1167, 216], ["Софія Вовк", "person", -2321, -1066, 216], ["Ілля Крук", "person", -2286, -969, 216], ["Гурток «Схід»", "hobby", -2334, -816, 216], ["Андрій Лис", "person", -1991, -1134, 216], ["Тарас Коваль", "person", -1985, -1000, 216], ["Віра Верес", "person", -2034, -931, 216], ["Олена Горіх", "person", -2005, -791, 216], ["Практика «Схід»", "skill", -1237, -1106, 216], ["Євген Дощ", "person", -1225, -978, 216], ["Марія Вовк", "person", -1241, -861, 216], ["Ірина Квітень", "person", -1198, -730, 216], ["Ірина Горіх", "person", -917, -1032, 216], ["Спогад «Схід»", "story", -938, -931, 216], ["Дарина Клен", "person", -930, -846, 216], ["Антон Клен", "person", -909, -735, 216], ["Орися Дощ", "person", -634, -1151, 216], ["Андрій Грім", "person", -644, -1058, 216], ["Студія «Ліс»", "org", -589, -962, 216], ["Лев Верба", "person", -596, -853, 216], ["Марія Жук", "person", -313, -1128, 216], ["Микита Дощ", "person", -287, -986, 216], ["Максим Корінь", "person", -314, -917, 216], ["Зустріч «Ліс»", "event", -315, -790, 216], ["Ілля Шелест", "person", -28, -1090, 216], ["Лев Клен", "person", -40, -945, 216], ["Богдан Корінь", "person", 4, -841, 216], ["Богдан Верба", "person", -15, -745, 216], ["Серія «Ліс»", "project", 258, -1190, 216], ["Андрій Гук", "person", 309, -1082, 216], ["Юрій Лис", "person", 285, -949, 216], ["Ірина Коваль", "person", 312, -865, 216], ["Микита Сніг", "person", 1058, -1133, 216], ["Майстерня «Ліс»", "place", 1054, -1033, 216], ["Андрій Гай", "person", 1065, -906, 216], ["Лев Грім", "person", 1078, -830, 216], ["Ірина Грім", "person", 1350, -1088, 216], ["Ілля Лис", "person", 1389, -1018, 216], ["Гурток «Ліс»", "hobby", 1388, -888, 216], ["Олесь Жук", "person", 1396, -791, 216], ["Ілля Клен", "person", 1681, -1046, 216], ["Ілля Гай", "person", 1705, -959, 216], ["Катерина Лоза", "person", 1708, -838, 216], ["Практика «Ліс»", "skill", 1653, -749, 216], ["Данило Коваль", "person", 1963, -1188, 216], ["Орися Жук", "person", 2010, -1072, 216], ["Богдан Квітень", "person", 1975, -957, 216], ["Анна Лоза", "person", 1960, -849, 216], ["Спогад «Ліс»", "story", 2290, -1172, 216], ["Віра Лис", "person", 2299, -1012, 216], ["Анна Корінь", "person", 2293, -916, 216], ["Антон Коваль", "person", 2277, -816, 216], ["Віра Грім", "person", 2595, -1082, 216], ["Студія «Ранок»", "org", 2601, -972, 216], ["Надія Берест", "person", 2564, -880, 216], ["Марія Лис", "person", 2591, -780, 216], ["Лідія Сокіл", "person", 3383, -1083, 216], ["Євген Гук", "person", 3398, -922, 216], ["Зустріч «Ранок»", "event", 3390, -812, 216], ["Оксана Крук", "person", 3378, -734, 216], ["Ірина Жук", "person", 3659, -1161, 216], ["Віра Лоза", "person", 3647, -1082, 216], ["Ярина Квітень", "person", 3651, -955, 216], ["Серія «Ранок»", "project", 3703, -829, 216], ["Юрій Квітень", "person", 3961, -1148, 216], ["Марія Сокіл", "person", 3993, -1035, 216], ["Юлія Грім", "person", 3998, -905, 216], ["Ігор Лоза", "person", 4005, -813, 216], ["Майстерня «Ранок»", "place", 4272, -1090, 216], ["Микита Гук", "person", 4265, -998, 216], ["Андрій Мороз", "person", 4307, -842, 216], ["Євген Мороз", "person", 4295, -748, 216], ["Олена Крук", "person", 4575, -1060, 216], ["Гурток «Ранок»", "hobby", 4574, -956, 216], ["Остап Вовк", "person", 4562, -831, 216], ["Євген Вовк", "person", 4566, -695, 216], ["Наталя Берест", "person", 4885, -1188, 216], ["Олена Берест", "person", 4861, -1056, 216], ["Практика «Ранок»", "skill", 4874, -944, 216], ["Орися Лис", "person", 4865, -846, 216], ["Микита Жук", "person", 5651, -1137, 216], ["Тарас Гук", "person", 5644, -1019, 216], ["Андрій Лоза", "person", 5642, -895, 216], ["Спогад «Ранок»", "story", 5649, -802, 216], ["Юрій Вітер", "person", 5961, -1099, 216], ["Юрій Сокіл", "person", 5944, -993, 216], ["Лев Квітень", "person", 6001, -837, 216], ["Остап Гук", "person", 5950, -767, 216], ["Студія «Тиша»", "org", 6283, -1175, 216], ["Орися Верес", "person", 6248, -1094, 216], ["Оксана Грім", "person", 6288, -969, 216], ["Ігор Крук", "person", 6267, -881, 216], ["Тарас Вовк", "person", 6591, -1179, 216], ["Зустріч «Тиша»", "event", 6585, -1020, 216], ["Катерина Горіх", "person", 6552, -912, 216], ["Данило Вовк", "person", 6586, -803, 216], ["Юрій Жук", "person", -1829, 1308, 216], ["Ірина Верес", "person", -1806, 1426, 216], ["Серія «Тиша»", "project", -1841, 1521, 216], ["Наталя Жук", "person", -1847, 1635, 216], ["Марія Гук", "person", -1525, 1335, 216], ["Тарас Сокіл", "person", -1501, 1470, 216], ["Надія Дощ", "person", -1507, 1555, 216], ["Майстерня «Тиша»", "place", -1533, 1687, 216], ["Тарас Мороз", "person", -1196, 1191, 216], ["Оксана Клен", "person", -1199, 1308, 216], ["Анна Дуб", "person", -1196, 1450, 216], ["Роман Гай", "person", -1198, 1579, 216], ["Гурток «Тиша»", "hobby", -905, 1257, 216], ["Юрій Сніг", "person", -906, 1399, 216], ["Антон Грім", "person", -937, 1485, 216], ["Максим Дуб", "person", -899, 1605, 216], ["Тарас Дуб", "person", -622, 1317, 216], ["Практика «Тиша»", "skill", -613, 1396, 216], ["Остап Крук", "person", -603, 1528, 216], ["Данило Берест", "person", -632, 1661, 216], ["Богдан Гай", "person", -330, 1194, 216], ["Віра Гук", "person", -344, 1296, 216], ["Спогад «Тиша»", "story", -289, 1390, 216], ["Орися Крук", "person", -324, 1505, 216], ["Віра Квітень", "person", 506, 1232, 216], ["Катерина Сокіл", "person", 463, 1337, 216], ["Данило Корінь", "person", 488, 1432, 216], ["Студія «Північ»", "org", 451, 1587, 216], ["Юлія Гай", "person", 753, 1281, 216], ["Микита Дуб", "person", 796, 1396, 216], ["Марко Квітень", "person", 757, 1523, 216], ["Максим Верба", "person", 792, 1628, 216], ["Зустріч «Північ»", "event", 1063, 1326, 216], ["Лідія Дощ", "person", 1098, 1410, 216], ["Марко Гук", "person", 1096, 1555, 216], ["Олеся Мороз", "person", 1078, 1656, 216], ["Олена Лоза", "person", 1379, 1196, 216], ["Серія «Північ»", "project", 1355, 1288, 216], ["Ігор Дуб", "person", 1351, 1446, 216], ["Катерина Берест", "person", 1355, 1555, 216], ["Ірина Дуб", "person", 1691, 1224, 216], ["Олена Корінь", "person", 1677, 1341, 216], ["Майстерня «Північ»", "place", 1680, 1466, 216], ["Антон Лоза", "person", 1650, 1600, 216], ["Катерина Верес", "person", 1982, 1269, 216], ["Олеся Горіх", "person", 1986, 1421, 216], ["Орися Клен", "person", 1996, 1506, 216], ["Гурток «Північ»", "hobby", 1961, 1623, 216], ["Андрій Берест", "person", 2755, 1304, 216], ["Надія Квітень", "person", 2800, 1441, 216], ["Роман Горіх", "person", 2788, 1571, 216], ["Андрій Клен", "person", 2771, 1645, 216], ["Практика «Північ»", "skill", 3084, 1203, 216], ["Надія Горіх", "person", 3066, 1322, 216], ["Анна Коваль", "person", 3068, 1440, 216], ["Тарас Горіх", "person", 3069, 1546, 216], ["Максим Грім", "person", 3346, 1258, 216], ["Спогад «Північ»", "story", 3396, 1340, 216], ["Максим Шелест", "person", 3395, 1487, 216], ["Андрій Сніг", "person", 3348, 1568, 216], ["Юлія Верес", "person", 3683, 1276, 216], ["Юрій Горіх", "person", 3657, 1431, 216], ["Студія «Ніч»", "org", 3647, 1516, 216], ["Лев Крук", "person", 3693, 1644, 216], ["Наталя Верба", "person", 3967, 1344, 216], ["Лев Берест", "person", 4002, 1475, 216], ["Оксана Квітень", "person", 3967, 1586, 216], ["Зустріч «Ніч»", "event", 3948, 1700, 216], ["Ілля Сніг", "person", 4270, 1238, 216], ["Катерина Верба", "person", 4259, 1324, 216], ["Богдан Сніг", "person", 4279, 1442, 216], ["Ірина Шелест", "person", 4305, 1555, 216], ["Серія «Ніч»", "project", 5088, 1272, 216], ["Ірина Берест", "person", 5062, 1382, 216], ["Марко Верба", "person", 5051, 1499, 216], ["Надія Верба", "person", 5043, 1574, 216], ["Катерина Дуб", "person", 5379, 1300, 216], ["Майстерня «Ніч»", "place", 5391, 1391, 216], ["Олеся Жук", "person", 5366, 1509, 216], ["Анна Клен", "person", 5397, 1625, 216], ["Антон Вовк", "person", 5671, 1170, 216], ["Роман Квітень", "person", 5698, 1279, 216], ["Гурток «Ніч»", "hobby", 5644, 1418, 216], ["Ілля Дуб", "person", 5664, 1505, 216], ["Ярина Вовк", "person", 5982, 1249, 216], ["Надія Коваль", "person", 5973, 1366, 216], ["Ігор Сокіл", "person", 6001, 1447, 216], ["Практика «Ніч»", "skill", 5974, 1584, 216], ["Антон Горіх", "person", 6242, 1252, 216], ["Максим Лоза", "person", 6287, 1398, 216], ["Остап Дуб", "person", 6277, 1520, 216], ["Катерина Жук", "person", 6272, 1626, 216], ["Спогад «Ніч»", "story", 6565, 1324, 216], ["Віра Коваль", "person", 6599, 1403, 216], ["Дарина Лоза", "person", 6546, 1559, 216], ["Ілля Верес", "person", 6591, 1658, 216], ["Олеся Берест", "person", -1818, 2230, 216], ["Студія «Дім»", "org", -1814, 2303, 216], ["Софія Шелест", "person", -1843, 2459, 216], ["Олеся Крук", "person", -1826, 2552, 216], ["Євген Горіх", "person", -1533, 2242, 216], ["Олеся Шелест", "person", -1495, 2371, 216], ["Зустріч «Дім»", "event", -1522, 2500, 216], ["Микита Вовк", "person", -1530, 2608, 216], ["Дарина Шелест", "person", -1206, 2313, 216], ["Лідія Жук", "person", -1194, 2387, 216], ["Андрій Корінь", "person", -1226, 2539, 216], ["Серія «Дім»", "project", -1196, 2649, 216], ["Марія Берест", "person", -925, 2192, 216], ["Надія Гук", "person", -936, 2298, 216], ["Микита Мороз", "person", -945, 2386, 216], ["Данило Горіх", "person", -927, 2516, 216], ["Майстерня «Дім»", "place", -108, 2210, 216], ["Ірина Лоза", "person", -146, 2330, 216], ["Олесь Крук", "person", -120, 2451, 216], ["Катерина Вовк", "person", -138, 2539, 216], ["Віра Шелест", "person", 147, 2249, 216], ["Гурток «Дім»", "hobby", 187, 2372, 216], ["Юрій Шелест", "person", 152, 2515, 216], ["Марія Верес", "person", 159, 2628, 216], ["Олена Дуб", "person", 464, 2305, 216], ["Олеся Грім", "person", 465, 2416, 216], ["Практика «Дім»", "skill", 506, 2524, 216], ["Ірина Верба", "person", 476, 2652, 216], ["Анна Вітер", "person", 770, 2207, 216], ["Оксана Шелест", "person", 764, 2297, 216], ["Анна Гай", "person", 770, 2414, 216], ["Ще один ключ", "story", 806, 2518, 216, "Першого вечора після переїзду Ірина Верба принесла мені запасний ключ від своєї квартири. «На випадок, якщо знову забудеш, де в тебе чай», — сказала вона. Наші коробки ще стояли в коридорі, а Данило Лис уже другий день їздив через пів міста по дрібниці зі старої кухні.\n\nЧай ми знайшли того ж вечора. А ключ я носила ще три роки. Спершу в новому місті була тільки одна адреса, куди я могла прийти без дзвінка. Тепер у Ірини теж є мій ключ."], ["Оксана Вітер", "person", 1088, 2238, 216], ["Олеся Сніг", "person", 1065, 2325, 216], ["Софія Дуб", "person", 1066, 2455, 216], ["Данило Лис", "person", 1068, 2551, 216], ["Студія «Світло»", "org", 1390, 2272, 216], ["Оксана Верба", "person", 1405, 2379, 216], ["Лев Гай", "person", 1374, 2514, 216], ["Ігор Квітень", "person", 1399, 2614, 216], ["Олена Сокіл", "person", 2180, 2294, 216], ["Зустріч «Світло»", "event", 2197, 2459, 216], ["Богдан Горіх", "person", 2175, 2534, 216], ["Анна Грім", "person", 2196, 2637, 216], ["Богдан Грім", "person", 2457, 2189, 216], ["Лев Дуб", "person", 2458, 2334, 216], ["Серія «Світло»", "project", 2483, 2452, 216], ["Олесь Квітень", "person", 2477, 2554, 216], ["Дарина Верба", "person", 2758, 2244, 216], ["Анна Дощ", "person", 2776, 2369, 216], ["Антон Лис", "person", 2760, 2480, 216], ["Майстерня «Світло»", "place", 2745, 2598, 216], ["Ігор Шелест", "person", 3088, 2277, 216], ["Ігор Верба", "person", 3087, 2405, 216], ["Андрій Коваль", "person", 3095, 2492, 216], ["Марко Дуб", "person", 3052, 2645, 216], ["Гурток «Світло»", "hobby", 3363, 2150, 216], ["Юрій Дощ", "person", 3385, 2303, 216], ["Микита Верес", "person", 3361, 2404, 216], ["Олеся Верба", "person", 3345, 2527, 216], ["Надія Дуб", "person", 3684, 2218, 216], ["Практика «Світло»", "skill", 3673, 2336, 216], ["Андрій Вовк", "person", 3678, 2415, 216], ["Анна Берест", "person", 3683, 2527, 216], ["Ігор Грім", "person", 4483, 2268, 216], ["Данило Дощ", "person", 4458, 2352, 216], ["Спогад «Світло»", "story", 4493, 2465, 216], ["Лідія Берест", "person", 4454, 2592, 216], ["Віра Берест", "person", 4742, 2306, 216], ["Юлія Дуб", "person", 4773, 2434, 216], ["Ілля Берест", "person", 4743, 2541, 216], ["Студія «Літо»", "org", 4739, 2647, 216], ["Олесь Вітер", "person", 5053, 2155, 216], ["Олеся Квітень", "person", 5093, 2292, 216], ["Орися Коваль", "person", 5038, 2391, 216], ["Наталя Вітер", "person", 5091, 2524, 216], ["Зустріч «Літо»", "event", 5339, 2244, 216], ["Тарас Грім", "person", 5352, 2349, 216], ["Оксана Гук", "person", 5389, 2446, 216], ["Ярина Дощ", "person", 5380, 2578, 216], ["Оксана Верес", "person", 5670, 2288, 216], ["Серія «Літо»", "project", 5699, 2370, 216], ["Дарина Мороз", "person", 5669, 2519, 216], ["Тарас Вітер", "person", 5689, 2606, 216], ["Ярина Верба", "person", 5941, 2301, 216], ["Ігор Жук", "person", 5974, 2416, 216], ["Майстерня «Літо»", "place", 5950, 2553, 216], ["Надія Корінь", "person", 5981, 2638, 216], ["Ірина Гук", "person", 6771, 2187, 216], ["Анна Сокіл", "person", 6769, 2279, 216], ["Остап Горіх", "person", 6790, 2393, 216], ["Гурток «Літо»", "hobby", 6747, 2531, 216], ["Юлія Сокіл", "person", 7059, 2212, 216], ["Олена Верес", "person", 7089, 2370, 216], ["Євген Корінь", "person", 7079, 2481, 216], ["Оксана Вовк", "person", 7046, 2554, 216], ["Юлія Берест", "person", 2950, 80, 208], ["Ярина Горіх", "person", 3238, 80, 208], ["Данило Мороз", "person", 3526, 80, 208], ["Орися Верба", "person", 3814, 80, 208], ["Лев Дощ", "person", 4102, 80, 208]], "E": [[0, 1, "Connected to"], [1, 2, "Met through"], [2, 3, "Introduced me to"], [0, 5, "Met"], [4, 5, "Met through"], [5, 6, "Inspired me", "Марта позичила мені камеру."], [6, 7, "Learned"], [4, 9, "Met through"], [5, 10, "Connected to"], [6, 10, "Led to"], [6, 11, "Led to"], [8, 9, "Met"], [9, 14, "Introduced me to"], [12, 13, "Met"], [13, 14, "Introduced me to"], [14, 15, "Took part in"], [11, 15, "Led to"], [10, 11, "Connected to"], [16, 17, "Met through"], [16, 18, "Met through"], [16, 19, "Met through"], [16, 20, "Met through"], [16, 21, "Met through"], [16, 22, "Met through"], [16, 23, "Met through"], [16, 24, "Met through"], [16, 25, "Met through"], [16, 26, "Met through"], [16, 27, "Met through"], [16, 28, "Met through"], [16, 29, "Met through"], [16, 30, "Met through"], [16, 31, "Met through"], [16, 32, "Met through"], [16, 33, "Met through"], [16, 34, "Met through"], [16, 35, "Met through"], [16, 36, "Met through"], [16, 37, "Met through"], [16, 38, "Met through"], [16, 39, "Met through"], [16, 40, "Met through"], [16, 41, "Met through"], [16, 42, "Met through"], [16, 43, "Met through"], [16, 44, "Met through"], [16, 45, "Met through"], [16, 46, "Met through"], [16, 47, "Met through"], [16, 48, "Met through"], [16, 49, "Met through"], [16, 50, "Met through"], [16, 51, "Met through"], [16, 52, "Met through"], [16, 53, "Met through"], [16, 54, "Met through"], [16, 55, "Met through"], [16, 56, "Met through"], [16, 57, "Met through"], [16, 58, "Met through"], [16, 59, "Met through"], [16, 60, "Met through"], [16, 61, "Met through"], [16, 62, "Met through"], [16, 63, "Met through"], [16, 64, "Met through"], [16, 65, "Met through"], [16, 66, "Met through"], [16, 67, "Met through"], [16, 68, "Met through"], [16, 69, "Met through"], [16, 70, "Met through"], [16, 71, "Met through"], [16, 72, "Met through"], [16, 73, "Met through"], [16, 74, "Met through"], [16, 75, "Met through"], [16, 76, "Met through"], [16, 77, "Met through"], [16, 78, "Met through"], [16, 79, "Met through"], [26, 80, "Introduced me to"], [27, 81, "Introduced me to"], [28, 82, "Introduced me to"], [29, 83, "Introduced me to"], [30, 84, "Introduced me to"], [31, 85, "Introduced me to"], [32, 86, "Introduced me to"], [33, 87, "Introduced me to"], [34, 88, "Introduced me to"], [35, 89, "Introduced me to"], [36, 90, "Introduced me to"], [37, 91, "Introduced me to"], [38, 92, "Introduced me to"], [39, 93, "Introduced me to"], [40, 94, "Introduced me to"], [41, 95, "Introduced me to"], [42, 96, "Introduced me to"], [43, 97, "Introduced me to"], [44, 98, "Introduced me to"], [45, 99, "Introduced me to"], [46, 100, "Introduced me to"], [47, 101, "Introduced me to"], [48, 102, "Introduced me to"], [49, 103, "Introduced me to"], [50, 104, "Introduced me to"], [51, 105, "Introduced me to"], [52, 106, "Introduced me to"], [53, 107, "Introduced me to"], [54, 108, "Introduced me to"], [55, 109, "Introduced me to"], [56, 110, "Introduced me to"], [57, 111, "Introduced me to"], [58, 112, "Introduced me to"], [59, 113, "Introduced me to"], [60, 114, "Introduced me to"], [61, 115, "Introduced me to"], [62, 116, "Introduced me to"], [63, 117, "Introduced me to"], [64, 118, "Introduced me to"], [65, 119, "Introduced me to"], [66, 120, "Introduced me to"], [67, 121, "Introduced me to"], [68, 122, "Introduced me to"], [69, 123, "Introduced me to"], [70, 124, "Introduced me to"], [0, 125, "Connected to"], [125, 126, "Connected to"], [126, 127, "Connected to"], [127, 128, "Connected to"], [125, 129, "Connected to"], [125, 130, "Connected to"], [125, 131, "Connected to"], [125, 132, "Connected to"], [129, 133, "Connected to"], [130, 134, "Connected to"], [131, 135, "Connected to"], [132, 136, "Connected to"], [133, 137, "Connected to"], [134, 138, "Connected to"], [135, 139, "Connected to"], [136, 140, "Connected to"], [137, 141, "Connected to"], [138, 142, "Connected to"], [139, 143, "Connected to"], [140, 144, "Connected to"], [141, 145, "Connected to"], [142, 146, "Connected to"], [143, 147, "Connected to"], [144, 148, "Connected to"], [145, 149, "Connected to"], [145, 150, "Connected to"], [145, 151, "Connected to"], [145, 152, "Connected to"], [149, 153, "Connected to"], [150, 154, "Connected to"], [151, 155, "Connected to"], [152, 156, "Connected to"], [153, 157, "Connected to"], [154, 158, "Connected to"], [155, 159, "Connected to"], [156, 160, "Connected to"], [157, 161, "Connected to"], [158, 162, "Connected to"], [159, 163, "Connected to"], [160, 164, "Connected to"], [161, 165, "Connected to"], [162, 166, "Connected to"], [163, 167, "Connected to"], [164, 168, "Connected to"], [165, 169, "Connected to"], [165, 170, "Connected to"], [165, 171, "Connected to"], [165, 172, "Connected to"], [169, 173, "Connected to"], [170, 174, "Connected to"], [171, 175, "Connected to"], [172, 176, "Connected to"], [173, 177, "Connected to"], [174, 178, "Connected to"], [175, 179, "Connected to"], [176, 180, "Connected to"], [177, 181, "Connected to"], [178, 182, "Connected to"], [179, 183, "Connected to"], [180, 184, "Connected to"], [181, 185, "Connected to"], [182, 186, "Connected to"], [183, 187, "Connected to"], [184, 188, "Connected to"], [185, 189, "Connected to"], [185, 190, "Connected to"], [185, 191, "Connected to"], [185, 192, "Connected to"], [189, 193, "Connected to"], [190, 194, "Connected to"], [191, 195, "Connected to"], [192, 196, "Connected to"], [193, 197, "Connected to"], [194, 198, "Connected to"], [195, 199, "Connected to"], [196, 200, "Connected to"], [197, 201, "Connected to"], [198, 202, "Connected to"], [199, 203, "Connected to"], [200, 204, "Connected to"], [201, 205, "Connected to"], [202, 206, "Connected to"], [203, 207, "Connected to"], [204, 208, "Connected to"], [205, 209, "Connected to"], [205, 210, "Connected to"], [205, 211, "Connected to"], [205, 212, "Connected to"], [209, 213, "Connected to"], [210, 214, "Connected to"], [211, 215, "Connected to"], [212, 216, "Connected to"], [213, 217, "Connected to"], [214, 218, "Connected to"], [215, 219, "Connected to"], [216, 220, "Connected to"], [2, 221, "Connected to"], [221, 222, "Connected to"], [222, 223, "Connected to"], [223, 224, "Connected to"], [221, 225, "Connected to"], [221, 226, "Connected to"], [221, 227, "Connected to"], [221, 228, "Connected to"], [225, 229, "Connected to"], [226, 230, "Connected to"], [227, 231, "Connected to"], [228, 232, "Connected to"], [229, 233, "Connected to"], [230, 234, "Connected to"], [231, 235, "Connected to"], [232, 236, "Connected to"], [233, 237, "Connected to"], [234, 238, "Connected to"], [235, 239, "Connected to"], [236, 240, "Connected to"], [237, 241, "Connected to"], [238, 242, "Connected to"], [239, 243, "Connected to"], [240, 244, "Connected to"], [241, 245, "Connected to"], [241, 246, "Connected to"], [241, 247, "Connected to"], [241, 248, "Connected to"], [245, 249, "Connected to"], [246, 250, "Connected to"], [247, 251, "Connected to"], [248, 252, "Connected to"], [249, 253, "Connected to"], [250, 254, "Connected to"], [251, 255, "Connected to"], [252, 256, "Connected to"], [253, 257, "Connected to"], [254, 258, "Connected to"], [255, 259, "Connected to"], [256, 260, "Connected to"], [257, 261, "Connected to"], [258, 262, "Connected to"], [259, 263, "Connected to"], [260, 264, "Connected to"], [261, 265, "Connected to"], [261, 266, "Connected to"], [261, 267, "Connected to"], [261, 268, "Connected to"], [265, 269, "Connected to"], [266, 270, "Connected to"], [267, 271, "Connected to"], [268, 272, "Connected to"], [269, 273, "Connected to"], [270, 274, "Connected to"], [271, 275, "Connected to"], [272, 276, "Connected to"], [273, 277, "Connected to"], [274, 278, "Connected to"], [275, 279, "Connected to"], [276, 280, "Connected to"], [277, 281, "Connected to"], [278, 282, "Connected to"], [279, 283, "Connected to"], [280, 284, "Connected to"], [281, 285, "Connected to"], [281, 286, "Connected to"], [281, 287, "Connected to"], [281, 288, "Connected to"], [285, 289, "Connected to"], [286, 290, "Connected to"], [287, 291, "Connected to"], [288, 292, "Connected to"], [289, 293, "Connected to"], [290, 294, "Connected to"], [291, 295, "Connected to"], [292, 296, "Connected to"], [293, 297, "Connected to"], [294, 298, "Connected to"], [295, 299, "Connected to"], [296, 300, "Connected to"], [297, 301, "Connected to"], [298, 302, "Connected to"], [299, 303, "Connected to"], [300, 304, "Connected to"], [301, 305, "Connected to"], [301, 306, "Connected to"], [301, 307, "Connected to"], [301, 308, "Connected to"], [305, 309, "Connected to"], [306, 310, "Connected to"], [307, 311, "Connected to"], [308, 312, "Connected to"], [309, 313, "Connected to"], [310, 314, "Connected to"], [311, 315, "Connected to"], [312, 316, "Connected to"], [4, 317, "Connected to"], [317, 318, "Connected to"], [318, 319, "Connected to"], [319, 320, "Connected to"], [317, 321, "Connected to"], [317, 322, "Connected to"], [317, 323, "Connected to"], [317, 324, "Connected to"], [321, 325, "Connected to"], [322, 326, "Connected to"], [323, 327, "Connected to"], [324, 328, "Connected to"], [325, 329, "Connected to"], [326, 330, "Connected to"], [327, 331, "Connected to"], [328, 332, "Connected to"], [329, 333, "Connected to"], [330, 334, "Connected to"], [331, 335, "Connected to"], [332, 336, "Connected to"], [333, 337, "Connected to"], [334, 338, "Connected to"], [335, 339, "Connected to"], [336, 340, "Connected to"], [337, 341, "Connected to"], [337, 342, "Connected to"], [337, 343, "Connected to"], [337, 344, "Connected to"], [341, 345, "Connected to"], [342, 346, "Connected to"], [343, 347, "Connected to"], [344, 348, "Connected to"], [345, 349, "Connected to"], [346, 350, "Connected to"], [347, 351, "Connected to"], [348, 352, "Connected to"], [349, 353, "Connected to"], [350, 354, "Connected to"], [351, 355, "Connected to"], [352, 356, "Connected to"], [353, 357, "Connected to"], [354, 358, "Connected to"], [355, 359, "Connected to"], [356, 360, "Connected to"], [357, 361, "Connected to"], [357, 362, "Connected to"], [357, 363, "Connected to"], [357, 364, "Connected to"], [361, 365, "Connected to"], [362, 366, "Connected to"], [363, 367, "Connected to"], [364, 368, "Connected to"], [365, 369, "Connected to"], [366, 370, "Connected to"], [367, 371, "Connected to"], [368, 372, "Connected to"], [369, 373, "Connected to"], [370, 374, "Connected to"], [371, 375, "Connected to"], [372, 376, "Connected to"], [373, 377, "Connected to"], [374, 378, "Connected to"], [375, 379, "Connected to"], [376, 380, "Connected to"], [377, 381, "Connected to"], [377, 382, "Connected to"], [377, 383, "Connected to"], [377, 384, "Connected to"], [381, 385, "Connected to"], [382, 386, "Connected to"], [383, 387, "Connected to"], [384, 388, "Connected to"], [385, 389, "Connected to"], [386, 390, "Connected to"], [387, 391, "Connected to"], [388, 392, "Connected to"], [389, 393, "Connected to"], [390, 394, "Connected to"], [391, 395, "Connected to"], [392, 396, "Connected to"], [393, 397, "Connected to"], [394, 398, "Connected to"], [395, 399, "Connected to"], [396, 400, "Connected to"], [397, 401, "Connected to"], [397, 402, "Connected to"], [397, 403, "Connected to"], [397, 404, "Connected to"], [401, 405, "Connected to"], [402, 406, "Connected to"], [403, 407, "Connected to"], [404, 408, "Connected to"], [405, 409, "Connected to"], [406, 410, "Connected to"], [407, 411, "Connected to"], [408, 412, "Connected to"], [9, 413, "Connected to"], [413, 414, "Connected to"], [414, 415, "Connected to"], [415, 416, "Connected to"], [413, 417, "Connected to"], [413, 418, "Connected to"], [413, 419, "Connected to"], [413, 420, "Connected to"], [417, 421, "Connected to"], [418, 422, "Connected to"], [419, 423, "Connected to"], [420, 424, "Connected to"], [421, 425, "Connected to"], [422, 426, "Connected to"], [423, 427, "Connected to"], [424, 428, "Connected to"], [425, 429, "Connected to"], [426, 430, "Connected to"], [427, 431, "Connected to"], [428, 432, "Connected to"], [429, 433, "Connected to"], [430, 434, "Connected to"], [431, 435, "Connected to"], [432, 436, "Connected to"], [433, 437, "Connected to"], [433, 438, "Connected to"], [433, 439, "Connected to"], [433, 440, "Connected to"], [437, 441, "Connected to"], [438, 442, "Connected to"], [439, 443, "Connected to"], [440, 444, "Connected to"], [441, 445, "Connected to"], [442, 446, "Connected to"], [443, 447, "Connected to"], [444, 448, "Connected to"], [445, 449, "Connected to"], [446, 450, "Connected to"], [447, 451, "Connected to"], [448, 452, "Connected to"], [449, 453, "Connected to"], [450, 454, "Connected to"], [451, 455, "Connected to"], [452, 456, "Connected to"], [453, 457, "Connected to"], [453, 458, "Connected to"], [453, 459, "Connected to"], [453, 460, "Connected to"], [457, 461, "Connected to"], [458, 462, "Connected to"], [459, 463, "Connected to"], [460, 464, "Connected to"], [461, 465, "Connected to"], [462, 466, "Connected to"], [463, 467, "Connected to"], [464, 468, "Connected to"], [465, 469, "Connected to"], [466, 470, "Connected to"], [467, 471, "Connected to"], [468, 472, "Connected to"], [469, 473, "Connected to"], [470, 474, "Connected to"], [471, 475, "Connected to"], [472, 476, "Connected to"], [473, 477, "Connected to"], [473, 478, "Connected to"], [473, 479, "Connected to"], [473, 480, "Connected to"], [477, 481, "Connected to"], [478, 482, "Connected to"], [479, 483, "Connected to"], [480, 484, "Connected to"], [481, 485, "Connected to"], [482, 486, "Connected to"], [483, 487, "Connected to"], [484, 488, "Connected to"], [485, 489, "Connected to"], [486, 490, "Connected to"], [487, 491, "Connected to"], [488, 492, "Connected to"], [489, 493, "Connected to"], [490, 494, "Connected to"], [491, 495, "Connected to"], [492, 496, "Connected to"], [493, 497, "Connected to"], [493, 498, "Connected to"], [493, 499, "Connected to"], [493, 500, "Connected to"], [497, 501, "Connected to"], [498, 502, "Connected to"], [499, 503, "Connected to"], [500, 504, "Connected to"], [501, 505, "Connected to"], [502, 506, "Connected to"], [503, 507, "Connected to"], [504, 508, "Connected to"], [14, 509, "Connected to"], [509, 510, "Connected to"], [510, 511, "Connected to"], [511, 512, "Connected to"], [509, 513, "Connected to"], [509, 514, "Connected to"], [509, 515, "Connected to"], [509, 516, "Connected to"], [513, 517, "Connected to"], [514, 518, "Connected to"], [515, 519, "Connected to"], [516, 520, "Connected to"], [517, 521, "Connected to"], [518, 522, "Connected to"], [519, 523, "Connected to"], [520, 524, "Connected to"], [521, 525, "Connected to"], [522, 526, "Connected to"], [523, 527, "Connected to"], [524, 528, "Connected to"], [525, 529, "Connected to"], [526, 530, "Connected to"], [527, 531, "Connected to"], [528, 532, "Connected to"], [529, 533, "Connected to"], [529, 534, "Connected to"], [529, 535, "Connected to"], [529, 536, "Connected to"], [533, 537, "Connected to"], [534, 538, "Connected to"], [535, 539, "Connected to"], [536, 540, "Connected to"], [537, 541, "Connected to"], [538, 542, "Connected to"], [539, 543, "Connected to"], [540, 544, "Connected to"], [541, 545, "Connected to"], [542, 546, "Connected to"], [543, 547, "Connected to"], [544, 548, "Connected to"], [545, 549, "Connected to"], [546, 550, "Connected to"], [547, 551, "Connected to"], [548, 552, "Connected to"], [549, 553, "Connected to"], [549, 554, "Connected to"], [549, 555, "Connected to"], [549, 556, "Connected to"], [553, 557, "Connected to"], [554, 558, "Connected to"], [555, 559, "Connected to"], [556, 560, "Connected to"], [557, 561, "Connected to"], [558, 562, "Connected to"], [559, 563, "Connected to"], [560, 564, "Connected to"], [561, 565, "Connected to"], [562, 566, "Connected to"], [563, 567, "Connected to"], [564, 568, "Connected to"], [565, 569, "Connected to"], [566, 570, "Connected to"], [567, 571, "Connected to"], [568, 572, "Connected to"], [569, 573, "Connected to"], [569, 574, "Connected to"], [569, 575, "Connected to"], [569, 576, "Connected to"], [573, 577, "Connected to"], [574, 578, "Connected to"], [575, 579, "Connected to"], [576, 580, "Connected to"], [577, 581, "Connected to"], [578, 582, "Connected to"], [579, 583, "Connected to"], [580, 584, "Connected to"], [581, 585, "Connected to"], [582, 586, "Connected to"], [583, 587, "Connected to"], [584, 588, "Connected to"], [585, 589, "Connected to"], [586, 590, "Connected to"], [587, 591, "Connected to"], [588, 592, "Connected to"], [589, 593, "Connected to"], [589, 594, "Connected to"], [589, 595, "Connected to"], [589, 596, "Connected to"], [593, 597, "Connected to"], [594, 598, "Connected to"], [595, 599, "Connected to"], [596, 600, "Connected to"], [597, 601, "Connected to"], [598, 602, "Connected to"], [599, 603, "Connected to"], [600, 604, "Connected to"], [125, 138, "Connected to"], [135, 148, "Connected to"], [145, 158, "Connected to"], [155, 168, "Connected to"], [165, 178, "Connected to"], [175, 188, "Connected to"], [185, 198, "Connected to"], [195, 208, "Connected to"], [205, 218, "Connected to"], [215, 228, "Connected to"], [225, 238, "Connected to"], [235, 248, "Connected to"], [245, 258, "Connected to"], [255, 268, "Connected to"], [265, 278, "Connected to"], [275, 288, "Connected to"], [285, 298, "Connected to"], [295, 308, "Connected to"], [305, 318, "Connected to"], [315, 328, "Connected to"], [325, 338, "Connected to"], [335, 348, "Connected to"], [345, 358, "Connected to"], [355, 368, "Connected to"], [365, 378, "Connected to"], [375, 388, "Connected to"], [385, 398, "Connected to"], [395, 408, "Connected to"], [405, 418, "Connected to"], [415, 428, "Connected to"], [425, 438, "Connected to"], [435, 448, "Connected to"], [445, 458, "Connected to"], [455, 468, "Connected to"], [465, 478, "Connected to"], [475, 488, "Connected to"], [485, 498, "Connected to"], [495, 508, "Connected to"], [505, 518, "Connected to"], [515, 528, "Connected to"], [525, 538, "Connected to"], [535, 548, "Connected to"], [545, 558, "Connected to"]], "colors": {"person": ["#E2ECF2", "#284E69"], "place": ["#D9EBE0", "#39735E"], "event": ["#F5DECD", "#A6532D"], "hobby": ["#F6E5B8", "#89601D"], "org": ["#D8EAE9", "#35716F"], "skill": ["#DFEBDD", "#497146"], "story": ["#EBE2F2", "#76558A"], "project": ["#F3DDE1", "#994F62"], "pet": ["#efe0d1", "#85583c"]}, "I": {"plus": "M12 4V20M4 12H20", "minus": "M4 12H20", "link": "M10 14L14 10M8 11L5 14A4 4 0 0 0 11 20L14 17M10 7L13 4A4 4 0 0 1 19 10L16 13", "search": "M17 17L22 22M18 10.5a7.5 7.5 0 1 1-15 0a7.5 7.5 0 1 1 15 0", "down": "M6 9L12 15L18 9", "right": "M9 6L15 12L9 18", "close": "M6 6L18 18M18 6L6 18", "check": "M4 12L10 18L20 6", "layers": "M2 8L12 3L22 8L12 13ZM2 12L12 17L22 12M2 16L12 21L22 16", "note": "M4 4H20V15L15 20H4ZM15 20V15H20M8 9H16M8 13H11", "arrange": "M3 3H10V10H3ZM14 3H21V10H14ZM3 14H10V21H3ZM14 14H21V21H14Z", "fit": "M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15", "edit": "M4 16L16 4Q18 2 20 4T20 8L8 20L3 21ZM14 6L18 10", "person": "M16 8a4 4 0 1 1-8 0a4 4 0 1 1 8 0M4.5 21Q5 15 12 15T19.5 21", "place": "M12 22Q4 14 4 9a8 8 0 1 1 16 0Q20 14 12 22ZM15 9a3 3 0 1 1-6 0a3 3 0 1 1 6 0", "event": "M3 5H21V21H3ZM7 3V7M17 3V7M3 10H21M8 15H11", "hobby": "M12 2Q13 11 22 12Q13 13 12 22Q11 13 2 12Q11 11 12 2Z", "project": "M2 5H10L13 8H22V20H2ZM2 11H22", "story": "M12 6Q7 3 2 5V19Q7 17 12 20Q17 17 22 19V5Q17 3 12 6V20", "org": "M3 21H21M5 21V3H16V21M16 10H20V21M9 7H12M9 11H12M9 15H12", "skill": "M12 2L21 12L12 22L3 12ZM8 12L11 15L16 9", "route": "M5 20A3 3 0 1 0 5 14A3 3 0 0 0 5 20M8 17H17A3 3 0 0 0 17 11H7A3 3 0 0 1 7 5H20M17 2L20 5L17 8", "hand": "M7 12V5A1.5 1.5 0 0 1 10 5V11V3A1.5 1.5 0 0 1 13 3V11V5A1.5 1.5 0 0 1 16 5V12V8A1.5 1.5 0 0 1 19 8V15Q19 22 12 22Q8 22 5 16L2 11Q3 8 7 12Z", "help": "M22 12a10 10 0 1 1-20 0a10 10 0 1 1 20 0M9 9a3 3 0 1 1 5 2Q12 12 12 14M12 17v.3", "more": "M5 12h.4M12 12h.4M19 12h.4", "pet": "M6 7a2 2 0 1 1-4 0a2 2 0 1 1 4 0M11 4a2 2 0 1 1-4 0a2 2 0 1 1 4 0M17 4a2 2 0 1 1-4 0a2 2 0 1 1 4 0M22 8a2 2 0 1 1-4 0a2 2 0 1 1 4 0M6 16Q12 4 18 16T12 20Q3 23 6 16Z"}, "types": ["Person", "Place", "Event", "Hobby", "Organization", "Skill", "Story", "Project", "Pet"], "rels": ["Connected to", "Family", "Met", "Introduced me to", "Met through", "Told me about", "Inspired me", "Worked at", "Worked on", "Took part in", "Learned", "Studied at", "Lived in", "Located in", "Led to"], "bands": ["Музика та друзі", "Студентські роки", "Подорожі", "Робота й проєкти", "Після переїзду"], "logo": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI4MzIiIGhlaWdodD0iMzEyIiB2aWV3Qm94PSItMTAuNSAtMyAzMTIgMTE3IiByb2xlPSJpbWciIGFyaWEtbGFiZWw9Ik15IFdheSI+CiAgPGcgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMjg0RTY5IiBzdHJva2Utd2lkdGg9IjkiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+CiAgICA8cGF0aCBkPSJNNSA3M0MxMiA2MCAyMSAyMSAyNSAxN0MzNCA1IDIzIDcxIDMxIDY4QzM2IDY2IDUyIDExIDYwIDEyQzY3IDEzIDQxIDgxIDY2IDcyIi8+CiAgICA8cGF0aCB0cmFuc2Zvcm09InRyYW5zbGF0ZSg3NyAwKSIgZD0iTTAgNDBDLTYgNzggMTAgODIgMjUgMzlDMTggNzggMyAxMTAgLTExIDk5Qy0yMSA4OSAxNCA4MCAzNCA2OCIvPgogICAgPHBhdGggZD0iTTEzOSAyM0MxMzMgMzYgMTM1IDc1IDE0NCA3M0MxNTIgNzEgMTY0IDI5IDE2OCAyOUMxNzIgMjkgMTU5IDc2IDE3MSA3MkMxODQgNjkgMjA1IDI1IDE5OCAxMCIvPgogICAgPHBhdGggZD0iTTIzNCA0MUMyMjQgMjggMTkwIDcxIDIwNyA3M0MyMjAgNzUgMjMxIDUwIDIzNCA0MUMyMzAgNTcgMjI1IDg0IDI1MSA2MiIvPgogICAgPHBhdGggdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMjUyIDApIiBkPSJNMCA0MEMtNiA3OCAxMCA4MiAyNSAzOUMxOCA3OCAzIDExMCAtMTEgOTlDLTIxIDg5IDE0IDgwIDM0IDY4Ii8+CiAgPC9nPgo8L3N2Zz4K", "fav": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNTYiIGhlaWdodD0iMjU2IiB2aWV3Qm94PSIwIDAgMTAwIDEwMCIgcm9sZT0iaW1nIiBhcmlhLWxhYmVsPSJNeSBXYXkiPgogIDxyZWN0IHg9IjAiIHk9IjAiIHdpZHRoPSIxMDAiIGhlaWdodD0iMTAwIiByeD0iMjMiIGZpbGw9IiMyODRFNjkiLz4KICA8ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSg0IDApIiBmaWxsPSJub25lIiBzdHJva2U9IiNGN0Y2RjAiIHN0cm9rZS13aWR0aD0iMTAiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+CiAgICA8cGF0aCBkPSJNMTMgNzggQzIxIDY3IDI1IDM4IDI5IDM4IEMzNSAzOCAyMSA3OSAzMyA3NyBDNDQgNzUgNDggMjcgNTMgMjcgQzU5IDI3IDQyIDcyIDU2IDY5IEM2OS41IDY2IDc4IDMxIDc3IDE2Ii8+CiAgPC9nPgo8L3N2Zz4K"}
+const $=s=>document.querySelector(s),app=$('#app'),blue='#284e69',rust='#ac542c',ink='#1e3543',paper='#fffefa'
+const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;')
+const ico=(k,size=19)=>k?'<svg width="'+size+'" height="'+size+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+I[k]+'"/></svg>':''
+const btn=(s,fn='',cls='',k='',title='')=>'<button class="'+cls+'" title="'+(title||s)+'" onclick="'+fn+'">'+ico(k)+s+'</button>',sp='<span class="spacer"></span>',hr='<hr>',row=s=>'<div class="row">'+s+'</div>',field=(s,v='',area=false)=>'<label>'+s+'</label>'+(area?'<textarea>'+esc(v)+'</textarea>':'<input value="'+esc(v)+'">'),opts=(s,arr,v)=>'<label>'+s+'</label><select>'+arr.map(a=>'<option '+(a===v?'selected':'')+'>'+a+'</option>').join('')+'</select>',kind=k=>k==='org'?'Organization':k[0].toUpperCase()+k.slice(1),sym=k=>'<span class="symbol" style="--bg:'+colors[k][0]+';--fg:'+colors[k][1]+'">'+ico(k)+'</span>'
+function rect(x,y,w,h,r,f,s='none',t=1,e=''){return '<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="'+r+'" fill="'+f+'" stroke="'+s+'" stroke-width="'+t+'" '+e+'/>'}
+function text(x,y,s,n=14,c=ink,more=''){return '<text x="'+x+'" y="'+y+'" font-size="'+n+'" fill="'+c+'" '+more+'>'+esc(s)+'</text>'}
+let ctx=document.createElement('canvas').getContext('2d')
+function wrap(name,width,n){ctx.font='500 '+n+'px "Helvetica Neue",Arial';let lines=[''];for(let word of name.split(/(?<=-)| /)){let last=lines.at(-1),v=last+(last&&!last.endsWith('-')?' ':'')+word;if(ctx.measureText(v).width>width&&last)lines.push(word);else lines[lines.length-1]=v}
+ return lines.slice(0,2).map((v,i)=>{if(ctx.measureText(v).width>width||i===1&&lines.length>2){while(ctx.measureText(v+'…').width>width&&v)v=v.slice(0,-1);return v+'…'}return v})}
+function draw(){
+ let svg=$('.canvas');if(!svg)return
+ let z=zoom,X=x=>x*z+cx+dx,Y=y=>y*z+cy+dy,mini=z<.29,mid=z<.68
+ let paths=mode==='path'?[route]:mode==='roots'?rootPaths:[],ids=paths.flat(),searching=['search','free'].includes(mode),found=searching?matches():[],anno=['ellipse','rect','text'].includes(mode)
+ let P=N.map(([v,k,x,y,w],i)=>[X(x),Y(y),mini?Math.max(6,94*z):w*z,mini?Math.max(4,37*z):mid?42*z:Math.max(43,50*z)])
+ let s='',wires='',active='',cards='',top=''
+ s=annotations(X,Y,z)
+ const ports=[], incoming=new Map()
+ E.forEach(([,b],q)=>{if(!incoming.has(b))incoming.set(b,[]);incoming.get(b).push(q)})
+ for(const qs of incoming.values())if(qs.length>1)qs.sort((a,b)=>P[E[a][0]][1]-P[E[b][0]][1]).forEach((q,i)=>ports[q]=24*(i/(qs.length-1)-.5))
+ E.forEach(([a,b,t],q)=>{
+ let [x,y,w,h]=P[a],[u,v,W,H]=P[b]
+ if(Math.max(x,u)<-120||Math.min(x,u)>1560||Math.max(y,v)<-150||Math.min(y,v)>app.clientHeight+100)return
+ let index=paths.findIndex(p=>p.some((l,i)=>l===a&&p[i+1]===b)),hot=q===edge||index>=0||sel===a||sel===b||isGroup()&&group.has(a)&&group.has(b),c=q===edge||sel===a||index>=0?rust:hot?blue:'#78939a',thick=hot?(mini?1.3:q===edge?3.6:2.4):mini?.85:a===16?1.12:1.35
+ let vertical=Math.abs(x-u)<(w+W)*.51,dir=vertical?Math.sign(v-y):Math.sign(u-x),d,arrow
+ if(vertical){y+=dir*h/2;v-=dir*(H/2+3);let l=(v-y)/2;d='M'+x+' '+y+'c0 '+l+' '+(u-x)+' '+l+' '+(u-x)+' '+(v-y);arrow='M'+(u-4)+' '+(v-dir*6)+'l4 '+dir*6+' 4 '+(-dir*6)}
+ else{x+=dir*w/2;u-=dir*(W/2+3);v+=(ports[q]||0)*Math.min(1,z)
+ let l=(u-x)*(a===16?.37:.5);d='M'+x+' '+y+'C'+(x+l)+' '+y+' '+(u-l)+' '+v+' '+u+' '+v;arrow='M'+(u-dir*6)+' '+(v-4)+'l'+dir*6+' 4 '+(-dir*6)+' 4'}
+ let opacity=hot?1:mini?.58:q>=126&&z>.35?.29:edge>=0||paths.length||isGroup()?.36:.78
+ let e='<g class="wire" data-q="'+q+'" fill="none" stroke-linecap="round" stroke-linejoin="round">'+(hot&&!mini?'<path d="'+d+'" stroke="#f7f6f0" stroke-width="'+(thick+4)+'"/>':'')+'<path class="trace" d="'+d+'" stroke="'+c+'" opacity="'+opacity+'" stroke-width="'+thick+'" '+(mode==='roots'&&hot?'stroke-dasharray="7 4"':'')+'/>'+(!mid?'<path d="'+arrow+'" stroke="'+c+'" stroke-width="'+(hot?2.2:1.6)+'"/>':'')+'<path d="'+d+'" stroke="transparent" stroke-width="'+(mini?3:14)+'"/></g>'
+ if(hot)active+=e;else wires+=e
+ })
+ P.forEach(([x,y,w,h],i)=>{
+ if(x+w/2<0||x-w/2>1440||y+h/2<0||y-h/2>H)return
+ let [name,k]=N[i], [bg,fg]=colors[k],picked=sel===i&&!paths.length,child=sel>=0&&E.some(e=>e[0]===sel&&e[1]===i),endpoint=edge>=0&&E[edge].slice(0,2).includes(i),num=ids.indexOf(i),member=isGroup()&&group.has(i),hit=found.includes(i),strong=child||endpoint||num>=0||member||hit,stroke=hit?'#956821':member?blue:strong?rust:picked?blue:'#d6dbd4',r=k==='person'?h/2:Math.min(12,h*.22)
+ let el='<g class="card" data-i="'+i+'" tabindex="0" role="button" aria-label="'+esc(name)+'">'
+ if(mini)el+=rect(x-w/2,y-h/2,w,h,r,member||picked?blue:strong?rust:k==='person'?'#64869b':fg,member&&mode==='manual'?rust:'none',1)
+ else{
+ let left=x-w/2,rad=mid?0:Math.min(18,16*z),n=mid?Math.min(13,22*z):Math.min(17,Math.max(12.5,14.5*z)),padding=mid?7:rad*2+16*z
+ el+=rect(left,y-h/2,w,h,r,picked?blue:hit?'#fff1cc':paper,stroke,strong?2:1,'class="base" '+(mode==='manual'&&member?'stroke-dasharray="5 3"':''))
+ if(!mid){let ix=left+rad+9*z;el+=rect(ix-rad,y-rad,rad*2,rad*2,rad,picked?'#456a82':bg)+'<g transform="translate('+(ix-rad*.57)+' '+(y-rad*.57)+') scale('+rad*1.14/24+')" stroke="'+(picked?'white':fg)+'" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+I[k]+'"/></g>'}
+ let lines=wrap(name,w-padding-(mid?7:10*z),n)
+ if(mid&&lines.length>1){let v=name;while(ctx.measureText(v+'…').width>w-14&&v)v=v.slice(0,-1);lines=[v+'…']}
+ lines.forEach((l,j)=>el+=text(left+padding,y+n*.34+(j-(lines.length-1)/2)*n*1.14,l,n,picked?'white':ink,'font-weight="500"'))
+ if(picked)for(let a of [-1,1])el+=rect(x+a*w/2-3.5,y-3.5,7,7,4,paper,blue,1.6)
+ }
+ if(num>=0||member&&!mini||hit&&!mini||child&&!mini||endpoint){let a=x+w/2-6,b=y-h/2+1;el+=rect(a-10,b-10,20,20,10,member?blue:hit?'#956821':rust,paper,1.4)+text(a,b+4,member?(mode==='manual'?'✓':'↳'):hit?'•':num>=0?(mode==='roots'?'↑':num+1):endpoint?(E[edge][0]===i?'1':'2'):'→',12,'white','text-anchor="middle"')}
+ cards+=el+'</g>'
+ })
+ svg.innerHTML=s+wires+active+cards+top; svg.classList.toggle('annotating',mode==='annotate')
+}
+
+const key='my-way.cp7.revision01.v1', ids=()=>N.map((_,i)=>i), all=()=>N.map(n=>n.slice(2,4))
+let H,scale,zoom=1,cx=0,cy=0,dx=0,dy=0,sel=-1,edge=-1,mode='',menu='',group=new Set(),route=[],rootPaths=[],query='',filter='All',drag=null,timer,frame,pending=-1,dirty=false,note=-1,undo=[],redo=[],toast='',time,editType='Person',from=-1,to=-1,layout=0,notes=[],layouts=[],free=false
+const isGroup=()=>['manual','branch'].includes(mode), panel=()=>!!mode, W=()=>panel()?1080:1440
+function dimensions(){
+ scale=innerWidth/1440;H=Math.max(610,innerHeight/scale);scale=Math.min(scale,innerHeight/H)
+ app.style.cssText='height:'+H+'px;transform:translateX(-50%) scale('+scale+')'
+}
+dimensions()
+function camera(z,x,y,u=W()/2,v=H/2){zoom=z;cx=u-x*z;cy=v-y*z;dx=dy=0}
+function home(){camera(Math.min(1,(H-205)/665),715,440,720,(H-12)/2)}
+function area(name,x,y,w,h,color,shape='Rectangle',opacity=23){return {name,x,y,w,h,color,shape,opacity,description:''}}
+notes=bands.map((b,i)=>area(b,-2690,[-3000,-2100,-1200,1180,2170][i]-225,9840,810,['#beaeda','#96c7b0','#8db7dc','#b7bbb3','#e4ba8c'][i]))
+notes.push(area('Фотографія',7810,-2680,1510,5370,'#a6cbc2'),area('Львівські вечори',242,110,946,142,'#a6cbc2'),area('Фотолабораторія',720,303,470,314,'#edc47e','Ellipse'))
+home()
+function current(){return {name:layouts[layout]?.name||'Main',xy:all(),notes,view:[zoom,cx,cy]}}
+layouts=[current()]
+function snapshot(){layouts[layout]=current();return JSON.stringify({N,E,layouts,layout})}
+const sample=snapshot()
+function load(s){
+ const obj=JSON.parse(s)
+ N.splice(0,N.length,...obj.N);E.splice(0,E.length,...obj.E)
+ layouts=obj.layouts;layout=obj.layout;restoreLayout();reset()
+}
+function restoreLayout(){let l=layouts[layout];notes=l.notes;[zoom,cx,cy]=l.view;l.xy.forEach(([x,y],i)=>{N[i][2]=x;N[i][3]=y})}
+// History is scoped to the active layout. Item and connection records are independent.
+const geometry=()=>JSON.stringify({xy:all(),notes})
+let baseline=geometry(),defaultIndex=0,previousDemo=null
+const editing=()=>['edit','editline','connect','add'].includes(mode)
+function mark(before=geometry()){
+ undo.push(before);if(undo.length>3)undo.shift();redo=[]
+}
+function applyGeometry(s){
+ const g=JSON.parse(s)
+ g.xy.forEach(([x,y],i)=>{N[i][2]=x;N[i][3]=y})
+ notes=g.notes
+ if(note>=notes.length)note=-1
+}
+function historyStep(back=true){
+ if(editing()||drag||menu)return
+ const a=back?undo:redo,b=back?redo:undo
+ if(!a.length)return
+ b.push(geometry());applyGeometry(a.pop());render()
+}
+function resetHistory(){undo=[];redo=[]}
+function persist(base=baseline){
+ // Never include unconfirmed coordinates in a record-only write.
+ const data=JSON.parse(snapshot()),g=JSON.parse(base)
+ Object.assign(data.layouts[layout],g)
+ data.N.forEach((n,i)=>{n[2]=g.xy[i][0];n[3]=g.xy[i][1]})
+ data.defaultIndex=defaultIndex
+ localStorage.setItem(key,JSON.stringify(data))
+}
+function recordWrite(){
+ try{persist()}catch{message('Record changed in memory only. Browser storage is unavailable.')}
+}
+function save(){
+ if(editing()||drag||!dirty)return false
+ const after=geometry()
+ try{persist(after)}catch{message('Could not save this layout. Your changes are still here.');return false}
+ baseline=after;resetHistory();menu='';render();message('Layout saved in this browser.');return true
+}
+function discard(){applyGeometry(baseline);resetHistory();closePane()}
+function resizeHistory(index,add){
+ const change=str=>{let g=JSON.parse(str);if(add)g.xy.push(N[index].slice(2,4));else g.xy.splice(index,1);return JSON.stringify(g)}
+ baseline=change(baseline);undo=undo.map(change);redo=redo.map(change)
+}
+function exportMap(){let a=document.createElement('a');a.download='My-Way-CP5.json';a.href=URL.createObjectURL(new Blob([snapshot()],{type:'application/json'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
+function reset(){mode=menu='';sel=edge=note=pending=-1;dx=dy=0;group.clear();rootPaths=[];route=[];toast='';hide()}
+function closePane(){reset();render()}
+function show(m){mode=m;menu='';render()}
+function pop(m){menu=menu===m?'':m;render()}
+function message(s){clearTimeout(time);$('.toast')?.remove();app.insertAdjacentHTML('beforeend','<div role="status" class="toast">'+esc(s)+'</div>');time=setTimeout(()=>{if(pending<0)$('.toast')?.remove()},2600)}
+function fit(list=ids()){
+ if(!list.length)return
+ let a=Infinity,b=Infinity,c=-Infinity,d=-Infinity
+ for(let i of list){let [, ,x,y,w]=N[i];a=Math.min(a,x-w/2);b=Math.min(b,y-30);c=Math.max(c,x+w/2);d=Math.max(d,y+30)}
+ camera(Math.min(1,(W()-100)/(c-a),(H-240)/(d-b)),(a+c)/2,(b+d)/2,W()/2,(H-20)/2)
+}
+function zoomAt(z,x=W()/2,y=H/2){
+ z=Math.max(.025,Math.min(1.8,z));cx=x-dx-(x-cx-dx)*z/zoom;cy=y-dy-(y-cy-dy)*z/zoom;zoom=z;draw();if($('#pct'))$('#pct').textContent=Math.round(z*100)+'%'
+}
+function reveal(list){
+ dx=dy=0
+ for(let i of list){let [,,x,y,w]=N[i],X=x*zoom+cx+dx,Y=y*zoom+cy+dy,r=w*zoom/2+23
+ dx+=Math.max(r-X,Math.min(0,1080-X-r));dy+=Math.max(126-Y,Math.min(0,H-138-Y))}
+}
+function pick(i,multi=false){
+ if(multi){if(mode==='branch'){message('Convert the branch to a manual group first.');return}
+ if(mode!=='manual')group.clear();group.has(i)?group.delete(i):group.add(i);sel=edge=-1;mode=group.size?'manual':'';if(!mode)dx=dy=0;menu='';render();return}
+ reset();sel=i;mode='item';reveal([i]);render()
+}
+function choose(q,focus=false){reset();mode='line';edge=q;let pair=E[q].slice(0,2);if(focus)fit(pair);else reveal(pair);render()}
+function jump(i){camera(1,N[i][2],N[i][3],540,H/2);pick(i)}
+function walk(i,skip=-1){let set=new Set([i]);for(let a of set)E.forEach(([j,k],q)=>{if(q!==skip&&a===j)set.add(k)});return set}
+function branch(){let s=walk(sel);reset();mode='branch';group=s;render()}
+function roots(){rootPaths=[];function visit(p){if(rootPaths.length>=24)return;let par=E.filter(e=>e[1]===p[0]);if(!par.length)rootPaths.push(p);else for(let [a] of par)visit([a,...p])}visit([sel]);mode='roots';fit(rootPaths.flat());render()}
+function findPath(){
+ from=resolve('from');to=resolve('to')
+ if(from<0||to<0||from===to)return error('Choose two different items from the list.')
+ let prev=new Map([[from,-1]])
+ for(let a of prev.keys()){if(a===to)break;for(let [i,j] of E)if(i===a&&!prev.has(j))prev.set(j,i)}
+ if(!prev.has(to))return error('No directed path found. Try reversing the endpoints.')
+ route=[];for(let i=to;i!==-1;i=prev.get(i))route.unshift(i)
+ mode='path';fit(route);render()
+}
+function focusStep(i){camera(1,N[i][2],N[i][3],540,H/2);render()}
+function pathForm(){let a=edge>=0?E[edge][0]:sel,b=edge>=0?E[edge][1]:-1;reset();from=a;to=b;show('paths')}
+function pathRows(p){return p.map((i,j)=>entry(i,j?E.find(e=>e[0]===p[j-1]&&e[1]===i)?.[2]:'Start','focusStep('+i+')',j+1)).join('')}
+function searchOpen(f=false){reset();query='';filter='All';mode=f?'free':'search';render();$('#term')?.focus()}
+function matches(){let linked=new Set(E.flatMap(e=>e.slice(0,2)));return ids().filter(i=>mode==='free'?!linked.has(i):query&&[N[i][0],kind(N[i][1]),...N[i].slice(5)].join(' ').toLocaleLowerCase().includes(query.toLocaleLowerCase()))}
+function results(){
+ if(mode!=='free'&&!query)return '<p class="muted">Search names, descriptions, details and connection types.</p>'+[[0,'Try a place'],[5,'Try a person'],[16,'Explore 63 connections']].filter(([i])=>N[i]).map(([i,t])=>entry(i,t)).join('')
+ let found=matches(),links=E.flatMap(([a,b,t,...rest],q)=>found.includes(a)||found.includes(b)||[t,...rest].join(' ').toLocaleLowerCase().includes(query.toLocaleLowerCase())?[q]:[])
+ return (filter==='Connections'?'':'<h3>'+(mode==='free'?'Unconnected items':'Items')+' · '+found.length+'</h3>'+found.map(i=>entry(i,kind(N[i][1])+(mode==='free'||N[i][0].toLowerCase().includes(query.toLowerCase())?'':' · Description, type or details'))).join(''))+(mode==='free'||filter==='Items'?'':hr+'<h3>Connections · '+links.length+'</h3>'+links.map(q=>{let [a,b,t]=E[q];return '<button class="entry" onclick="choose('+q+',true)">'+ico('link')+'<span><small>'+esc(t)+'</small>'+esc(N[a][0])+' → '+esc(N[b][0])+'</span></button>'}).join(''))
+}
+function search(v){query=v.trim();$('#matches').innerHTML=results();draw()}
+function entry(i,h='',fn='jump('+i+')',num=0){return '<button class="entry" onclick="'+fn+'">'+(num?'<span class="num">'+num+'</span>':sym(N[i][1]))+'<span><small>'+esc(h)+'</small>'+esc(N[i][0])+'</span>'+sp+ico('right')+'</button>'}
+function title(s,k){return '<div class="top">'+ico(k)+'<strong>'+s+'</strong>'+sp+btn('','closePane()','','close','Close')+'</div>'}
+const input=(id,label,v='',attr='')=>'<label for="'+id+'">'+label+'</label><input id="'+id+'" value="'+esc(v)+'" '+attr+'>'
+const select=(id,label,arr,v)=>'<label for="'+id+'">'+label+'</label><select id="'+id+'">'+arr.map(t=>'<option '+(t===v?'selected':'')+'>'+esc(t)+'</option>').join('')+'</select>'
+const desc=v=>'<label for="desc">Description</label><textarea id="desc">'+esc(v||'')+'</textarea>'
+const val=id=>$('#'+id).value.trim(), error=t=>{$('#err').textContent=t;$('#err').scrollIntoView({block:'nearest'})}
+function endpoint(i){return N[i][0]+(N.some((n,j)=>i!==j&&n[0]===N[i][0])?' · '+(i+1):'')}
+function resolve(id){let v=val(id);return N.findIndex((n,i)=>endpoint(i)===v)}
+let targetField='from'
+function setTarget(id){
+ targetField=id
+ for(let k of ['from','to'])$('#'+k)?.classList.toggle('target',k===id)
+}
+function fillTarget(i){
+ let id=targetField
+ $('#'+id).value=endpoint(i)
+ setTarget(id==='from'?'to':'from')
+ $('#err').textContent=''
+}
+function endpoints(a,b){
+ targetField=a<0?'from':'to'
+ const picker=(id,label,index,hint)=>'<label for="'+id+'">'+label+'</label><div class="picker">'+
+  '<input id="'+id+'" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="'+id+'-items" autocomplete="off" spellcheck="false" placeholder="'+hint+'" value="'+(index<0?'':esc(endpoint(index)))+'">'+
+  '<div class="suggestions" id="'+id+'-items" role="listbox" aria-label="'+label+' items" hidden></div></div>'
+ return '<small>Type a name or click a card on the map to fill the highlighted field.</small>'+
+  picker('from','From',a,'Choose a starting item')+picker('to','To',b,'Choose a destination')
+}
+function bindPickers(){
+ const counts=new Map()
+ for(const [name] of N)counts.set(name,(counts.get(name)||0)+1)
+ const items=N.map(([name,type],i)=>({i,type,label:counts.get(name)>1?endpoint(i):name,key:name.toLocaleLowerCase()}))
+ let open=null
+ function close(){
+  if(!open)return
+  open.setAttribute('aria-expanded','false')
+  open.removeAttribute('aria-activedescendant')
+  open.nextElementSibling.hidden=true
+  open.nextElementSibling.replaceChildren()
+  open=null
+ }
+ for(const id of ['from','to']){
+  const field=$('#'+id),list=field.nextElementSibling
+  let active=-1,results=[]
+  function highlight(index){
+   list.children[active]?.setAttribute('aria-selected','false')
+   active=index
+   const option=list.children[index]
+   if(!option)return
+   option.setAttribute('aria-selected','true')
+   field.setAttribute('aria-activedescendant',option.id)
+   if(option.offsetTop<list.scrollTop)list.scrollTop=option.offsetTop
+   else if(option.offsetTop+option.offsetHeight>list.scrollTop+list.clientHeight)list.scrollTop=option.offsetTop+option.offsetHeight-list.clientHeight
+  }
+  function suggest(typed=false){
+   close();open=field;active=-1
+   const q=field.value.trim().toLocaleLowerCase()
+   results=items.filter(item=>item.key.includes(q)||item.label.toLocaleLowerCase()===q)
+   if(q){
+    const rank=item=>item.key===q?0:item.key.startsWith(q)?1:item.key.includes(' '+q)?2:3
+    results.sort((a,b)=>rank(a)-rank(b)||a.key.localeCompare(b.key,'uk'))
+   }
+   list.innerHTML=results.map(({i,type,label},j)=>'<div role="option" aria-selected="false" id="'+id+'-choice-'+i+'" data-index="'+j+'">'+sym(type)+'<span>'+esc(label)+'</span></div>').join('')||'<small role="status">No matching items</small>'
+   list.hidden=false;list.scrollTop=0
+   list.onscroll=()=>list.classList.toggle('more',list.scrollTop+list.clientHeight<list.scrollHeight-1)
+   list.onscroll()
+   field.setAttribute('aria-expanded','true')
+   if(typed&&results.length)highlight(0)
+   const panel=field.closest('aside')
+   const bottom=Math.min(panel.getBoundingClientRect().bottom,panel.querySelector('.formbuttons').getBoundingClientRect().top)
+   const overflow=(list.getBoundingClientRect().bottom-bottom)/scale+8
+   if(overflow>0)panel.scrollTop+=overflow
+  }
+  function chooseItem(index){
+   const item=results[index];if(!item)return
+   close();field.value=item.label;$('#err').textContent=''
+   if(id==='from'&&!val('to'))$('#to').focus()
+   else field.focus({preventScroll:true})
+  }
+  field.onfocus=()=>{close();setTarget(id);field.select()}
+  field.onclick=()=>{if(open!==field)suggest()}
+  field.oninput=e=>{if(!e.isComposing)suggest(true)}
+  field.oncompositionend=()=>suggest(true)
+  field.onkeydown=e=>{
+   if(e.isComposing||e.keyCode===229){e.stopPropagation();return}
+   if(e.key==='Tab'){close();return}
+   if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+    e.preventDefault();e.stopPropagation()
+    if(open!==field)suggest()
+    if(results.length)highlight(e.key==='ArrowDown'?Math.min(active+1,results.length-1):active<0?results.length-1:Math.max(0,active-1))
+   }else if(open===field&&(e.key==='Escape'||e.key==='Enter')){
+    e.preventDefault();e.stopPropagation()
+    if(e.key==='Escape')close()
+    else if(results.length)chooseItem(Math.max(0,active))
+   }
+  }
+  list.onmousedown=e=>e.preventDefault()
+  list.onmousemove=e=>{const opt=e.target.closest('[role=option]');if(opt&&+opt.dataset.index!==active)highlight(+opt.dataset.index)}
+  list.onclick=e=>{const opt=e.target.closest('[role=option]');if(opt)chooseItem(+opt.dataset.index)}
+ }
+ const panel=$('aside')
+ panel.addEventListener('click',e=>{if(!e.target.closest('.picker'))close()})
+ panel.addEventListener('focusin',e=>{if(e.target.matches(':focus-visible')&&!e.target.closest('.picker,button'))close()})
+ panel.closeSuggestions=close
+}
+function form(body,label,fn){return '<form onsubmit="event.preventDefault();'+fn+'">'+body+'<div class="error" id="err" role="alert"></div><div class="row formbuttons"><button class="primary">'+label+'</button><button type="button" onclick="cancelForm()">Cancel</button></div></form>'}
+function cancelForm(){if(sel>=0)pick(sel);else if(edge>=0)choose(edge);else closePane()}
+function addItem(type='Person'){reset();editType=type;show('add');$('#name').focus()}
+function connect(){let i=sel;reset();from=i;to=-1;show('connect');$(i<0?'#from':'#to').focus()}
+function edit(){show(sel>=0?'edit':'editline');$(sel>=0?'#name':'#from').focus()}
+function vacant(x,y,w,skip=-1){
+ for(let r=0;r<40;r++)for(let d of r?[r,-r]:[0])for(let a of [0,1,-1]){
+ let u=x+a*(w+46),v=y+d*76
+ if(!N.some((n,i)=>i!==skip&&Math.abs(n[2]-u)<(w+n[4])/2+14&&Math.abs(n[3]-v)<64))return [u,v]}
+ return [x,y]
+}
+function submitItem(){
+ const name=val('name'),k=Object.keys(colors).find(k=>kind(k)===val('type'))
+ if(!name)return error('Enter a name.')
+ ctx.font='500 14.5px "Helvetica Neue",Arial';let w=Math.max(145,Math.min(235,Math.ceil(ctx.measureText(name).width)+65))
+ const facts=readFacts();if(!facts)return
+ if(sel<0){let [x,y]=vacant((540-cx-dx)/zoom,(H/2-cy-dy)/zoom,w)
+ sel=N.length;N.push([name,k,x,y,w,val('desc'),facts]);layouts.forEach(l=>l.xy.push([x,y]));resizeHistory(sel,true);if(zoom<.65)camera(1,x,y,540,H/2)}
+ else N[sel]=[name,k,N[sel][2],N[sel][3],w,val('desc'),facts]
+ pick(sel);recordWrite()
+}
+function submitEdge(){
+ let a=resolve('from'),b=resolve('to')
+ if(a<0||b<0)return error('Choose both items from the list.')
+ if(a===b||walk(b,edge).has(a))return error('This connection would create a cycle. Choose a different destination.')
+ if(E.some(([i,j],q)=>q!==edge&&i===a&&j===b&&E[q][2]===val('type')))return error('This connection already exists.')
+ let item=[a,b,val('type'),val('desc'),val('details')]
+ if(edge>=0){E[edge]=item;choose(edge,true)}else{E.push(item);reset();pending=E.length-1;render()}
+ recordWrite()
+}
+function closer(){
+ let [a,b]=E[pending],n=N[a],m=N[b];mark();let [x,y]=vacant(n[2]+(n[4]+m[4])/2+82,n[3],m[4],b);m[2]=x;m[3]=y;reset();fit([a,b]);render()
+}
+function linked(){return sel>=0&&E.some(([a,b])=>a===sel||b===sel)}
+function removeSelected(){
+ if(linked())return
+ const data=sel>=0||edge>=0
+ if(sel>=0){resizeHistory(sel,false);N.splice(sel,1);layouts.forEach(l=>l.xy.splice(sel,1));for(let e of E)for(let j of [0,1])if(e[j]>sel)e[j]--}
+ else if(edge>=0)E.splice(edge,1);else if(note>=0){mark();notes.splice(note,1)}
+ closePane();if(data)recordWrite()
+}
+function factsOf(value){
+ if(Array.isArray(value))return value
+ if(!value)return []
+ const at=value.indexOf(' · ')
+ return at<0?[['Note',value]]:[[value.slice(0,at),value.slice(at+3)]]
+}
+function factsView(value){
+ const pairs=factsOf(value)
+ return pairs.length?hr+'<h3>Details</h3><dl class="facts">'+pairs.map(([k,v])=>'<dt>'+esc(k)+'</dt><dd>'+esc(v)+'</dd>').join('')+'</dl>':''
+}
+function detailPair(k='',v=''){
+ return '<div class="detailPair"><input aria-label="Key" placeholder="Key" value="'+esc(k)+'"><input aria-label="Value" placeholder="Value" value="'+esc(v)+'"><button type="button" title="Remove detail" onclick="this.parentNode.remove()">×</button></div>'
+}
+function factsForm(info){
+ return '<label>Details</label><div id="pairs">'+factsOf(info).map(([k,v])=>detailPair(k,v)).join('')+'</div><button type="button" class="outline" onclick="addFact()">+ Add detail</button>'
+}
+function addFact(){$('#pairs').insertAdjacentHTML('beforeend',detailPair());$('#pairs').lastChild.firstChild.focus()}
+function readFacts(){
+ const pairs=Array.from(document.querySelectorAll('.detailPair'),r=>Array.from(r.querySelectorAll('input'),e=>e.value.trim()))
+ if(pairs.some(([k])=>!k)||new Set(pairs.map(([k])=>k)).size!==pairs.length){error('Enter a unique key for each detail.');return null}
+ return pairs
+}
+function alignSelection(horizontal){
+ if(!isGroup()||group.size<2)return
+ const members=[...group].map(i=>N[i]),axis=horizontal?3:2
+ const half=n=>horizontal?25:n[4]/2
+ const center=(Math.min(...members.map(n=>n[axis]-half(n)))+Math.max(...members.map(n=>n[axis]+half(n))))/2
+ if(members.some(n=>n[axis]!==center)){mark();for(const n of members)n[axis]=center}
+ menu='';render()
+}
+function selectionPanel(){
+ const alignment=(label,h)=>'<button class="full align" onclick="alignSelection('+h+')" '+(group.size<2?'disabled':'')+'><svg viewBox="0 0 24 24" fill="currentColor"><g transform="rotate('+(h?0:90)+' 12 12)"><path d="M1 11h22v2H1zM5 4h5v16H5zM14 7h5v10h-5z"/></g></svg>'+label+'</button>'
+ return title(mode==='branch'?'Selected branch':'Manual group','route')+'<div class="selection"><h2>'+group.size+(group.size===1?' item':' items')+'</h2>'+row(btn('Fit selection','fit([...group]);render()','outline','fit')+btn('Clear selection','closePane()'))+(mode==='branch'?btn('Convert to manual group',"show('manual')",'primary full'):'')+hr+'<h3>Alignment</h3>'+alignment('Align horizontally',true)+alignment('Align vertically',false)+btn('Arrange selection…',"pop('arrange')",'full align','arrange')+'<div class="hint">Drag a member or use the arrow keys to move the selection.'+(mode==='manual'?' ⌘ / Ctrl + click to add or remove items.':'')+'</div>'+hr+[...group].map(i=>entry(i,'','focusStep('+i+')')).join('')+'</div>'
+}
+function inspector(){
+ if(mode==='item'){
+ let [name,k,,,,description,details]=N[sel],links=E.flatMap(([a,b],q)=>a===sel||b===sel?[q]:[])
+ return title(kind(k),k)+'<h2>'+esc(name)+'</h2>'+(description?'<p class="prose">'+esc(description)+'</p>':'')+row(btn('Edit','edit()','outline','edit')+btn('Add connection','connect()','','link'))+factsView(details)+hr+'<h3>Connections　<small>'+links.length+'</small></h3>'+row(btn('Select branch','branch()','outline','route')+btn('Paths to start','roots()'))+links.map(q=>{let [a,b,t]=E[q];return entry(a===sel?b:a,(a===sel?'→ ':'← ')+t,'choose('+q+',true)')}).join('')+hr+btn('Delete item',"pop('delete')",'danger')
+ }
+ if(mode==='line'){
+ let [a,b,t,d,info]=E[edge],out=E.flatMap(([i],q)=>a===i?[q]:[]),pos=out.indexOf(edge)
+ return title('Connection','link')+'<h2>'+esc(t)+'</h2>'+entry(a,'From')+entry(b,'To')+hr+(d?'<p class="prose">'+esc(d)+'</p>':'')+(info?'<p class="muted">'+esc(info)+'</p>':'')+row(btn('Edit','edit()','outline','edit')+btn('Find path','pathForm()','','route'))+(out.length>1?'<div class="hint">'+(pos+1)+' of '+out.length+' outgoing connections</div>'+row(btn('← Previous','choose('+out[(pos+out.length-1)%out.length]+',true)','outline')+btn('Next →','choose('+out[(pos+1)%out.length]+',true)','outline')):'')+hr+btn('Delete connection',"pop('delete')",'danger')
+ }
+ if(mode==='add'||mode==='edit'){
+ let [name,k,,,,d,info]=N[sel]||['','person']
+ return title(sel<0?'Add an item':'Edit item','person')+form(select('type','Item type',types,sel<0?editType:kind(k))+input('name','Name',name,'maxlength="255" required')+desc(d)+factsForm(info),sel<0?'Add item':'Save changes','submitItem()')
+ }
+ if(mode==='connect'||mode==='editline'){
+ let [a,b,t,d,info]=E[edge]||[from,to,rels[0]]
+ return title(edge<0?'Add a connection':'Edit connection','link')+form(endpoints(a,b)+select('type','Connection type',rels,t)+desc(d)+input('details','Details',info),edge<0?'Add connection':'Save changes','submitEdge()')
+ }
+ if(mode==='search'||mode==='free')return title('Search map','search')+(mode==='free'?btn('← All results','searchOpen()','outline'):'<input id="term" value="'+esc(query)+'" type="search" placeholder="Search your map" oninput="search(this.value)">'+row(['All','Items','Connections'].map(t=>btn(t,"filter='"+t+"';render()",filter===t?'soft':'')).join(''))+btn('Show unconnected items','searchOpen(true);fit(matches());draw();updatePct()','outline'))+hr+'<div id="matches">'+results()+'</div>'
+ if(mode==='paths'||mode==='path')return title('Find a path','route')+form(endpoints(from,to),'Find path','findPath()')+(route.length?hr+'<h3>'+(route.length-1)+' connections</h3>'+btn('Show whole path','fit(route);render()','outline','fit')+pathRows(route):'')
+ if(mode==='roots')return title('Paths to start','route')+entry(sel,'Selected item')+row(btn('Fit paths','fit(rootPaths.flat());render()','outline','fit'))+(rootPaths.length===24?'<small>First 24 paths</small>':'')+rootPaths.map(p=>hr+pathRows(p)).join('')
+ if(isGroup())return selectionPanel()
+ if(mode==='annotate')return notePanel()
+ if(mode==='layouts')return title('Layouts','layers')+'<h3>Saved positions</h3>'+layouts.map((l,i)=>btn((i===layout?'✓　':'')+esc(l.name)+(i===defaultIndex?' · Default':''),'switchLayout('+i+')','entry')).join('')+hr+input('lname','Layout name',layouts[layout].name,'maxlength="42"')+row(btn('Rename','renameLayout()','outline')+btn('Save as new','duplicate()','primary'))+'<div class="error" id="err"></div><div class="hint">Items and connections are shared. Each layout keeps its own positions and annotations.</div>'+ (layouts.length>1&&layout!==defaultIndex?btn('Delete this layout',"pop('deleteLayout')",'danger'):'')
+ return ''
+}
+function annotations(X,Y,z){
+ let s=''
+ notes.forEach((n,i)=>{
+ let {x,y,w,h,name,shape,color,opacity}=n;x=X(x);y=Y(y);w*=z;h*=z
+ let editing=mode==='annotate',on=editing&&i===note
+ if(x+w<0||x>1440||y+h<76||y>H)return
+ let stroke=on?blue:shape==='Ellipse'?'#dbc8a8':'none',att='fill-opacity="'+opacity/100+'" '+(on?'stroke-dasharray="6 4"':'')
+ s+='<g '+(editing?'data-note="'+i+'"':'')+'>'
+ if(shape==='Ellipse')s+='<ellipse cx="'+(x+w/2)+'" cy="'+(y+h/2)+'" rx="'+w/2+'" ry="'+h/2+'" fill="'+color+'" stroke="'+stroke+'" '+att+'/>'
+ else s+=rect(x,y,w,h,Math.min(15*z,18),shape==='Text'?'transparent':color,stroke,1.5,att)
+ if(w>92&&h>25){let nsize=Math.min(19,Math.max(12,z*17),h*.6),center=shape==='Ellipse'
+ let label=name;ctx.font='italic '+nsize+'px Georgia';let max=w*(center?.6:1)-32
+ while(ctx.measureText(label+'…').width>max&&label)label=label.slice(0,-1)
+ s+=text(center?x+w/2:x+16,y+Math.min(30,h*.6),label+(label===name?'':'…'),nsize,center?'#87613c':shape==='Text'?color:'#466b69','class="noteText" text-anchor="'+(center?'middle':'start')+'"')}
+ if(on)s+=rect(x+w-6,y+h-6,12,12,2,paper,blue,2,'data-handle="1"')
+ s+='</g>'
+ });return s
+}
+function annotate(i=-1){reset();note=i;show('annotate')}
+function newNote(shape){mark();let w=shape==='Text'?290:420,h=shape==='Text'?54:236
+ notes.push(area(shape,(540-cx)/zoom-w/2,(H/2-cy)/zoom-h/2,w,h,shape==='Text'?'#284e69':'#93baba',shape));annotate(notes.length-1);$('#noteName').select()}
+function notePanel(){
+ let n=notes[note]
+ return title('Annotations','note')+row(['Rectangle','Ellipse','Text'].map(t=>btn(t,"newNote('"+t+"')",'outline small')).join(''))+(n?'<h3>'+n.shape+'</h3>'+input('noteName',n.shape==='Text'?'Text':'Name',n.name,'onchange="updateNote()"')+desc(n.description).replace('id="desc"','id="desc" onchange="updateNote()"')+row('<label>Color<input id="color" type="color" value="'+n.color+'" onchange="updateNote()"></label>'+(n.shape==='Text'?'':'<label>Opacity<input id="opacity" type="range" value="'+n.opacity+'" onchange="updateNote()"></label>'))+'<div class="hint">Drag the annotation to move it. Drag the lower right handle to resize.</div>'+row(btn('Done','updateNote();closePane()','primary')+btn('Delete',"pop('delete')",'danger')): '<small>Choose a shape to add one or select an annotation to edit.</small>')+hr+notes.map((n,i)=>btn(esc(n.name)||n.shape,'annotate('+i+');focusNote()','entry wrap')).join('')
+}
+function updateNote(){let n=notes[note];if(!n)return;let changes={name:val('noteName'),description:val('desc'),opacity:$('#opacity')?+val('opacity'):n.opacity,color:val('color')};if(Object.keys(changes).some(k=>changes[k]!==n[k])){mark();Object.assign(n,changes);draw();updateStatus()}}
+function focusNote(){let n=notes[note];camera(Math.min(1,890/n.w,(H-260)/n.h),n.x+n.w/2,n.y+n.h/2);render()}
+let nextLayout=-1
+function switchLayout(i,choice){
+ if(layout===i)return
+ if(dirty&&!choice){nextLayout=i;pop('switch');return}
+ if(choice==='save'&&!save())return
+ if(dirty)applyGeometry(baseline)
+ layouts[layout]=current();layout=i;restoreLayout();baseline=geometry();resetHistory();closePane();recordWrite()
+}
+function duplicate(){
+ const name=val('lname')
+ if(!name||layouts.some(l=>l.name===name))return error('Choose a new name.')
+ const copy=structuredClone({...current(),name})
+ applyGeometry(baseline);layouts[layout]=current();layouts.push(copy);layout=layouts.length-1
+ restoreLayout();baseline=geometry();resetHistory();render();recordWrite()
+}
+function renameLayout(){
+ const name=val('lname')
+ if(!name||layouts.some((l,i)=>l.name===name&&layout!==i))return error('Choose a unique name.')
+ layouts[layout].name=name;render();recordWrite()
+}
+function deleteLayout(){
+ if(layouts.length===1||layout===defaultIndex)return
+ layouts.splice(layout,1);if(layout<defaultIndex)defaultIndex--
+ layout=defaultIndex;restoreLayout();baseline=geometry();resetHistory();closePane();recordWrite()
+}
+function mainMenu(){
+ const action=(label,fn,disabled=false,cls='')=>'<button class="'+cls+'" onclick="'+fn+'" '+(disabled?'disabled':'')+'>'+label+'</button>'
+ return '<div class="menu">'+btn('Switch layout',"reset();show('layouts')",'','layers')+action('Save as new layout…','manage(true)')+action('Rename layout…','manage(false)')+action('Set as default','setDefault()',layout===defaultIndex)+action('Delete layout…',"pop('deleteLayout')",layout===defaultIndex||layouts.length===1,'danger')+hr+action('Discard layout changes…',"pop('discard')",!dirty)+hr+btn('Return to first view','reset();home();render()')+btn('Fit map','reset();fit();render()','','fit')+btn('Dense area','dense()')+btn('Unconnected items','searchOpen(true);fit(matches());render()')+'</div>'
+}
+function manage(copy){reset();show('layouts');if(copy)$('#lname').value='';$('#lname').select()}
+function setDefault(){defaultIndex=layout;menu='';render();recordWrite()}
+function arrange(type){
+ let list=isGroup()?[...group]:ids()
+ if(!list.length)return
+ mark();let cols=Math.ceil(Math.sqrt(list.length/2)),radius=Math.max(230,42*list.length),levels=[],counts={}
+ if(type==='layers'){let remaining=new Set(list);while(remaining.size){let old=remaining.size;for(let i of remaining){let parents=E.filter(e=>e[1]===i&&list.includes(e[0])).map(e=>e[0]);if(!parents.some(a=>remaining.has(a))){levels[i]=Math.max(0,...parents.map(a=>levels[a]+1));remaining.delete(i)}}if(old===remaining.size)break}}
+ let x=(W()/2-cx-dx)/zoom,y=(H/2-cy-dy)/zoom
+ list.forEach((i,j)=>{let a=2*Math.PI*j/list.length,c=levels[i]||0;let [u,v]=type==='circle'?[radius*Math.cos(a),radius*Math.sin(a)]:type==='layers'?[c*323,(counts[c]=(counts[c]||0)+1)*100]:[(j%cols)*300,Math.floor(j/cols)*105];N[i][2]=x+u;N[i][3]=y+v})
+ menu='';fit(list);render()
+}
+function resetDemo(empty){
+ previousDemo={state:snapshot(),baseline,defaultIndex}
+ load(sample);home();defaultIndex=0
+ if(empty){N.length=E.length=notes.length=0;layouts=[current()]}
+ baseline=geometry();resetHistory();render();recordWrite()
+}
+function undoDemo(){
+ if(!previousDemo)return
+ load(previousDemo.state);baseline=previousDemo.baseline;defaultIndex=previousDemo.defaultIndex;previousDemo=null
+ resetHistory();render();recordWrite()
+}
+function overlay(){
+ let dialog=(label,body,fn,action)=>'<section class="dialog">'+title(label).replace('closePane()',"pop('')")+body+(fn?row(btn('Cancel',"pop('')",'outline')+btn(action,fn,'danger')):'')+'</section>'
+ if(menu==='layout')return mainMenu()
+ if(menu==='switch')return dialog('Switch layout?','<p>Save positions and annotations before switching?</p>'+row(btn('Save and switch',"switchLayout(nextLayout,'save')",'primary')+btn('Discard and switch',"switchLayout(nextLayout,'discard')")+btn('Cancel',"pop('')",'outline')))
+ if(menu==='arrange')return '<div class="menu arr"><small class="label">'+(isGroup()?'Arrange selection · '+group.size+' items':'Entire map · '+N.length+' items')+'</small>'+['Grid','Circle','Layers'].map(t=>btn(t==='Layers'?'Hierarchical':t,"arrange('"+t.toLowerCase()+"')")).join('')+hr+btn(isGroup()?'Fit selection':'Fit to workspace',"menu='';fit(isGroup()?[...group]:ids());render()")+'</div>'
+ if(menu==='account')return '<div class="menu right"><b>Nadia　 ·　 Local prototype</b><p class="muted">Changes stay in this browser. Use fictional data.</p>'+(previousDemo?btn('Undo reset','undoDemo()'):'')+btn('Export a copy','exportMap()')+btn('Start with an empty map',"pop('empty')")+btn('Restore sample map',"pop('sample')")+'</div>'
+ if(menu==='delete'&&linked())return dialog('Can’t delete this item','<p>Delete its connections individually first.</p>'+btn('Back to item',"pop('')",'outline'))
+ if(menu==='delete')return dialog('Delete '+(note>=0?'annotation':sel>=0?'item':'connection')+'?',sel>=0?'<p>'+esc(N[sel][0])+'</p>':'','removeSelected()','Delete')
+ if(menu==='deleteLayout')return dialog('Delete this layout?','<p>Items and connections will remain.</p>','deleteLayout()',dirty?'Delete and discard changes':'Delete')
+ if(menu==='discard')return dialog('Discard layout changes?','<p>Revert positions and annotations in '+esc(layouts[layout].name)+'? Items and connections stay as they are.</p>', 'discard()','Discard')
+ if(menu==='sample'||menu==='empty')return dialog('Replace this demo map?','<p>You can undo this change before reloading.</p>','resetDemo('+(menu==='empty')+')','Replace')
+ if(menu==='help')return dialog('Keyboard shortcuts',[['Add an item','N'],['Add a connection','E'],['Search','⌘ / Ctrl + K'],['Edit selection','Enter'],['Save locally','⌘ / Ctrl + S'],['Undo / redo','⌘ Z / ⇧ ⌘ Z'],['Toggle membership','⌘ / Ctrl + click'],['Select group','Shift + drag'],['Move selection','Arrow keys'],['Clear selection','Esc']].map(([a,b])=>row(a+sp+'<b>'+b+'</b>')).join('')+hr+'<small>Drag a card to move it. Drag the background to pan. Use the wheel to zoom. Find the 63 connections under Main → Dense area.</small>')
+ if(pending>=0){let [a,b]=E[pending];return '<div class="toast"><span><b>Connection added</b><br>Move '+esc(N[b][0])+' closer to '+esc(N[a][0])+'?</span>'+btn('Move closer','closer()','primary')+btn('Keep position','closePane()','outline')+'</div>'}
+ return ''
+}
+function dense(){let counts=N.map(()=>0);for(let [a] of E)counts[a]++
+ let i=counts.indexOf(Math.max(...counts));if(i<0||!counts[i]){closePane();fit();render();return}
+ let candidates=E.flatMap(([a],q)=>a===i?[q]:[]).sort((a,b)=>Math.abs(N[E[a][1]][3]-N[i][3])-Math.abs(N[E[b][1]][3]-N[i][3]))
+ let q=candidates[0];camera(.79,N[i][2],N[i][3],137,H/2);choose(q)}
+
+function updateStatus(){dirty=geometry()!==baseline;if(!$('#saved'))return;$('#saved').innerHTML=dirty?'<small>Unsaved</small>'+btn('Save','save()','primary'):'<small>✓　Saved</small>';$('#undo').disabled=editing()||!undo.length;$('#redo').disabled=editing()||!redo.length;if(dirty)$('#saved button').disabled=editing()}
+function updatePct(){if($('#pct'))$('#pct').textContent=Math.round(zoom*100)+'%'}
+function render(){
+ hide()
+ let head='<header><button class="brand" title="First view" onclick="reset();home();render()"><img src="'+logo+'" alt="My Way"></button><i></i>'+btn('<span class="layoutName">'+esc(layouts[layout].name)+'</span>⌄',"pop('layout')",'','layers','Layouts')+'<div class="row status" id="saved"></div>'+btn('Search map'+sp+'⌘ K','searchOpen()','find','search','Search map')+sp+'<div class="actions"><button id="undo" title="Undo" onclick="historyStep()">↶</button><button id="redo" title="Redo" onclick="historyStep(false)">↷</button></div><i></i>'+btn('',"pop('help')",'','help','Help')+btn('Nadia　<span class="avatar">NK</span>',"pop('account')",'','','Account')+'</header>'
+ let dock='<div class="dock">'+btn('','closePane()',!mode?'soft':'','hand','Move')+btn('Add item','addItem()','primary','plus')+btn('Add connection','connect()','','link')+'<i></i>'+btn('Annotate','annotate()',mode==='annotate'?'soft':'','note')+btn('Paths','pathForm()','','route')+btn('',"pop('arrange')",'','arrange','Arrange')+'</div>'
+ let empty='<div class="center"><h1>Start with a person, a place or a moment.</h1><p>You can add connections later.</p>'+row(['Person','Place','Event'].map(k=>btn('Add '+(k==='Event'?'an ':'a ')+k.toLowerCase(),"addItem('"+k+"')",k==='Person'?'primary':'outline',k.toLowerCase())).join(''))+'</div>'
+ app.className=panel()?'with-panel':''
+ app.innerHTML='<svg class="canvas" width="1440" height="'+H+'"></svg>'+head+(!N.length&&!mode?empty:'')+dock+'<div class="zoom">'+btn('','zoomAt(zoom*.8)','','minus','Zoom out')+'<button id="pct" onclick="zoomAt(1)" title="Actual size"></button>'+btn('','zoomAt(zoom*1.25)','','plus','Zoom in')+'<i></i>'+btn('','fit();updatePct();draw()','','fit','Fit map')+'</div>'+(panel()?'<aside class="'+(mode==='item'?'itemView':'')+'">'+inspector()+'</aside>':'<div class="counter">'+N.length+' items　·　'+E.length+' connections</div>')+overlay()
+ if(editing())for(const el of app.querySelectorAll('header button,.dock button'))el.disabled=true
+ if($('#from')){setTarget(targetField);bindPickers()}
+ updateStatus();updatePct();draw()
+}
+function pointer(e){let r=app.getBoundingClientRect();return [(e.clientX-r.left)/scale,(e.clientY-r.top)/scale]}
+function hide(){clearTimeout(timer);$('.tip')?.remove()}
+app.onpointerover=e=>{
+ let t=e.target.closest('.wire,.card,[data-note]');if(!t||t.contains(e.relatedTarget)||drag)return
+ hide();let [x,y]=pointer(e),{i,q,note:id}=t.dataset
+ let showTip=()=>{if(drag||!t.isConnected)return;let tip=document.createElement('div');tip.className='tip'
+ let [name,...parts]=i!=null?[N[i][0],kind(N[i][1]),...N[i].slice(5)]:q!=null?[E[q][2],N[E[q][0]][0]+' → '+N[E[q][1]][0],...E[q].slice(3)]:[notes[id].name,notes[id].description]
+ tip.innerHTML='<b>'+esc(name)+'</b>'+parts.filter(Boolean).map(s=>'<br>'+esc(s)).join('');app.append(tip);tip.style.left=Math.min(x+16,1425-tip.offsetWidth)+'px';tip.style.top=Math.min(y+16,H-15-tip.offsetHeight)+'px'}
+ if(q==null)timer=setTimeout(showTip,1000);else showTip()
+}
+app.onpointerout=e=>{let t=e.target.closest('.card,.wire,[data-note]');if(t&&!t.contains(e.relatedTarget))hide()}
+app.onpointerdown=e=>{
+ const canvas=e.target.closest('.canvas')
+ if(!canvas||e.button!==0||drag)return
+ const picking=!!$('.picker input:focus')
+ if(menu){menu='';render();return}
+ hide();$('aside')?.closeSuggestions?.();e.preventDefault();document.activeElement?.blur()
+ const [x,y]=pointer(e),i=e.target.closest('.card')?.dataset.i,q=e.target.closest('.wire')?.dataset.q,n=e.target.closest('[data-note]')?.dataset.note
+ const members=i==null?[]:isGroup()&&group.has(+i)?[...group]:[+i]
+ drag={picking,id:e.pointerId,x,y,cx,cy,i,q,n,handle:e.target.hasAttribute('data-handle'),ann:n!=null?{...notes[n]}:null,items:members.map(j=>[j,N[j][2],N[j][3]]),box:e.shiftKey&&mode!=='annotate',multi:e.ctrlKey||e.metaKey}
+ canvas.setPointerCapture(e.pointerId)
+}
+function dragMove(e){
+ if(!drag||drag.id!==e.pointerId)return
+ let d=drag,[x,y]=pointer(e),a=x-d.x,b=y-d.y;if(editing()&&(d.items.length||d.box))return
+ if(!d.moved&&Math.hypot(a,b)<4)return
+ if(d.items.length&&panel()&&!d.box){let min=Math.min(...d.items.map(([i,u])=>u*zoom+cx+dx-N[i][4]*zoom/2)),max=Math.max(...d.items.map(([i,u])=>u*zoom+cx+dx+N[i][4]*zoom/2))
+ if(max<=1080&&min>=0)a=Math.min(a,1078-max)}
+ if(!d.moved){d.moved=true;app.classList.add('dragging');if(!d.box&&(d.items.length||d.ann))d.before=geometry()}
+ if(d.box){$('#box')?.remove();$('.canvas').insertAdjacentHTML('beforeend',rect(Math.min(x,d.x),Math.min(y,d.y),Math.abs(a),Math.abs(b),3,'#284e6912',blue,1,'id="box" stroke-dasharray="4 3"'));return}
+ if(d.ann){let n=notes[d.n];if(d.handle){n.w=Math.max(115,d.ann.w+a/zoom);n.h=Math.max(45,d.ann.h+b/zoom)}else{n.x=d.ann.x+a/zoom;n.y=d.ann.y+b/zoom}}
+ else if(d.items.length){for(let [j,u,v] of d.items){N[j][2]=u+a/zoom;N[j][3]=v+b/zoom}}
+ else{cx=d.cx+a;cy=d.cy+b}
+ if(!frame)frame=requestAnimationFrame(()=>{frame=0;draw()})
+}
+window.onpointermove=dragMove
+function abortDrag(){if(!drag)return;let d=drag;drag=null;cancelAnimationFrame(frame);frame=0;app.classList.remove('dragging');if(d.ann)notes[d.n]=d.ann;for(let [i,x,y] of d.items){N[i][2]=x;N[i][3]=y}cx=d.cx;cy=d.cy;draw()}
+window.onpointercancel=abortDrag;window.onblur=abortDrag
+window.onpointerup=e=>{
+ if(!drag||drag.id!==e.pointerId)return
+ dragMove(e);let d=drag;drag=null;cancelAnimationFrame(frame);frame=0;app.classList.remove('dragging')
+ if(!d.moved){
+ if($('#from')&&(mode!=='path'||d.picking)){if(d.i!=null)fillTarget(+d.i);return}
+ if(['edit','add'].includes(mode))return
+ if(d.n!=null)annotate(+d.n)
+ else if(d.i!=null)pick(+d.i,d.multi)
+ else if(d.q!=null)choose(+d.q)
+ else closePane()
+ return
+ }
+ if(d.box){
+ if(mode==='branch'){draw();message('Convert the branch to a manual group first.');return}
+ let [x,y]=pointer(e);if(!d.multi||!isGroup())group.clear()
+ N.forEach((n,i)=>{let u=n[2]*zoom+cx+dx,v=n[3]*zoom+cy+dy;if(u+n[4]*zoom/2>=Math.min(x,d.x)&&u-n[4]*zoom/2<=Math.max(x,d.x)&&v+25*zoom>=Math.min(y,d.y)&&v-25*zoom<=Math.max(y,d.y))group.add(i)})
+ sel=edge=-1;mode=group.size?'manual':'';render();return
+ }
+ if(d.before&&geometry()!==d.before){mark(d.before);updateStatus();if(d.ann&&note!==+d.n){annotate(+d.n);return}}
+ draw()
+}
+app.addEventListener('wheel',e=>{if(e.target.closest('.canvas')){e.preventDefault();if(!drag){hide();zoomAt(zoom*Math.exp(-Math.max(-100,Math.min(100,e.deltaY))*.003),...pointer(e))}}},{passive:false})
+window.onkeydown=e=>{
+ if(drag){if(e.key==='Escape')abortDrag();return}
+ if(e.key==='Escape'){if(menu){menu='';render()}else if(['edit','editline'].includes(mode))cancelForm();else closePane();return}
+ if(e.isComposing||e.target.isContentEditable||e.target.matches('input,select,textarea')||editing()){
+  if((e.metaKey||e.ctrlKey)&&e.code==='KeyS')e.preventDefault()
+  return
+ }
+ if(menu)return
+ let mod=e.metaKey||e.ctrlKey
+ if(mod){let cmd={KeyS:save,KeyZ:()=>historyStep(!e.shiftKey),KeyK:()=>searchOpen()}[e.code];if(cmd){e.preventDefault();cmd()}return}
+ if(menu)return
+ if(e.key==='Enter'){if(e.target.matches('button'))return;e.preventDefault();if(e.target.closest('.card'))pick(+e.target.closest('.card').dataset.i);else if(['item','line'].includes(mode))edit();return}
+ if((isGroup()||mode==='item')&&e.key.startsWith('Arrow')){
+ e.preventDefault();mark();let n=e.shiftKey?50:10;for(let i of isGroup()?group:[sel]){N[i][2]+=((e.key==='ArrowRight')-(e.key==='ArrowLeft'))*n;N[i][3]+=((e.key==='ArrowDown')-(e.key==='ArrowUp'))*n}draw();updateStatus();return}
+ if(e.code==='KeyN'||e.code==='KeyE'){
+  if(e.defaultPrevented||e.isComposing||e.altKey||e.target.isContentEditable)return
+  e.preventDefault()
+  if(e.code==='KeyN')addItem();else connect()
+ }
+ if(['Delete','Backspace'].includes(e.key)&&['item','line'].includes(mode))pop('delete')
+}
+onresize=()=>{let old=H;dimensions();cy+=(H-old)/2;$('.canvas').setAttribute('height',H);draw()}
+window.onbeforeunload=e=>{if(dirty){e.preventDefault();e.returnValue=true}}
+try{
+ const stored=localStorage.getItem(key)
+ if(stored){load(stored);defaultIndex=JSON.parse(stored).defaultIndex||0}
+}catch{load(sample)}
+baseline=geometry()
+render()
+</script></html>
