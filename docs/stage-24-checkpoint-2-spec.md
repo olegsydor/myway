@@ -1,0 +1,45 @@
+# Stage 24 — Checkpoint 2: Production Deployment Configuration
+
+**Status:** Proposed for approval, 2026-11-27.<br>
+**Baseline:** `f7c54eb95d29c8e7928a64a3783e27f6bab7cdc0`.
+
+> Historical proposal. See the [CP2 implementation and acceptance report](stage-24-checkpoint-2-report.md) and the [Stage 24 production acceptance record](stage-24-production-acceptance.md) for later outcomes.
+
+## Objective and scope
+
+Create a reproducible, locally tested production deployment configuration for MyWay. Preserve development Compose, graph behavior, account lifecycle, entitlements and tenant isolation. No live Hetzner deployment, website DNS changes, real user data import, public registration or new product features in this checkpoint.
+
+## Baseline audit
+
+- Root `Dockerfile`: Python 3.13 slim, installs `requirements.txt` constrained by `requirements-tested-lock.txt`, copies whole context; default Uvicorn on 8000. `docker-compose.yml`: API bind-mounts source and binds loopback 8000; PostgreSQL 17 persistent volume; shared network; startup dependency without readiness condition.
+- `app/core/config.py`: production requires HTTPS origin, non-placeholder AUTH_SECRET >=32 characters, SMTP and STARTTLS; does not explicitly require nonempty SMTP credentials. Registration defaults true. URL assembled by string concatenation.
+- `alembic/env.py`: injects URL using ConfigParser-backed set_main_option; percent escaping must be handled or bypassed safely. Current migration head `a22a01e4b901`.
+- `app/main.py`: `/health` queries database; FastAPI schema/docs enabled by default. `app/core/auth_middleware.py`: Origin/CSRF checks, JSON requirements, 16 KiB auth body cap, no-store, HSTS in production. `app/core/security.py`: rate limit uses request.client.host. `app/core/mail.py`: STARTTLS using default SSL context, SMTP errors sanitized; email action failures swallowed by design; verify actual delivery in acceptance.
+- `poc/graph-visualization`: Vite rewrites `/api` prefix; npm lockfile and build/test scripts present. Existing auth email links use hash routes.
+- `.dockerignore` excludes root .env/.env.* and local mail; `.gitignore` excludes only .env among env variants. `scripts/backup_restore.py` assumes default Compose DB service. CLI `python -m app.commands.auth cleanup` and `purge-deleted-accounts` exist.
+
+## Proposed implementation
+
+1. Separate `docker-compose.prod.yml`, `Dockerfile.prod`, `deploy/Dockerfile.frontend`, `deploy/Caddyfile`, `.env.production.example`, documentation and tests. Explicit project name `myway-prod`; explicit compose file and env-file for every command. No fixed shared development container names or volumes. Preserve existing development commands.
+2. Backend image: non-root runtime, minimal copied application/migration files, constrained dependencies, no real env files or bind-mounted source. Single Uvicorn worker initially; no reload. Frontend multi-stage Node build via npm ci and npm run build, copy dist into Caddy runtime. Pin supported base-image versions and record tested digests/platform; target linux/amd64, test Mac ARM build compatibility separately if used.
+3. Caddy serves React and proxies `/api/*` with prefix stripped, preserving paths, query and request semantics; API errors never fall back to SPA HTML. Same origin `https://mywaygraph.com`; www redirect when DNS is ready. Persistent Caddy state. Only Caddy publishes 80/443 (and optional UDP 443 only if explicitly approved); internal API 8000, DB 5432 never published. Proxy/API network separate from API/DB network; backend retains SMTP egress. DB inaccessible from proxy network.
+4. Explicit trusted proxy boundary: trust only Caddy's controlled address/network, sanitize incoming forwarded headers at edge; never trust arbitrary public forwarding headers. Prove distinct client IP rate-limit buckets and spoof rejection. Disable or restrict OpenAPI/docs in production unless intentionally required. Set suitable request limits for existing JSON import/restore (64 MiB payload requirement), not a blanket low proxy limit. Verify browser security headers and no caching of auth/API responses.
+5. External secret file with mode 600, outside repository/build context preferred; `.env.production.example` contains placeholders only. Ignore real variants in Git and Docker contexts, including nested secret files and local mail. Fail fast on missing credentials or defaults; avoid printing rendered compose config/secrets in logs. Use URL.create or equivalent safe URL construction and handle Alembic percent interpolation; test passwords with @ : / % # and spaces. Separate DB bootstrap admin and runtime role where feasible; explicitly document grants/ownership and migration identity; no unnecessary runtime superuser. Validate no secrets in images, layers, logs or tracked files.
+6. Production config: APP_ENV=production, PUBLIC_ORIGIN=https://mywaygraph.com, MAIL_MODE=smtp, SMTP_HOST=smtp-relay.brevo.com, SMTP_PORT=587, SMTP_STARTTLS=true, SMTP_FROM=MyWay <verified-sender@example.invalid>, credentials from protected file. REGISTRATION_ENABLED=false for prelaunch (proposed safety default; enable only after acceptance). Preserve existing auth lifetimes unless separately agreed. Local production-mode smoke uses trusted local HTTPS and isolated test SMTP sink with STARTTLS, no real Brevo credentials or actual user mail. Production validation must remain active.
+7. PostgreSQL 17 named persistent volume, pg_isready healthcheck; migration one-shot service or explicit operator command `alembic upgrade head`, gated by readiness, no concurrent startup migrations. API readiness uses `/health`; proxy starts only after successful migration/API readiness where appropriate. Restart unless-stopped for long-running services, not one-shot jobs. Initial memory/pool/workers policy conservative for 2 vCPU/4 GB; measure before tuning.
+8. Lifecycle automation: documented systemd service/timer or equivalent with explicit production project context, non-overlap and failure logging for auth cleanup and due-account purge. Proposed daily cadence; test on disposable data including deletion deadlines. Do not activate destructive timers on live server in CP2. Adapt backup scripts to explicit prod Compose context, preserve Stage 20 archive/checksum/isolated restore semantics. Off-host storage and automated backup activation deferred to CP5, but first migration/deployment procedure must include backup gate when data exists.
+9. Deployment runbook: verify clean baseline, build and tag immutable releases, initialize DB, backup if existing, run migration exactly once, start stack, check readiness and smoke tests. Rollback code/image only if schema compatible; otherwise restore verified backup with explicit downtime/data-loss decision, never automatic downgrade or `down -v`. Preserve secrets and volumes. Document prelaunch gate before exposing service and before enabling registration.
+
+## Acceptance matrix
+
+- Development regression: existing backend pytest and frontend npm test/build/lint; record actual counts and failures, no assumed pass counts.
+- Production image build and compose validation with dummy secrets; clean disposable PostgreSQL migration to expected head; repeat migration safely; test URL special characters.
+- Production-mode HTTPS smoke: frontend/hash routes, /api/health, correct prefix stripping, API 404 remains API 404; cookies Secure and __Host-, CSRF/Origin rejection, login/logout, verification/reset with isolated test mail, registration disabled by default and enabled only in isolated scenario.
+- Two-account isolation and graph/layout/annotation persistence, entitlements, JSON export/import/restore and deletion lifecycle regression. Verify max import handling without real user data.
+- Confirm no API/DB host port publication; test spoofed forwarded headers and independent client rate limits. Verify production secrets excluded from image history/files and tracked repository.
+- Confirm volume survives container recreation, readiness and recovery from DB interruption; document restart/rollback and isolated restore drill results or explicit deferred checks.
+- Record commands, environment, test output, actual versions, limitations; documentation plus reviewable Git diff. No deployment or public access during CP2.
+
+## Decisions and open items
+
+Approved direction: Hetzner single VPS, PostgreSQL 17, Docker Compose, Caddy, mywaygraph.com, Brevo STARTTLS 587. Proposed details requiring approval: Caddy as combined static server/reverse proxy, prelaunch registration disabled, single worker, daily maintenance cadence, production DB role separation and docs restriction. Exact image tags, trusted proxy subnet, memory limits, local TLS test method to be determined during implementation and documented. Real SMTP delivery from application, live external network checks, host fingerprint, provider backup recovery and capacity tests remain outstanding. Static audit only: no build/test run, code change, Git commit or remote action performed for this specification.
