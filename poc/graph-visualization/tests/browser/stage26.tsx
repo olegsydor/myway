@@ -1,4 +1,5 @@
 import 'fake-indexeddb/auto'
+import { layoutPoint } from '../../src/react-flow/mapGeometry'
 import { AccountContext } from '../../src/auth/accountContext'
 import { createRoot } from 'react-dom/client'
 import source from '../../../../docs/stages/stage-25/cp7-revision-03.html?raw'
@@ -66,7 +67,7 @@ if (N.length !== 610 || E.length !== 649 || areas.length !== 8 ||
 const stamp = '2026-12-24T00:00:00Z'
 const main: LayoutDetail = {
   id: 1, name: 'Main', is_default: true, created_at: stamp, updated_at: stamp,
-  positions: N.map(([, , x, y], i) => ({ node_id: i + 1, x: x - 70, y: y - 29.5 })),
+  positions: N.map(([, , x, y], i) => ({ node_id: i + 1, ...layoutPoint(x, y) })),
   annotations: areas.map(({ ink, ...area }, i) => ({
     ...area, id: '00000000-0000-4000-8000-00000000000' + (i + 1),
     kind: i === 7 ? 'ellipse' : 'rectangle', description: '', color: palette[ink]!, fill: 'medium', border: 'thin',
@@ -106,10 +107,19 @@ window.fetch = async (input, init) => {
   return json({ detail: 'Unavailable in the isolated sample' }, 400)
 }
 const root = createRoot(document.getElementById('root')!)
-root.render(<AccountContext.Provider value={{ openAccount: () => document.querySelector<HTMLDialogElement>('#sample-profile')?.showModal() }}>
-  <dialog id="sample-profile"><p>Nadia K · Isolated sample account</p>
-    <form method="dialog"><button>Close</button></form>
-  </dialog>
-  <ReactFlowGraph profileName="Nadia K" graph={graph} recoveryScope={scope} onGraphChanged={async () => {}} />
-</AccountContext.Provider>)
-import.meta.hot?.dispose(() => root.unmount())
+// Reopen the same in-memory workspace without sharing data across tabs or reloads.
+let generation = 0
+function reopenSample() {
+  root.render(<AccountContext.Provider key={++generation} value={{ openAccount: () => document.querySelector<HTMLDialogElement>('#sample-profile')?.showModal() }}>
+    <dialog id="sample-profile"><p>Nadia K · Isolated sample account</p>
+      <form method="dialog"><button>Close</button></form>
+    </dialog>
+    <ReactFlowGraph profileName="Nadia K" graph={graph} recoveryScope={scope} onGraphChanged={async () => {}} />
+  </AccountContext.Provider>)
+}
+reopenSample()
+window.addEventListener('stage26-reopen', reopenSample)
+import.meta.hot?.dispose(() => {
+  window.removeEventListener('stage26-reopen', reopenSample)
+  root.unmount()
+})

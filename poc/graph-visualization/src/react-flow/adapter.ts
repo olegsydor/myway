@@ -1,6 +1,5 @@
-import { GRAPH_APPEARANCE, NODE_APPEARANCE, FALLBACK_NODE_APPEARANCE } from './graphAppearance.ts'
+import { cardOrigin, cardWidth } from './mapGeometry.ts'
 import {
-  MarkerType,
   Position,
   type Edge,
   type Node,
@@ -11,6 +10,9 @@ import type { GraphResponse } from '../shared/types'
 export type ReactFlowNodeData = {
   originalId: number
   nodeType: string
+  width: number
+  badge?: string
+  member?: boolean
   label: string
   description: string | null
   attributes: Record<string, unknown>
@@ -19,6 +21,10 @@ export type ReactFlowNodeData = {
 export type ReactFlowEdgeData = {
   originalId: number
   edgeType: string
+  tone?: "incoming" | "outgoing" | "roots" | "muted"
+  port?: number
+  parallel?: boolean
+  dense?: boolean
   description: string | null
   attributes: Record<string, unknown>
 } & Record<string, unknown>
@@ -37,32 +43,28 @@ export function toReactFlowElements(
   const columns = Math.ceil(Math.sqrt(graph.nodes.length))
 
   const nodes: ReactFlowNode[] = graph.nodes.map(
-    (node, index) => ({
-      id: `n-${node.id}`,
-      type: 'myWay',
-      position: {
-        x: (index % columns) * 180,
-        y: Math.floor(index / columns) * 100,
-      },
-      sourcePosition: Position.Right,
-      targetPosition: Position.Left,
-      data: {
-        originalId: node.id,
-        nodeType: node.type,
-        label: node.label,
-        description: node.description,
-        attributes: node.attributes,
-      },
-      style: {
-        width: 140,
-        padding: 10,
-        color: GRAPH_APPEARANCE.text,
-        backgroundColor: (NODE_APPEARANCE[node.type] ?? FALLBACK_NODE_APPEARANCE).surface,
-        backgroundImage: `linear-gradient(to right, ${(NODE_APPEARANCE[node.type] ?? FALLBACK_NODE_APPEARANCE).marker} 3px, transparent 3px)`,
-        border: `2px solid ${GRAPH_APPEARANCE.border}`,
-        borderRadius: 8,
-      },
-    }),
+    (node, index) => {
+      const width = cardWidth(node.label)
+      return {
+        width, height: 50, origin: cardOrigin(width), ariaLabel: node.label,
+        id: `n-${node.id}`,
+        type: 'myWay',
+        position: {
+          x: (index % columns) * 180,
+          y: Math.floor(index / columns) * 100,
+        },
+        sourcePosition: Position.Right,
+        targetPosition: Position.Left,
+        data: {
+          originalId: node.id,
+          nodeType: node.type,
+          width,
+          label: node.label,
+          description: node.description,
+          attributes: node.attributes,
+        },
+      }
+    },
   )
 
   const edges: ReactFlowEdge[] = graph.edges.map((edge) => ({
@@ -77,20 +79,7 @@ export function toReactFlowElements(
       description: edge.description,
       attributes: edge.attributes,
     },
-    markerEnd: {
-      type: MarkerType.ArrowClosed,
-      width: GRAPH_APPEARANCE.markerSize,
-      height: GRAPH_APPEARANCE.markerSize,
-      color: GRAPH_APPEARANCE.edge,
-    },
-    style: {
-      stroke: GRAPH_APPEARANCE.edge,
-      strokeWidth: GRAPH_APPEARANCE.edgeWidth,
-    },
-    labelStyle: {
-      fill: GRAPH_APPEARANCE.text,
-      fontSize: 10,
-    },
+    ariaLabel: edge.type,
   }))
 
   return {

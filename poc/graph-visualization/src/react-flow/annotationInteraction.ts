@@ -53,7 +53,7 @@ export function finishRectangle(gesture: RectangleGesture, point: Point): ShapeA
 /** Deliberately preserves hidden flags and all graph/filter data. */
 export function clearNodeHighlights<T extends { selected?: boolean; style?: CSSProperties }>(nodes: T[]): T[] {
   return nodes.map((node) => ({ ...node, selected: false,
-    style: { ...node.style, opacity: 1, border: `2px solid ${GRAPH_APPEARANCE.border}` } }));
+    style: { ...node.style, opacity: 1, border: "none" } }));
 }
 export function clearEdgeHighlights<T extends { selected?: boolean; style?: CSSProperties; markerEnd?: unknown }>(edges: T[]): T[] {
   return edges.map((edge) => ({ ...edge, selected: false,

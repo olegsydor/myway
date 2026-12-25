@@ -1,7 +1,7 @@
 import { AnnotationTextEditor } from "./AnnotationTextEditor";
 import { ViewportPortal, useViewport } from "@xyflow/react";
 import type { Annotation, ShapeAnnotation } from "../shared/annotations";
-import { ANNOTATION_COLORS, ANNOTATION_TEXT_SIZE, rectangleStyle } from "./annotationStyles";
+import { SHAPE_INKS, ANNOTATION_COLORS, ANNOTATION_TEXT_SIZE, rectangleStyle } from "./annotationStyles";
 import { RESIZE_HANDLES } from "./annotationInteraction";
 import type { AnnotationWorkspace } from "./useAnnotationWorkspace";
 import "./annotations.css";
@@ -24,12 +24,19 @@ export function AnnotationLayer({ annotations, workspace, locked, panThrough }: 
     <div className="annotation-rectangles" aria-hidden="true">
       {[...displayed, ...(newPreview ? [newPreview] : [])].map((rectangle) => {
         const style = rectangleStyle(rectangle);
+        const ellipse = rectangle.kind === "ellipse";
+        const w = rectangle.width * zoom, h = rectangle.height * zoom;
+        const font = Math.min(19, Math.max(12, 17 * zoom));
+        const outline = rectangle.border === "thin" && rectangle.fill !== "none"
+          ? style.color + "40" : style.color;
         return <div key={rectangle.id} className={`annotation-rectangle-visual annotation-shape--${rectangle.kind}`}
           data-annotation-visual={rectangle.id}
           style={{ left: rectangle.x, top: rectangle.y, width: rectangle.width, height: rectangle.height,
-            border: `${style.border}px solid ${style.color}` }}>
-          <div style={{ background: style.color, opacity: style.opacity }} />
-          {rectangle.name && <span className="annotation-shape-name">{rectangle.name}</span>}
+            border: `${style.border}px solid ${outline}` }}>
+          <div style={{ background: SHAPE_INKS[rectangle.color], opacity: style.opacity }} />
+          {rectangle.name && w > 92 && h > 25 && <span className="annotation-shape-name"
+            style={{ fontSize: font / zoom, top: (Math.min(Math.max(font+4, 30*zoom), 30, h*.6) - font) / zoom - style.border,
+              marginInline: 16 / zoom - style.border, width: (w * (ellipse ? .6 : 1) - 32) / zoom }}>{rectangle.name}</span>}
         </div>;
       })}
     </div>

@@ -31,6 +31,6 @@ export function Icon({ name }: { name: string }) {
   const key = name === 'organization' ? 'org' : name
   return <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none"
     stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-    <path d={paths[key] ?? paths.person} />
+    <path d={Object.hasOwn(paths, key) ? paths[key] : 'M19 12a7 7 0 1 1-14 0a7 7 0 1 1 14 0'} />
   </svg>
 }

@@ -1,29 +1,6 @@
-.my-way-edge__interaction {
-  cursor: pointer;
-}
-
-.my-way-edge__tooltip {
-  position: absolute;
-  z-index: 1000;
-  min-width: 200px;
-  max-width: 320px;
-  padding: 10px 12px;
-  color: var(--mw-text);
-  background: var(--mw-panel);
-  border: 1px solid var(--mw-border);
-  border-radius: var(--mw-radius-surface);
-  box-shadow: var(--mw-shadow);
-  font-size: 12px;
-  line-height: 1.4;
-  text-align: left;
-  pointer-events: none;
-}
-
-.my-way-edge__description {
-  margin-bottom: 8px;
-}
-
-.my-way-edge__attributes {
-  display: grid;
-  gap: 3px;
+.my-way-edge__interaction { cursor: pointer; }
+.react-flow__edge:focus-visible .map-trace, .react-flow__edge:hover .map-trace {
+  stroke: #507d8d;
+  stroke-width: 2.4;
+  opacity: 1;
 }

@@ -2,44 +2,7 @@ import { Fragment, useLayoutEffect, useRef } from 'react'
 import type { GraphNode, GraphResponse } from '../shared/types'
 import { Icon } from './Icon'
 
-const typeColors: Record<string, string[]> = {
-  "person": [
-    "#E2ECF2",
-    "#284E69"
-  ],
-  "place": [
-    "#D9EBE0",
-    "#39735E"
-  ],
-  "event": [
-    "#F5DECD",
-    "#A6532D"
-  ],
-  "hobby": [
-    "#F6E5B8",
-    "#89601D"
-  ],
-  "organization": [
-    "#D8EAE9",
-    "#35716F"
-  ],
-  "skill": [
-    "#DFEBDD",
-    "#497146"
-  ],
-  "story": [
-    "#EBE2F2",
-    "#76558A"
-  ],
-  "project": [
-    "#F3DDE1",
-    "#994F62"
-  ],
-  "pet": [
-    "#efe0d1",
-    "#85583c"
-  ]
-}
+import { typeColors } from '../react-flow/graphAppearance'
 
 export function ItemDetails({ item, graph, close, edit, connect, branch, paths, remove, selectEdge }: {
   item: GraphNode; graph: GraphResponse; close: () => void; edit: () => void
@@ -77,7 +40,7 @@ export function ItemDetails({ item, graph, close, edit, connect, branch, paths, 
       const outgoing = edge.source === item.id
       const other = byId.get(outgoing ? edge.target : edge.source)
       if (!other) return null
-      const [background, color] = typeColors[other.type] ?? []
+      const [background, color] = Object.hasOwn(typeColors, other.type) ? typeColors[other.type] : []
       return <button className="connection" key={edge.id} onClick={() => selectEdge(edge.id)}>
         <span className="symbol" style={{ background, color }}><Icon name={other.type} /></span>
         <span><small>{outgoing ? '→ ' : '← '}{edge.type}</small>{other.label}</span>

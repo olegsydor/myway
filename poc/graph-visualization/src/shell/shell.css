@@ -260,3 +260,14 @@
   pointer-events: none;
   font-size: 12px;
 }
+
+.application-shell .react-flow-panel > .layout-messages {
+  max-width: min(440px, calc(50vw - 30px));
+  padding: 9px 14px;
+  border: 1px solid #d1d9d6;
+  border-radius: 16px;
+  box-shadow: 0 3px 12px #1e354310;
+  font-size: 14px;
+  line-height: 1.4;
+}
+.application-shell .layout-messages p[role="status"] { color: #284e69; }

@@ -608,7 +608,7 @@ useEffect(() => {
   latest.current.setAnnotations(annotationSnapshot(recoveryOffer.annotations));
   setRecoveryOffer(null);
   setError("");
-  setNotice("Recovered unsaved layout changes. Use Save Layout to keep them.");
+  setNotice("Unsaved layout changes recovered. Save to keep them.");
   setPhase("ready");
   setStartupReady(true);
 

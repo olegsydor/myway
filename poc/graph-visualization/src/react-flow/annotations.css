@@ -17,7 +17,7 @@
 .annotation-texts { z-index: 4; }
 .annotation-hit-targets { z-index: 3; }
 .annotation-rectangle-visual, .annotation-rectangle-hit, .annotation-text-visual { position: absolute; box-sizing: border-box; }
-.annotation-rectangle-visual { pointer-events: none; border-radius: 6px; }
+.annotation-rectangle-visual { pointer-events: none; border-radius: 15px; }
 .annotation-rectangle-visual > div { position: absolute; inset: 0; border-radius: inherit; }
 .annotation-text-visual { white-space: pre; pointer-events: none; }
 .annotation-rectangle-hit { pointer-events: auto; cursor: move; touch-action: none; }
@@ -57,9 +57,9 @@
 .workspace-annotation[data-annotation-tool="rectangle"] .annotation-text-hit { cursor: crosshair; }
 .annotation-shape-name {
   position: absolute;
-  inset: 10px 8px auto 13px;
-  color: var(--mw-text);
-  font-size: 14px;
+  left: 0;
+  font: italic 500 17px Georgia, serif;
+  color: #466b69;
   line-height: 1.2;
   text-align: left;
   overflow: hidden;
@@ -68,7 +68,8 @@
 }
 .annotation-rectangle-visual { overflow: hidden; }
 .annotation-shape--ellipse .annotation-shape-name {
-  inset: 10% 20% auto;
+  left: 20%;
+  color: #87613c;
   text-align: center;
 }
 .annotation-properties [data-annotation-metadata] :is(input, textarea) {

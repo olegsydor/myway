@@ -1,3 +1,6 @@
+import { MapTooltip } from "./MapTooltip";
+import { usePanelCamera } from "./usePanelCamera";
+import { mapPresentation, type Trace } from "./mapPresentation";
 import { nodeLimitMessage, planLimitMessage, useEntitlements } from "../auth/entitlements";
 import { registerWorkspace } from "../auth/workspaceLifecycle";
 import { GRAPH_APPEARANCE } from "./graphAppearance.ts";
@@ -583,7 +586,7 @@ useEffect(() => {
         continue;
       }
 
-      const bounds = element.getBoundingClientRect();
+      const bounds = (element.querySelector(".my-way-node") ?? element).getBoundingClientRect();
 
       if (
         bounds.width > 0 &&
@@ -731,8 +734,36 @@ useEffect(() => {
     };
   }, [activeBranch, activeManualGroup, nodes, setNodes, layout.isLocked, annotationMode]);
 
-const handleNodesChange = useCallback(
+  // React Flow can emit more positions (including mouseup) after Esc.
+  // Ignore those until the drag ends, and roll back only this gesture.
+  const drag = useRef<{ start: Map<string, ReactFlowNode["position"]>; cancelled: boolean } | null>(null);
+  const cancelDrag = useCallback(() => {
+    const gesture = drag.current;
+    if (!gesture || gesture.cancelled) return;
+    gesture.cancelled = true;
+    setNodes(current => current.map(node => {
+      const position = gesture.start.get(node.id);
+      return position ? { ...node, position, dragging: false } : node;
+    }));
+  }, [setNodes]);
+  useEffect(() => {
+    function escape(event: KeyboardEvent) {
+      if (event.key !== "Escape" || !drag.current) return;
+      event.preventDefault();
+      event.stopPropagation();
+      cancelDrag();
+    }
+    window.addEventListener("keydown", escape, true);
+    window.addEventListener("pointercancel", cancelDrag, true);
+    return () => {
+      window.removeEventListener("keydown", escape, true);
+      window.removeEventListener("pointercancel", cancelDrag, true);
+    };
+  }, [cancelDrag]);
+
+  const handleNodesChange = useCallback(
   (changes: NodeChange<ReactFlowNode>[]) => {
+    if (drag.current?.cancelled) changes = changes.filter(change => change.type !== "position");
     if (annotationMode) changes = changes.filter((change) => change.type === "dimensions");
     for (const change of changes) {
       if (change.type === "select") {
@@ -848,79 +879,11 @@ const handleNodesChange = useCallback(
       ).length
     : 0;
 
-  const previewNodes = activeBranch
-    ? nodes.map((node) => {
-        const isMember = activeBranch.nodeIds.has(node.id);
-        const isAnchor = node.id === activeBranch.anchorId;
-
-        return {
-          ...node,
-          selected: isAnchor,
-          draggable: isAnchor,
-          style: {
-            ...node.style,
-            opacity: isMember ? 1 : 0.2,
-            border: isAnchor
-              ? `4px solid ${GRAPH_APPEARANCE.emphasis}`
-              : isMember
-                ? `3px solid ${GRAPH_APPEARANCE.endpoint}`
-                : `2px solid ${GRAPH_APPEARANCE.border}`,
-          },
-        };
-      })
-    : activeManualGroup
-      ? nodes.map((node) => {
-          const isMember = activeManualGroup.nodeIds.has(node.id);
-
-          return {
-            ...node,
-            style: {
-              ...node.style,
-              opacity: 1,
-              border: isMember
-                ? `3px solid ${GRAPH_APPEARANCE.group}`
-                : `2px solid ${GRAPH_APPEARANCE.border}`,
-              boxShadow: isMember
-                ? GRAPH_APPEARANCE.groupShadow
-                : "none",
-            },
-          };
-        })
-      : nodes;
-
-  const interactionNodes = useMemo(() => {
-    // Suppress graph highlights while editing annotations without clearing Graph state.
-    if (annotationMode) return clearNodeHighlights(nodes).map((node) => ({ ...node, draggable: false }));
-    if (moveLocked || layout.locked || deleteState.target) return previewNodes.map((node) => ({ ...node, draggable: false }));
-    return previewNodes;
-  }, [moveLocked, annotationMode, nodes, layout.locked, deleteState.target, previewNodes]);
-
-  const annotationEdges = useMemo(() => annotationMode ? clearEdgeHighlights(edges) : edges, [annotationMode, edges]);
-
-  const previewEdges = activeBranch
-    ? edges.map((edge) => {
-        const touchesBranch =
-          activeBranch.nodeIds.has(edge.source) ||
-          activeBranch.nodeIds.has(edge.target);
-
-        return {
-          ...edge,
-          selected: false,
-          style: {
-            ...edge.style,
-            opacity: touchesBranch ? 1 : 0.15,
-          },
-        };
-      })
-    : activeManualGroup
-      ? edges.map((edge) => ({
-          ...edge,
-          style: {
-            ...edge.style,
-            opacity: 1,
-          },
-        }))
-      : edges;
+  const [trace, setTrace] = useState<Trace | null>(null);
+  const { cards, lines } = useMemo(() => mapPresentation(
+    nodes, edges, trace, activeBranch ?? activeManualGroup,
+    moveLocked || layout.locked || !!deleteState.target, annotationMode,
+  ), [nodes, edges, trace, activeBranch, activeManualGroup, moveLocked, layout.locked, deleteState.target, annotationMode]);
 
   function handleSelectBranch() {
     if (annotationMode) return;
@@ -998,6 +961,7 @@ const handleNodesChange = useCallback(
     setNodes(clearNodeHighlights);
     setEdges(clearEdgeHighlights);
 
+    setTrace(null);
     setSelectedElement("None");
     setSelectedNodeForEdit(null);
     setSelectedEdgeForEdit(null);
@@ -1033,40 +997,9 @@ const handleNodesChange = useCallback(
     setBranchSelection(null);
     setSelectedNodeType("all");
     setSelectedEdgeType("all");
-    setNodes((currentNodes) =>
-      currentNodes.map((node) => ({
-        ...node,
-        hidden: false,
-        selected: false,
-        style: {
-          ...node.style,
-          opacity: 1,
-          border: `2px solid ${GRAPH_APPEARANCE.border}`,
-        },
-      })),
-    );
-
-    setEdges((currentEdges) =>
-      currentEdges.map((edge) => ({
-        ...edge,
-        hidden: false,
-        selected: false,
-        style: {
-          ...edge.style,
-          opacity: 1,
-          stroke: GRAPH_APPEARANCE.edge,
-          strokeWidth: GRAPH_APPEARANCE.edgeWidth,
-        },
-        markerEnd:
-          typeof edge.markerEnd === "object"
-            ? {
-                ...edge.markerEnd,
-                color: GRAPH_APPEARANCE.edge,
-              }
-            : edge.markerEnd,
-      })),
-    );
-
+    setNodes(current => current.map(node => ({ ...node, hidden: false, selected: false })));
+    setEdges(current => current.map(edge => ({ ...edge, hidden: false, selected: false })));
+    setTrace(null);
     setSelectedElement("None");
     setSelectedNodeForEdit(null);
     setSelectedEdgeForEdit(null);
@@ -1096,67 +1029,9 @@ const handleNodesChange = useCallback(
 
       setBranchSelection(null);
 
-      const connectedEdgeIds = new Set(
-        graphData.edges
-          .filter(
-            (edge) =>
-              `n-${edge.source}` === selectedNode.id ||
-              `n-${edge.target}` === selectedNode.id,
-          )
-          .map((edge) => `e-${edge.id}`),
-      );
-
-      const neighbourNodeIds = new Set<string>([selectedNode.id]);
-
-      for (const edge of graphData.edges) {
-        if (`n-${edge.source}` === selectedNode.id) {
-          neighbourNodeIds.add(`n-${edge.target}`);
-        }
-
-        if (`n-${edge.target}` === selectedNode.id) {
-          neighbourNodeIds.add(`n-${edge.source}`);
-        }
-      }
-
-      setNodes((currentNodes) =>
-        currentNodes.map((node) => {
-          const highlighted = neighbourNodeIds.has(node.id);
-
-          return {
-            ...node,
-            selected: node.id === selectedNode.id,
-            style: {
-              ...node.style,
-              opacity: highlighted ? 1 : 0.12,
-              border: highlighted ? `3px solid ${GRAPH_APPEARANCE.emphasis}` : `2px solid ${GRAPH_APPEARANCE.border}`,
-            },
-          };
-        }),
-      );
-
-      setEdges((currentEdges) =>
-        currentEdges.map((edge) => {
-          const highlighted = connectedEdgeIds.has(edge.id);
-
-          return {
-            ...edge,
-            selected: false,
-            style: {
-              ...edge.style,
-              opacity: highlighted ? 1 : 0.1,
-              stroke: highlighted ? GRAPH_APPEARANCE.emphasis : GRAPH_APPEARANCE.edgeMuted,
-              strokeWidth: highlighted ? GRAPH_APPEARANCE.edgeEmphasisWidth : 1,
-            },
-            markerEnd:
-              typeof edge.markerEnd === "object"
-                ? {
-                    ...edge.markerEnd,
-                    color: highlighted ? GRAPH_APPEARANCE.emphasis : GRAPH_APPEARANCE.edgeMuted,
-                  }
-                : edge.markerEnd,
-          };
-        }),
-      );
+      setTrace(null);
+      setNodes(current => current.map(node => ({ ...node, selected: node.id === selectedNode.id })));
+      setEdges(clearEdgeHighlights);
       setSelectedEdgeForEdit(null);
       ordinaryTarget.current = selectedNode.id;
       setSelectedNodeForEdit(selectedNode);
@@ -1218,51 +1093,9 @@ const handleNodesChange = useCallback(
         objectToPropertyRows(selectedGraphEdge?.attributes ?? {}),
       );
 
-      const connectedNodeIds = new Set([
-        selectedEdge.source,
-        selectedEdge.target,
-      ]);
-
-      setNodes((currentNodes) =>
-        currentNodes.map((node) => {
-          const highlighted = connectedNodeIds.has(node.id);
-
-          return {
-            ...node,
-            selected: false,
-            style: {
-              ...node.style,
-              opacity: highlighted ? 1 : 0.12,
-              border: highlighted ? `3px solid ${GRAPH_APPEARANCE.emphasis}` : `2px solid ${GRAPH_APPEARANCE.border}`,
-            },
-          };
-        }),
-      );
-
-      setEdges((currentEdges) =>
-        currentEdges.map((edge) => {
-          const highlighted = edge.id === selectedEdge.id;
-
-          return {
-            ...edge,
-            selected: highlighted,
-            style: {
-              ...edge.style,
-              opacity: highlighted ? 1 : 0.1,
-              stroke: highlighted ? GRAPH_APPEARANCE.emphasis : GRAPH_APPEARANCE.edgeMuted,
-              strokeWidth: highlighted ? GRAPH_APPEARANCE.edgeEmphasisWidth : 1,
-            },
-            markerEnd:
-              typeof edge.markerEnd === "object"
-                ? {
-                    ...edge.markerEnd,
-                    color: highlighted ? GRAPH_APPEARANCE.emphasis : GRAPH_APPEARANCE.edgeMuted,
-                  }
-                : edge.markerEnd,
-          };
-        }),
-      );
-
+      setTrace(null);
+      setNodes(clearNodeHighlights);
+      setEdges(current => current.map(edge => ({ ...edge, selected: edge.id === selectedEdge.id })));
       setSelectedElement(`Edge: ${String(selectedEdge.label)}`);
     },
     [graphData.edges, availableEdgeTypes, setEdges, setNodes, annotationMode, isLayoutLocked],
@@ -1283,6 +1116,7 @@ const handleNodesChange = useCallback(
       ordinaryTarget.current = null;
       setSelectedNodeForEdit(null);
       setSelectedEdgeForEdit(null);
+      setTrace(null);
       setSelectedElement("None");
       const id = `${target.kind === "node" ? "n" : "e"}-${target.id}`;
       if (target.kind === "node") setNodes(nodes => nodes.map(node => node.id === id ? { ...node, selected: false } : node));
@@ -1301,6 +1135,9 @@ const handleNodesChange = useCallback(
 
   const item = selectedNodeForEdit && graphData.nodes.find(node => node.id === selectedNodeForEdit.data.originalId);
   const editing = panel.context === "edit" && Boolean(item || selectedEdgeForEdit);
+
+  const onCameraMoveEnd = usePanelCamera(instanceRef, camera.ready,
+    panel.open && panel.context && item ? selectedNodeForEdit.id : null, camera.moved);
 
   function closePanel() {
     if (panel.context) resetHighlighting();
@@ -1344,63 +1181,10 @@ const handleNodesChange = useCallback(
         ? new Set([`n-${result.id}`])
         : new Set([`n-${result.source}`, `n-${result.target}`]);
 
-    const selectedEdgeId =
-      result.kind === "edge" ? `e-${result.id}` : null;
-
     setSelectedNodeType("all");
     setSelectedEdgeType("all");
-    setSelectedNodeForEdit(null);
-    setSelectedEdgeForEdit(null);
-
-    setNodes((currentNodes) =>
-      currentNodes.map((node) => {
-        const isSelectedNode =
-          result.kind === "node" && selectedNodeIds.has(node.id);
-
-        const isEndpoint =
-          result.kind === "edge" && selectedNodeIds.has(node.id);
-
-        return {
-          ...node,
-          hidden: false,
-          selected: isSelectedNode,
-          style: {
-            ...node.style,
-            opacity: 1,
-            border: isSelectedNode
-              ? `3px solid ${GRAPH_APPEARANCE.emphasis}`
-              : isEndpoint
-                ? `3px solid ${GRAPH_APPEARANCE.endpoint}`
-                : `2px solid ${GRAPH_APPEARANCE.border}`,
-          },
-        };
-      }),
-    );
-
-    setEdges((currentEdges) =>
-      currentEdges.map((edge) => {
-        const isSelectedEdge = edge.id === selectedEdgeId;
-
-        return {
-          ...edge,
-          hidden: false,
-          selected: isSelectedEdge,
-          style: {
-            ...edge.style,
-            opacity: 1,
-            stroke: isSelectedEdge ? GRAPH_APPEARANCE.emphasis : GRAPH_APPEARANCE.edge,
-            strokeWidth: isSelectedEdge ? GRAPH_APPEARANCE.edgeEmphasisWidth : GRAPH_APPEARANCE.edgeWidth,
-          },
-          markerEnd:
-            typeof edge.markerEnd === "object"
-              ? {
-                  ...edge.markerEnd,
-                  color: isSelectedEdge ? GRAPH_APPEARANCE.emphasis : GRAPH_APPEARANCE.edge,
-                }
-              : edge.markerEnd,
-        };
-      }),
-    );
+    setNodes(current => current.map(node => ({ ...node, hidden: false })));
+    setEdges(current => current.map(edge => ({ ...edge, hidden: false })));
 
     if (result.kind === "node") {
       const flowNodeId = `n-${result.id}`;
@@ -1451,11 +1235,6 @@ const handleNodesChange = useCallback(
         ...node,
         hidden: !visibleNodeIds.has(node.id),
         selected: false,
-        style: {
-          ...node.style,
-          opacity: 1,
-          border: `2px solid ${GRAPH_APPEARANCE.border}`,
-        },
       })),
     );
 
@@ -1471,23 +1250,11 @@ const handleNodesChange = useCallback(
           ...edge,
           hidden: !endpointsVisible || !typeVisible,
           selected: false,
-          style: {
-            ...edge.style,
-            opacity: 1,
-            stroke: GRAPH_APPEARANCE.edge,
-            strokeWidth: GRAPH_APPEARANCE.edgeWidth,
-          },
-          markerEnd:
-            typeof edge.markerEnd === "object"
-              ? {
-                  ...edge.markerEnd,
-                  color: GRAPH_APPEARANCE.edge,
-                }
-              : edge.markerEnd,
         };
       }),
     );
 
+    setTrace(null);
     setSelectedElement("None");
 
     if (nodeType === "all" && edgeType === "all") {
@@ -1600,45 +1367,9 @@ const handleNodesChange = useCallback(
       return;
     }
 
-    setNodes((currentNodes) =>
-      currentNodes.map((node) => {
-        const isFreeNode = freeNodeIds.has(node.id);
-
-        return {
-          ...node,
-          hidden: false,
-          selected: false,
-          style: {
-            ...node.style,
-            opacity: isFreeNode ? 1 : 0.08,
-            border: isFreeNode
-              ? `4px solid ${GRAPH_APPEARANCE.group}`
-              : `2px solid ${GRAPH_APPEARANCE.border}`,
-          },
-        };
-      }),
-    );
-
-    setEdges((currentEdges) =>
-      currentEdges.map((edge) => ({
-        ...edge,
-        hidden: false,
-        selected: false,
-        style: {
-          ...edge.style,
-          opacity: 0.08,
-          stroke: GRAPH_APPEARANCE.edgeMuted,
-          strokeWidth: 1,
-        },
-        markerEnd:
-          typeof edge.markerEnd === "object"
-            ? {
-                ...edge.markerEnd,
-                color: GRAPH_APPEARANCE.edgeMuted,
-              }
-            : edge.markerEnd,
-      })),
-    );
+    setNodes(current => current.map(node => ({ ...node, hidden: false, selected: false })));
+    setEdges(current => current.map(edge => ({ ...edge, hidden: false, selected: false })));
+    setTrace({ badges: new Map(Array.from(freeNodeIds, id => [id, "•"])), edges: new Set() });
 
     setSelectedElement(`Free Nodes: ${freeNodeIds.size}`);
 
@@ -1679,73 +1410,13 @@ const handleNodesChange = useCallback(
       ancestorSubgraph.edgeIds.map((edgeId) => `e-${edgeId}`),
     );
 
-    const rootNodeIds = new Set(
-      ancestorSubgraph.rootNodeIds.map((nodeId) => `n-${nodeId}`),
-    );
-
-    const selectedFlowNodeId = `n-${selectedNodeId}`;
-
     setSelectedNodeType("all");
     setSelectedEdgeType("all");
     setSelectedEdgeForEdit(null);
 
-    setNodes((currentNodes) =>
-      currentNodes.map((node) => {
-        const isInPath = ancestorNodeIds.has(node.id);
-        const isSelectedNode = node.id === selectedFlowNodeId;
-        const isRootNode = rootNodeIds.has(node.id);
-
-        let border = `2px solid ${GRAPH_APPEARANCE.border}`;
-
-        if (isInPath) {
-          border = `3px solid ${GRAPH_APPEARANCE.endpoint}`;
-        }
-
-        if (isRootNode) {
-          border = `3px solid ${GRAPH_APPEARANCE.group}`;
-        }
-
-        if (isSelectedNode) {
-          border = `4px solid ${GRAPH_APPEARANCE.emphasis}`;
-        }
-
-        return {
-          ...node,
-          hidden: false,
-          selected: isSelectedNode,
-          style: {
-            ...node.style,
-            opacity: isInPath ? 1 : 0.08,
-            border,
-          },
-        };
-      }),
-    );
-
-    setEdges((currentEdges) =>
-      currentEdges.map((edge) => {
-        const isInPath = ancestorEdgeIds.has(edge.id);
-
-        return {
-          ...edge,
-          hidden: false,
-          selected: false,
-          style: {
-            ...edge.style,
-            opacity: isInPath ? 1 : 0.08,
-            stroke: isInPath ? GRAPH_APPEARANCE.emphasis : GRAPH_APPEARANCE.edgeMuted,
-            strokeWidth: isInPath ? GRAPH_APPEARANCE.edgeEmphasisWidth : 1,
-          },
-          markerEnd:
-            typeof edge.markerEnd === "object"
-              ? {
-                  ...edge.markerEnd,
-                  color: isInPath ? GRAPH_APPEARANCE.emphasis : GRAPH_APPEARANCE.edgeMuted,
-                }
-              : edge.markerEnd,
-        };
-      }),
-    );
+    setNodes(current => current.map(node => ({ ...node, hidden: false, selected: false })));
+    setEdges(current => current.map(edge => ({ ...edge, hidden: false, selected: false })));
+    setTrace({ badges: new Map(Array.from(ancestorNodeIds, id => [id, "↑"])), edges: ancestorEdgeIds, roots: true });
 
     setSelectedElement(
       `Paths to start: ${String(selectedNodeForEdit.data.label)}`,
@@ -1808,47 +1479,9 @@ const handleNodesChange = useCallback(
 
     const pathEdgeIds = new Set(path.edgeIds.map((edgeId) => `e-${edgeId}`));
 
-    setNodes((currentNodes) =>
-      currentNodes.map((node) => {
-        const highlighted = pathNodeIds.has(node.id);
-
-        return {
-          ...node,
-          hidden: false,
-          selected: false,
-          style: {
-            ...node.style,
-            opacity: highlighted ? 1 : 0.08,
-            border: highlighted ? `3px solid ${GRAPH_APPEARANCE.emphasis}` : `2px solid ${GRAPH_APPEARANCE.border}`,
-          },
-        };
-      }),
-    );
-
-    setEdges((currentEdges) =>
-      currentEdges.map((edge) => {
-        const highlighted = pathEdgeIds.has(edge.id);
-
-        return {
-          ...edge,
-          hidden: false,
-          selected: false,
-          style: {
-            ...edge.style,
-            opacity: highlighted ? 1 : 0.06,
-            stroke: highlighted ? GRAPH_APPEARANCE.emphasis : GRAPH_APPEARANCE.edgeMuted,
-            strokeWidth: highlighted ? GRAPH_APPEARANCE.edgeEmphasisWidth : 1,
-          },
-          markerEnd:
-            typeof edge.markerEnd === "object"
-              ? {
-                  ...edge.markerEnd,
-                  color: highlighted ? GRAPH_APPEARANCE.emphasis : GRAPH_APPEARANCE.edgeMuted,
-                }
-              : edge.markerEnd,
-        };
-      }),
-    );
+    setNodes(current => current.map(node => ({ ...node, hidden: false, selected: false })));
+    setEdges(current => current.map(edge => ({ ...edge, hidden: false, selected: false })));
+    setTrace({ badges: new Map(Array.from(pathNodeIds, (id, i) => [id, String(i + 1)])), edges: pathEdgeIds });
 
     const startNodeLabel =
       graphData.nodes.find((node) => node.id === startNodeId)?.label ??
@@ -2059,6 +1692,7 @@ const handleNodesChange = useCallback(
 
     ordinaryTarget.current = null;
     setEdges(elements.edges);
+    setTrace(null);
     setSelectedElement("None");
     setSelectedNodeForEdit(null);
     setSelectedEdgeForEdit(null);
@@ -3173,14 +2807,22 @@ return (
           }}
         >
         <ReactFlow<ReactFlowNode, ReactFlowEdge>
-          nodes={interactionNodes}
+          nodes={cards}
           nodesDraggable={!moveLocked && !annotationMode && !layout.locked && !deleteState.target}
           elementsSelectable={!annotationMode}
           nodesFocusable={!annotationMode}
           edgesFocusable={!annotationMode}
-          edges={annotationMode ? annotationEdges : previewEdges}
+          edges={lines}
           nodeTypes={reactFlowNodeTypes}
           edgeTypes={reactFlowEdgeTypes}
+          onNodeDragStart={(_, node, moving) => {
+            const members = activeBranch?.nodeIds ?? activeManualGroup?.nodeIds;
+            const ids = new Set(moving.map(item => item.id));
+            if (members?.has(node.id)) members.forEach(id => ids.add(id));
+            drag.current = { cancelled: false, start: new Map(nodes.filter(item => ids.has(item.id))
+              .map(item => [item.id, item.position])) };
+          }}
+          onNodeDragStop={() => { drag.current = null; }}
           onNodesChange={handleNodesChange}
           autoPanOnNodeDrag
           onEdgesChange={(changes) => {
@@ -3209,7 +2851,7 @@ return (
             instanceRef.current = instance;
             setFlowReady(true);
           }}
-          onMoveEnd={camera.moved}
+          onMoveEnd={onCameraMoveEnd}
           minZoom={0.05}
           maxZoom={4}
           nodesConnectable={false}
@@ -3224,6 +2866,7 @@ return (
         >
           <AnnotationLayer annotations={annotations} workspace={annotationWorkspace} locked={annotationLocked} panThrough={annotationPan} />
           <AnnotationTooltip annotations={annotations} workspace={annotationWorkspace} locked={annotationLocked} />
+          <MapTooltip graph={graphData} />
           <MapZoom fit={commands.fit.run} />
         </ReactFlow>
       </Profiler>
