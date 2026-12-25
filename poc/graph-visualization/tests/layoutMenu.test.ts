@@ -54,14 +54,15 @@ test('product menus share command identities; diagnostics is absent without debu
   const commands = workspaceCommands({ annotationMode: true, blocked: false, locked: false, dirty: true }, {
     save() {}, focusForm() {}, arrange() {}, fit: () => calls.push('fit'), reset() {},
   });
-  const launcher = { label: 'Search', controls: 'workspace-panel', expanded: false, disabled: false, run() {} };
-  const menus = applicationMenus([], commands, () => calls.push('help'), undefined, undefined, launcher);
-  assert.deepEqual(menus.map(menu => menu.label), ['Create', 'Search', 'Layout', 'View', 'Arrange', 'Help']);
-  assert.equal(menus[0]!.items.every(item => item.disabled), true);
-  assert.equal(menus[4]!.items.find(item => item.id === 'fit')!.run, commands.fit.run);
-  assert.equal(menus[3]!.items.some(item => item.id === 'export'), false);
-  assert.equal(applicationMenus([], commands, () => {}, () => {}, undefined, launcher)[3]!.items.some(item => item.id === 'export'), true);
-  menus[4]!.items.find(item => item.id === 'fit')!.run!(); assert.deepEqual(calls, ['fit']);
+  const menus = applicationMenus([], commands, 'Main', []);
+  assert.deepEqual(menus.map(menu => menu.label), ['Main', 'Arrange']);
+  const view = menus[0]!.items.find(item => item.id === 'view')!.children!;
+  assert.equal(view.find(item => item.id === 'fit')!.run, commands.fit.run);
+  assert.equal(view.some(item => item.id === 'export'), false);
+  const debug = applicationMenus([], commands, 'Main', [], () => {});
+  assert.equal(debug[0]!.items[0]!.children!.some(item => item.id === 'export'), true);
+  view.find(item => item.id === 'fit')!.run!();
+  assert.deepEqual(calls, ['fit']);
 });
 test('Save is unavailable during protected forms/editors; Help lists only delivered shortcuts', () => {
   const commands = workspaceCommands({ annotationMode: false, blocked: false, locked: false, dirty: true, saveProtected: true }, {

@@ -38,14 +38,14 @@ export function GraphSearchPanel({
 
   return (
     <div className="react-flow-control-group graph-search">
-      <label htmlFor="react-flow-graph-search">Search graph</label>
+      <label htmlFor="react-flow-graph-search">Search map</label>
 
       <input
         ref={searchInput}
         id="react-flow-graph-search"
         type="search"
         value={query}
-        placeholder="Node, Edge, or Property"
+        placeholder="Item, connection, or detail"
         onChange={(event) => {
           const nextQuery = event.target.value;
 

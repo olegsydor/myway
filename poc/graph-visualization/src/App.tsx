@@ -1,3 +1,4 @@
+import logo from "./assets/my-way.svg"
 import { AccountButton } from "./auth/AuthContext"
 import { AuthGate } from "./auth/AuthGate"
 import { ApplicationShell } from "./shell/ApplicationShell"
@@ -14,7 +15,7 @@ const ReactFlowGraph = lazy(() =>
   })),
 )
 
-function WorkspaceApp() {
+function WorkspaceApp({ name }: { name: string }) {
   const [graph, setGraph] = useState<GraphResponse | null>(null)
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -48,25 +49,25 @@ function WorkspaceApp() {
     return () => controller.abort()
   }, [])
 
-  if (graph) return <Suspense fallback={<ApplicationShell bar={<><strong>My Way</strong><AccountButton /></>}><p>Loading graph…</p></ApplicationShell>}>
-    <ReactFlowGraph graph={graph} onGraphChanged={refreshGraph} recoveryScope={layoutRecoveryScope(graph.user_id)} />
+  if (graph) return <Suspense fallback={<ApplicationShell bar={<><img width="113" src={logo} alt="My Way" /><AccountButton /></>}><p>Loading map…</p></ApplicationShell>}>
+    <ReactFlowGraph profileName={name} graph={graph} onGraphChanged={refreshGraph} recoveryScope={layoutRecoveryScope(graph.user_id)} />
   </Suspense>
 
   return (
-    <ApplicationShell bar={<><strong>My Way</strong><AccountButton /></>}>
+    <ApplicationShell bar={<><img width="113" src={logo} alt="My Way" /><AccountButton /></>}>
       {error && <p className="error">{error}</p>}
 
-      {isLoading && !graph && <p>Loading graph…</p>}
+      {isLoading && !graph && <p>Loading map…</p>}
 
       {!isLoading && !graph && !error && (
-        <p>No graph data available.</p>
+        <p>No map data available.</p>
       )}
     </ApplicationShell>
   )
 }
 
 function App() {
-  return <AuthGate>{(user, generation) => <WorkspaceApp key={`${user.id}:${generation}`} />}</AuthGate>
+  return <AuthGate>{(user, generation) => <WorkspaceApp name={user.display_name} key={`${user.id}:${generation}`} />}</AuthGate>
 }
 
 export default App

@@ -3,9 +3,9 @@ export const LEGACY_PANEL_PREFERENCE = 'myway:tools-panel:v1';
 export const WORKSPACE_PANEL_ID = 'myway-workspace-panel';
 
 export const PANEL_TITLES = {
-  'create-node': 'Create Node',
-  'create-edge': 'Create Edge',
-  search: 'Search & Navigate',
+  'create-node': 'Add item',
+  'create-edge': 'Add connection',
+  search: 'Search map',
   annotations: 'Annotations',
 };
 export type PanelView = keyof typeof PANEL_TITLES;
@@ -13,10 +13,10 @@ export type GraphPanelView = Exclude<PanelView, 'annotations'>;
 export type PanelPreference = { open: boolean; graphView: GraphPanelView };
 export type PanelStorage = Pick<Storage, 'getItem' | 'setItem'>;
 
-export function initialPanelPreference(width: number, storage: PanelStorage | null): {
+export function initialPanelPreference(_width: number, storage: PanelStorage | null): {
   preference: PanelPreference; migrated: boolean;
 } {
-  const fallback: PanelPreference = { open: width >= 1200, graphView: 'search' };
+  const fallback: PanelPreference = { open: false, graphView: 'search' };
   try {
     const raw = storage?.getItem(WORKSPACE_PANEL_PREFERENCE);
     if (raw != null) {

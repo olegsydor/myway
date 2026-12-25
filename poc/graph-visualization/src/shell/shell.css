@@ -1,8 +1,3 @@
-.application-shell { display: flex; flex-direction: column; height: 100dvh; min-height: 0; }
-.application-shell__bar { position: relative; z-index: 1100; display: flex; align-items: center; flex: 0 0 54px; gap: 12px; padding: 0 16px; color: white; background: #172033; }
-.application-shell__bar h1 { margin: 0; font-size: 18px; }
-.application-shell__bar p { margin: 0; color: #b9c2d0; font-size: 12px; }
-.application-shell__workspace { flex: 1; min-width: 0; min-height: 0; overflow: hidden; }
 .application-menu { position: relative; display: flex; gap: 4px; }
 .application-menu__entry { position: relative; }
 .application-menu button { font: inherit; cursor: pointer; }
@@ -14,20 +9,6 @@
 .application-menu__surface button:focus { background: #dbeafe; }
 .application-menu__surface button:disabled { color: #64748b; cursor: default; }
 
-.application-shell { height: 100%; flex: 1; }
-.application-shell__bar { min-width: 0; box-sizing: border-box; }
-.application-bar__identity { flex-shrink: 0; font-size: 18px; }
-.application-shell__bar > .annotation-button-row { flex-shrink: 0; flex-wrap: nowrap; margin: 0; }
-.application-shell__bar > .annotation-button-row button,
-.application-bar__save,
-.application-menu__entry > button { min-height: 32px; padding: 5px 9px; border-radius: 5px; border: 1px solid #64748b; background: #26354e; color: #fff; white-space: nowrap; font: inherit; }
-.application-shell__bar button:focus-visible { outline: 2px solid #60a5fa; outline-offset: 2px; }
-.application-shell__bar button:disabled { opacity: .5; cursor: default; }
-.application-shell__bar > .annotation-button-row button[aria-pressed="true"] { background: #dbeafe; color: #172033; border-color: #93c5fd; }
-.application-bar__save { background: #2563eb; border-color: #60a5fa; cursor: pointer; }
-.application-bar__layout { display: flex; flex-direction: column; min-width: 0; max-width: 240px; margin-left: auto; text-align: right; line-height: 1.2; }
-.application-bar__layout span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.application-bar__layout small { color: #cbd5e1; }
 .application-menu__surface { min-width: 230px; max-width: min(320px, 90vw); border-radius: 5px; }
 .application-menu__surface button { display: flex; justify-content: space-between; align-items: center; gap: 16px; color: #172033; }
 .application-menu__surface button span { overflow-wrap: anywhere; }
@@ -40,20 +21,242 @@
 .help-dialog dl > div { display: grid; grid-template-columns: minmax(150px, 1fr) 2fr; gap: 16px; padding: 6px 0; }
 .help-dialog dt { font-weight: 600; }
 .help-dialog dd { margin: 0; }
-@media (max-width: 900px) {
-  .application-shell__bar { flex-basis: auto; min-height: 54px; flex-wrap: wrap; gap: 6px; padding: 6px 10px; }
-  .application-menu { gap: 2px; }
-  .application-menu__entry > button { padding-inline: 6px; }
-  .application-bar__layout { max-width: 180px; }
-}
-
 .react-flow-panel { position: relative; }
 .workspace-panel[hidden], .workspace-panel [hidden] { display: none !important; }
-.workspace-panel--docked { position: relative; z-index: 1; flex: 0 0 360px; width: 360px; }
-.workspace-panel--overlay { position: absolute; inset: 0 auto 0 0; z-index: 1002; width: min(360px, 100%); min-width: 0; box-shadow: 4px 0 18px #0003; }
+
+
 .workspace-panel__backdrop { position: absolute; inset: 0; z-index: 1001; background: #0f172a33; }
 .workspace-panel__header { display: flex; align-items: center; justify-content: space-between; flex-shrink: 0; padding: 8px 16px; border-bottom: 1px solid #dfe3e8; }
 .workspace-panel__header h2 { margin: 0; font-size: inherit; }
 .workspace-panel__header button { min-height: 32px; cursor: pointer; }
 
 .react-flow-workspace { position: relative; z-index: 0; }
+
+.application-shell {
+  --paper: #fffefa;
+  --ink: #1e3543;
+  --blue: #284e69;
+  /* Keep in sync with MapZoom. Only the chrome is scaled here. */
+  --scale: clamp(.84, calc(100vw / 1440px), 1);
+  --top: calc(76px * var(--scale));
+  height: 100dvh;
+  position: relative;
+  background: #f7f6f0;
+  color: var(--ink);
+}
+.application-shell__workspace { height: 100%; }
+.application-shell .react-flow-panel, .application-shell .react-flow { background: #f7f6f0; }
+.application-shell__workspace > p { padding-top: calc(var(--top) + 20px); text-align: center; }
+.application-shell__bar, .application-shell .inspector, .application-shell .map-zoom, .map-count {
+  font: 15px "Helvetica Neue", Arial, sans-serif;
+  color: var(--ink);
+}
+.application-shell__bar, .dock, .map-zoom, .layout-status, .history, .inspector-top, .inspector .actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.application-shell__bar {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 1100;
+  background: var(--paper);
+  height: 76px;
+  padding: 0 28px;
+  gap: 18px;
+  border-bottom: 1px solid #dadfd9;
+  zoom: var(--scale);
+}
+.application-shell :is(.application-shell__bar, .inspector, .map-zoom) button {
+  font: inherit;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  cursor: pointer;
+  min-height: 36px;
+  padding: 7px 12px;
+  border: 0;
+  box-shadow: none;
+  border-radius: 24px;
+  white-space: nowrap;
+  background: transparent;
+  color: var(--blue);
+}
+.application-shell :is(.application-shell__bar, .inspector, .map-zoom) button:hover:not(:disabled),
+.application-shell__bar button:is([aria-pressed=true], [aria-expanded=true]) { background: #e6eeef; }
+.application-shell__bar button:disabled { opacity: .42; cursor: default; }
+.application-shell .application-shell__bar button.primary,
+.application-shell .application-shell__bar button.primary:hover:not(:disabled) { background: var(--blue); color: white; }
+.application-shell__bar svg, .inspector svg, .map-zoom svg { flex: none; pointer-events: none; }
+.application-shell__bar i, .map-zoom i { width: 1px; height: 30px; margin: 0 7px; background: #d9dfdb; flex: none; }
+.brand { width: 113px; }
+.layout-status { color: #567078; gap: 7px; font-size: 14px; white-space: nowrap; }
+.application-shell__bar [data-application-menu=layout] span, .profile span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 130px;
+}
+.application-shell__bar:has(.layout-status button) [data-application-menu=layout] span { max-width: 54px; }
+.application-shell .application-shell__bar .find {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-51.613%);
+  width: 310px;
+  height: 42px;
+  padding: 0 20px;
+  background: #f2f3ed;
+  color: #536c76;
+}
+.find span, .history, .inspector-top button { margin-left: auto; }
+.history { gap: 3px; font-size: 21px; }
+.profile b, .symbol {
+  display: inline-grid;
+  place-items: center;
+  border-radius: 50%;
+  width: 35px;
+  height: 35px;
+  background: #e9dfce;
+  font-size: 13px;
+  font-weight: 600;
+  flex: none;
+}
+
+.application-shell .application-menu__surface {
+  top: calc(100% + 10px);
+  width: 275px;
+  padding: 12px;
+  border-radius: 18px;
+  background: var(--paper);
+  border: 1px solid #dadfd9;
+  box-shadow: 0 10px 32px #1e354318;
+  z-index: 1;
+}
+.application-shell .application-menu__surface [role=menu] { top: 0; left: 100%; }
+.application-shell .application-menu__item:last-child > [role=menu] { top: auto; bottom: 0; }
+.application-shell .application-menu__surface button { justify-content: space-between; white-space: normal; }
+.application-menu__item:has(> button[aria-haspopup]) > button::after { content: '›'; }
+.application-shell .dock .application-menu__surface { top: auto; left: auto; bottom: 70px; right: 0; }
+.dock, .application-shell .map-zoom.react-flow__controls {
+  position: fixed;
+  z-index: 5;
+  border: 1px solid #d3ddda;
+  background: var(--paper);
+  border-radius: 38px;
+  box-shadow: 0 3px 12px #284e6908;
+  font-size: 14px;
+}
+.dock { bottom: 23px; left: 50%; transform: translateX(-50%); padding: 9px; gap: 7px; }
+.application-shell .dock button { height: 44px; padding: 7px 11px; }
+.application-shell:has(.workspace-panel:not([hidden])) .dock { left: calc(50% - 146px); }
+.application-shell .map-zoom {
+  zoom: var(--scale);
+  flex-direction: row;
+  left: 20px;
+  bottom: 33px;
+  padding: 3px 6px;
+  gap: 0;
+  pointer-events: auto;
+}
+.application-shell .map-zoom button { padding: 6px 8px; }
+.application-shell .map-count {
+  position: absolute;
+  z-index: 1;
+  right: 28px;
+  bottom: 39px;
+  padding: 6px 10px;
+  background: #f7f6f0e8;
+  color: #59717c;
+  border-radius: 12px;
+  pointer-events: none;
+  font-size: 14px;
+  zoom: var(--scale);
+}
+.react-flow-panel > .layout-messages, .move-lock, .react-flow-workspace > .first-run-hint {
+  position: absolute;
+  z-index: 6;
+  top: calc(var(--top) + 8px);
+  left: 12px;
+  background: var(--paper);
+}
+.move-lock { left: 50%; }
+.application-shell .workspace-panel {
+  position: absolute;
+  inset: 76px 0 0 auto;
+  zoom: var(--scale);
+  z-index: 1002;
+  width: min(360px, 100%);
+  min-width: 0;
+  border: 0;
+  border-left: 1px solid #dadfd9;
+  background: var(--paper);
+}
+.application-shell .inspector {
+  padding: 26px 28px 48px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+}
+.inspector-top {
+  position: sticky;
+  top: -26px;
+  padding: 14px 0;
+  margin: -9px -12px 8px 0;
+  background: var(--paper);
+  color: var(--blue);
+  font-weight: 500;
+}
+.application-shell .inspector-top button { padding: 8px; }
+.application-shell .inspector h2, .application-shell .inspector h3, .inspector p {
+  font: normal 31px/1.2 Georgia, serif;
+  margin: 0 0 18px;
+}
+.application-shell .inspector h3 { font-size: 21px; margin-bottom: 10px; }
+.inspector p { font-size: 17px; line-height: 1.6; white-space: pre-wrap; margin-bottom: 16px; }
+.inspector hr { border: 0; border-top: 1px solid #daddd6; margin: 17px 0; }
+.inspector .actions { flex-wrap: wrap; margin: 12px 0; gap: 7px; }
+.application-shell .inspector .actions button:first-child { border: 1px solid #c6d0d0; }
+.inspector small, .inspector dt { color: #567078; font: 14px/1.5 "Helvetica Neue", Arial, sans-serif; }
+.inspector dl { display: grid; grid-template-columns: 1fr 1.55fr; gap: 8px; line-height: 1.5; margin: 0; }
+.inspector dd { margin: 0; }
+.application-shell .inspector .connection {
+  width: 100%;
+  padding: 6px 4px;
+  gap: 14px;
+  justify-content: start;
+  white-space: normal;
+  text-align: left;
+  line-height: 1.4;
+  color: var(--ink);
+  border-radius: 10px;
+}
+.connection small { display: block; font-size: 13px; line-height: 1.35; }
+.connection > svg { margin-left: auto; }
+.application-shell .inspector .remove { color: #a13f36; }
+@media (max-aspect-ratio: 17/10) {
+  .inspector p { line-height: 1.45; }
+  .inspector hr { margin: 13px 0; }
+  .application-shell .inspector .connection { padding: 5px 4px; }
+}
+@media (max-width: 1199px) {
+  .application-shell__bar { gap: 8px; padding-inline: 12px; }
+  .application-shell .application-shell__bar .find { width: 240px; }
+  .application-shell:has(.workspace-panel:not([hidden])) .dock { left: calc(50% - 175px); }
+  .application-shell:has(.workspace-panel:not([hidden])) .map-zoom { bottom: 110px; }
+}
+@media (max-width: 1099px) {
+  .application-shell:has(.workspace-panel:not([hidden])) .dock { visibility: hidden; }
+  .profile span, .find span, .application-shell__bar > i, .map-count { display: none; }
+  .application-shell .application-shell__bar .find { position: static; transform: none; width: auto; margin-left: auto; }
+  .application-shell .map-zoom { bottom: 110px; }
+}
+.application-shell .react-flow-metrics {
+  position: absolute;
+  z-index: 2;
+  top: var(--top);
+  left: 0;
+  right: 0;
+  pointer-events: none;
+  font-size: 12px;
+}

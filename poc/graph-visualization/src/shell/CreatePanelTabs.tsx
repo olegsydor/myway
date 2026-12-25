@@ -16,6 +16,6 @@ export function CreatePanelTabs({ view, onSelect }: { view: CreateView; onSelect
     }}>
     {views.map(key => <button key={key} id={`workspace-tab-${key}`} type="button" role="tab"
       aria-controls={`workspace-panel-${key}`} aria-selected={view === key} tabIndex={view === key ? 0 : -1}
-      onClick={event => { onSelect(key); event.currentTarget.focus(); }}>{key === 'create-node' ? 'Node' : 'Edge'}</button>)}
+      onClick={event => { onSelect(key); event.currentTarget.focus(); }}>{key === 'create-node' ? 'Item' : 'Connection'}</button>)}
   </div>;
 }

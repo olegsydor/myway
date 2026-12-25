@@ -45,3 +45,14 @@ test("known node limit disables the shared New Node command without blocking edg
   commands.createEdge.run();
   assert.deepEqual(focused, ["createEdge"]);
 });
+
+test('layout Save runs only for dirty work outside an editor or pending request', () => {
+  for (const state of [{ dirty: false }, { blocked: true }, { saveProtected: true }, { locked: true }]) {
+    const { commands, calls } = setup(state);
+    commands.save.run();
+    assert.deepEqual(calls, []);
+  }
+  const { commands, calls } = setup({ dirty: true });
+  commands.save.run();
+  assert.deepEqual(calls, ['save']);
+});

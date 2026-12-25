@@ -2,8 +2,8 @@ import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type Reac
 import { createMenuModel, registerMenuAlt, type MenuDefinition, type MenuItem } from './menuModel.ts';
 
 /** Reusable mouse and keyboard menu surface. */
-export function ApplicationMenu({ menus, blocked = false, altAllowed = () => true, canOpen = () => true }: {
-  menus: readonly MenuDefinition[]; blocked?: boolean; altAllowed?: () => boolean; canOpen?: () => boolean;
+export function ApplicationMenu({ menus, trigger, blocked = false, altAllowed = () => true, canOpen = () => true }: {
+  trigger?: ReactElement; menus: readonly MenuDefinition[]; blocked?: boolean; altAllowed?: () => boolean; canOpen?: () => boolean;
 }) {
   const id = useId();
   const root = useRef<HTMLDivElement>(null);
@@ -95,16 +95,16 @@ export function ApplicationMenu({ menus, blocked = false, altAllowed = () => tru
             if (model.state.open) model.close(false);
             action.run(event.currentTarget);
           }}>
-          {menu.label}
+          {trigger ?? menu.label}
         </button> : <>
-        <button type="button" role="menuitem" aria-disabled={blocked} aria-haspopup="menu"
+        <button type="button" role="menuitem" aria-label={menu.label} title={menu.label} aria-disabled={blocked} aria-haspopup="menu"
           aria-expanded={state.open && state.menu === index}
           aria-controls={state.open && state.menu === index ? `${id}-${index}-` : undefined}
           data-application-menu={menu.id} data-menu-focus={String(index)} tabIndex={index === state.menu ? 0 : -1}
           onPointerDown={event => { if (blocked) event.preventDefault(); }}
           onFocus={() => model.focusButton(index)} onPointerEnter={() => { if (!blocked && canOpen()) model.hover(index); }}
           onClick={() => { if (!blocked && canOpen()) model.toggle(index); }}>
-          {menu.label}
+          {trigger ?? menu.label}
         </button>
         {state.open && state.menu === index && !blocked ? surface(menu.items) : null}
         </>}

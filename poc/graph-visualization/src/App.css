@@ -281,18 +281,6 @@ body {
   border-bottom: 1px solid #dfe3e8;
 }
 
-.react-flow-sidebar {
-  display: flex;
-  flex: 0 0 360px;
-  flex-direction: column;
-  width: 360px;
-  min-width: 320px;
-  min-height: 0;
-  overflow: hidden;
-  background: #ffffff;
-  border-right: 1px solid #dfe3e8;
-}
-
 .react-flow-sidebar .react-flow-header {
   flex: 0 0 auto;
 }
@@ -615,18 +603,6 @@ body {
   border-radius: 0;
 }
 
-.react-flow-sidebar {
-  display: flex;
-  flex: 0 0 360px;
-  flex-direction: column;
-  width: 360px;
-  min-width: 320px;
-  min-height: 0;
-  overflow: hidden;
-  background: #ffffff;
-  border-right: 1px solid #dfe3e8;
-}
-
 .react-flow-sidebar .react-flow-header {
   flex: 0 0 auto;
 }
@@ -716,3 +692,10 @@ body {
 
 .graph-delete-dialog .graph-delete-confirm { background: #b42318; border-color: #b42318; color: #fff; }
 .graph-delete-dialog .graph-delete-confirm:disabled { opacity: 0.6; }
+
+.react-flow-sidebar {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}

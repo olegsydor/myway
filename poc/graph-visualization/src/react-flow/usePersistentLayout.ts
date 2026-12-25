@@ -442,10 +442,7 @@ useEffect(() => {
 
   function save(): Promise<boolean> {
     if (initialSaveBlocked) return Promise.resolve(false);
-    return operate("saving", async () => {
-      await persistCurrent();
-      if (alive.current) setNotice("Layout saved");
-    });
+    return operate("saving", persistCurrent);
   }
 
   function saveAsNew(name: string): Promise<boolean> {

@@ -18,6 +18,7 @@ function firstControl(view: GraphPanelView) {
 }
 
 export function useWorkspacePanel(annotationMode: boolean) {
+  const [context, setContext] = useState<"details" | "edit" | null>(null);
   const [graph, setGraph] = useState(() => {
     const initial = initialPanelPreference(window.innerWidth, storage());
     return { preference: initial.preference, persist: initial.migrated };
@@ -30,10 +31,11 @@ export function useWorkspacePanel(annotationMode: boolean) {
   const mode = useSyncExternalStore(subscribe, presentation, () => 'docked' as const);
   if (annotations.active !== annotationMode) {
     setAnnotations({ active: annotationMode, open: true });
+    setContext(null);
     setFocusRequest(null);
   }
-  const open = annotationMode ? annotations.open : graph.preference.open;
-  const view: PanelView = annotationMode ? 'annotations' : graph.preference.graphView;
+  const open = annotationMode ? annotations.open : Boolean(context) || graph.preference.open;
+  const view: PanelView = annotationMode ? 'annotations' : context ? 'search' : graph.preference.graphView;
 
   useLayoutEffect(() => { session.current = { open, view }; }, [open, view]);
 
@@ -63,6 +65,7 @@ export function useWorkspacePanel(annotationMode: boolean) {
 
   function openGraph(next: GraphPanelView, invoker?: HTMLElement, focus = true) {
     if (annotationMode) return;
+    setContext(null);
     if (invoker) graphInvoker.current = invoker;
     setGraph({ preference: { open: true, graphView: next }, persist: true });
     const control = firstControl(next);
@@ -76,11 +79,12 @@ export function useWorkspacePanel(annotationMode: boolean) {
   function close(invoker?: HTMLElement) {
     if (document.querySelector(modalSelector)) return;
     setFocusRequest(null);
+    setContext(null);
     if (annotationMode) setAnnotations({ active: true, open: false });
     else setGraph({ preference: { open: false, graphView: graph.preference.graphView }, persist: true });
     if (document.activeElement?.closest('[data-annotation-editor]')) return;
     const target = invoker ?? (annotationMode ? annotationInvoker.current : graphInvoker.current);
-    if (target?.isConnected && !target.closest('[hidden], :disabled')) target.focus();
+    if (target?.isConnected && !target.closest('[hidden], :disabled')) target.focus({ preventScroll: true });
     else {
       const canvas = annotationMode || !target ? null : document.querySelector<HTMLElement>('.react-flow-container');
       (canvas ?? document.querySelector<HTMLElement>('[data-panel-launcher]'))?.focus();
@@ -90,7 +94,7 @@ export function useWorkspacePanel(annotationMode: boolean) {
     if (annotationMode) {
       if (open) close(invoker);
       else openAnnotations(invoker);
-    } else if (open && view === 'search') close(invoker);
+    } else if (open && !context && view === 'search') close(invoker);
     else openGraph('search', invoker);
   }
 
@@ -110,7 +114,13 @@ export function useWorkspacePanel(annotationMode: boolean) {
   }
 
   return {
-    focusAfterSubmit, focusField,
+    focusAfterSubmit, focusField, context,
+    openDetails(invoker: HTMLElement) {
+      graphInvoker.current = invoker;
+      setFocusRequest(null);
+      setContext("details");
+    },
+    edit() { setContext("edit"); },
     open, view, mode, close, launch, openAnnotations,
     openCreateNode: (invoker?: HTMLElement, focus = true) => openGraph('create-node', invoker, focus),
     openCreateEdge: (invoker?: HTMLElement, focus = true) => openGraph('create-edge', invoker, focus),

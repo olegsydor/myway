@@ -121,3 +121,14 @@ test('rendered primitive focuses items, restores trigger, guards outside pointer
     Object.assign(globalThis, { window: oldWindow, Node: oldNode, Element: oldElement });
   }
 });
+
+test('Main keeps keyboard focus inside View until Escape returns to the layout trigger', () => {
+  const menus = [{ id: 'layout', label: 'Main', items: [
+    { id: 'view', label: 'View', children: [{ id: 'reset', label: 'Reset selection' }] },
+  ] }];
+  const focus: number[][] = [];
+  const model = createMenuModel(() => menus, () => {}, (_, path) => focus.push([...path]));
+  for (const key of ['ArrowDown', 'ArrowRight', 'Escape', 'Escape']) model.key(key);
+  assert.deepEqual(focus, [[0], [0, 0], [0], []]);
+  assert.equal(model.state.open, false);
+});

@@ -1,0 +1,115 @@
+import 'fake-indexeddb/auto'
+import { AccountContext } from '../../src/auth/accountContext'
+import { createRoot } from 'react-dom/client'
+import source from '../../../../docs/stages/stage-25/cp7-revision-03.html?raw'
+import { ReactFlowGraph } from '../../src/react-flow/ReactFlowGraph'
+import { writeViewport } from '../../src/react-flow/workspacePreferences'
+import type { GraphResponse } from '../../src/shared/types'
+import type { LayoutDetail } from '../../src/shared/persistentLayouts'
+import type { AnnotationColor } from '../../src/shared/annotations'
+import '../../src/index.css'
+import '../../src/App.css'
+
+// Keep preferences and recovery in this document, even when the dev origin is shared.
+const preferences = new Map<string, string>()
+Object.defineProperty(window, 'localStorage', { value: {
+  getItem: (key: string) => preferences.get(key) ?? null,
+  setItem: (key: string, value: string) => preferences.set(key, value),
+  removeItem: (key: string) => preferences.delete(key),
+}})
+type Facts = string | [string, string][]
+type Sample = {
+  N: [string, string, number, number, number, string?, Facts?][]
+  E: [number, number, string, string?, Facts?][]
+  bands: string[]
+  rels: string[]
+  types: string[]
+}
+const literal = source.match(/^const \{N,E,.*?\}=(.*)$/m)
+if (!literal) throw Error('Missing Revision 03 sample')
+const { N, E, bands, rels, types }: Sample = JSON.parse(literal[1]!)
+function facts(value?: Facts) {
+  if (!value) return {}
+  if (Array.isArray(value)) return Object.fromEntries(value)
+  const at = value.indexOf(' · ')
+  return at < 0 ? { Note: value } : { [value.slice(0, at)]: value.slice(at + 3) }
+}
+const graph: GraphResponse = {
+  user_id: 2602,
+  nodes: N.map(([label, type, , , , description, details], i) => ({
+    id: i + 1, label, type: type === 'org' ? 'organization' : type,
+    description: description ?? null, attributes: facts(details),
+  })),
+  edges: E.map(([from, to, type, description, details], i) => ({
+    id: i + 1, source: from + 1, target: to + 1, type,
+    description: description ?? null, attributes: facts(details),
+  })),
+  meta: { nodes_count: N.length, edges_count: E.length },
+}
+// Revision 03 defines these shapes outside the sample literal. Preserve source inks
+// separately from the supported medium fill and palette of the layout API.
+const palette: Record<string, AnnotationColor> = {
+  '#beaeda': 'purple', '#96c7b0': 'green', '#8db7dc': 'blue', '#b7bbb3': 'gray',
+  '#e4ba8c': 'yellow', '#a6cbc2': 'green', '#edc47e': 'yellow',
+}
+const areas = [
+  ...bands.map((name, i) => ({
+    name, x: -2690, y: [-3000, -2100, -1200, 1180, 2170][i]! - 225, width: 9840, height: 810,
+    ink: Object.keys(palette)[i]!,
+  })),
+  { name: 'Фотографія', x: 7810, y: -2680, width: 1510, height: 5370, ink: '#a6cbc2' },
+  { name: 'Львівські вечори', x: 242, y: 110, width: 946, height: 142, ink: '#a6cbc2' },
+  { name: 'Фотолабораторія', x: 720, y: 303, width: 470, height: 314, ink: '#edc47e' },
+]
+if (N.length !== 610 || E.length !== 649 || areas.length !== 8 ||
+    E.some(([a, b, label]) => !N[a] || !N[b] || !rels.includes(label))) throw Error('Unexpected Revision 03 data')
+const stamp = '2026-12-24T00:00:00Z'
+const main: LayoutDetail = {
+  id: 1, name: 'Main', is_default: true, created_at: stamp, updated_at: stamp,
+  positions: N.map(([, , x, y], i) => ({ node_id: i + 1, x: x - 70, y: y - 29.5 })),
+  annotations: areas.map(({ ink, ...area }, i) => ({
+    ...area, id: '00000000-0000-4000-8000-00000000000' + (i + 1),
+    kind: i === 7 ? 'ellipse' : 'rectangle', description: '', color: palette[ink]!, fill: 'medium', border: 'thin',
+  })),
+}
+const scope = 'myway:stage26:revision03'
+const scale = innerWidth / 1440
+const height = innerHeight / scale
+const zoom = Math.min(1, (height - 205) / 665)
+writeViewport(scope, 1, {
+  x: scale * (720 - 715 * zoom), y: scale * ((height - 12) / 2 - 440 * zoom), zoom: scale * zoom,
+})
+const json = (value: unknown, status = 200) => Response.json(value, { status })
+let rejectNextSave = new URLSearchParams(location.search).has('failSave')
+const nativeFetch = window.fetch.bind(window)
+window.fetch = async (input, init) => {
+  const request = new Request(input, init)
+  const { pathname, origin } = new URL(request.url)
+  if (origin !== location.origin) throw Error('External request blocked')
+  if (!/^\/api(\/|$)/.test(pathname)) return nativeFetch(request)
+  const path = pathname.slice(4)
+  if (request.method === 'GET') {
+    if (path === '/node-types') return json(types.map((name, i) => ({ id: i + 1, code: name.toLowerCase(), name })))
+    if (path === '/edge-types') return json(rels.map((name, i) => ({ id: i + 1, code: name, name })))
+    if (path === '/graph') return json(graph)
+    if (path === '/layouts') return json([main])
+    if (path === '/layouts/1') return json(main)
+  }
+  if (request.method === 'PUT' && path === '/layouts/1/workspace') {
+    if (rejectNextSave) {
+      rejectNextSave = false
+      return json({ detail: 'Fixture save failure' }, 503)
+    }
+    Object.assign(main, await request.json())
+    return json(main)
+  }
+  return json({ detail: 'Unavailable in the isolated sample' }, 400)
+}
+const root = createRoot(document.getElementById('root')!)
+root.render(<AccountContext.Provider value={{ openAccount: () => document.querySelector<HTMLDialogElement>('#sample-profile')?.showModal() }}>
+  <dialog id="sample-profile"><p>Nadia K · Isolated sample account</p>
+    <form method="dialog"><button>Close</button></form>
+  </dialog>
+  <ReactFlowGraph profileName="Nadia K" graph={graph} recoveryScope={scope} onGraphChanged={async () => {}} />
+</AccountContext.Provider>)
+import.meta.hot?.dispose(() => root.unmount())

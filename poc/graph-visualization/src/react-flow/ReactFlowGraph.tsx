@@ -3,6 +3,8 @@ import { registerWorkspace } from "../auth/workspaceLifecycle";
 import { GRAPH_APPEARANCE } from "./graphAppearance.ts";
 import { useWorkspaceTitle } from "./useWorkspaceTitle";
 import { useLayoutViewport } from "./useLayoutViewport";
+import { MapZoom } from "../shell/MapZoom";
+import { ItemDetails } from "../shell/ItemDetails";
 import { WorkspacePanel } from "../shell/WorkspacePanel";
 import { CreatePanelTabs } from "../shell/CreatePanelTabs";
 import { useWorkspacePanel } from "../shell/useWorkspacePanel";
@@ -31,14 +33,10 @@ import {
 
 import {
   applyNodeChanges,
-  Background,
-  Controls,
   ReactFlow,
   useEdgesState,
   useNodesState,
-  type EdgeMouseHandler,
   type NodeChange,
-  type NodeMouseHandler,
   type ReactFlowInstance,
 } from "@xyflow/react";
 
@@ -99,6 +97,7 @@ import {
 } from "./layoutDiagnostics";
 
 interface ReactFlowGraphProps {
+  profileName?: string;
   graph: GraphResponse;
   recoveryScope: string | null;
   onGraphChanged: () => Promise<void>;
@@ -244,6 +243,7 @@ const RECTANGLE_DRAG_THRESHOLD = 5;
 
 export function ReactFlowGraph({
   graph: graphData,
+  profileName,
   recoveryScope,
   onGraphChanged,
 }: ReactFlowGraphProps) {
@@ -614,6 +614,7 @@ useEffect(() => {
     }
   }
 
+  const [moveLocked, setMoveLocked] = useState(false);
   const groupKeyHandler = useRef<(event: KeyboardEvent) => void>(() => {});
   useEffect(() => {
     const memberIds =
@@ -890,9 +891,9 @@ const handleNodesChange = useCallback(
   const interactionNodes = useMemo(() => {
     // Suppress graph highlights while editing annotations without clearing Graph state.
     if (annotationMode) return clearNodeHighlights(nodes).map((node) => ({ ...node, draggable: false }));
-    if (layout.locked || deleteState.target) return previewNodes.map((node) => ({ ...node, draggable: false }));
+    if (moveLocked || layout.locked || deleteState.target) return previewNodes.map((node) => ({ ...node, draggable: false }));
     return previewNodes;
-  }, [annotationMode, nodes, layout.locked, deleteState.target, previewNodes]);
+  }, [moveLocked, annotationMode, nodes, layout.locked, deleteState.target, previewNodes]);
 
   const annotationEdges = useMemo(() => annotationMode ? clearEdgeHighlights(edges) : edges, [annotationMode, edges]);
 
@@ -1070,11 +1071,10 @@ const handleNodesChange = useCallback(
     setSelectedNodeForEdit(null);
     setSelectedEdgeForEdit(null);
   }
-  const handleNodeClick: NodeMouseHandler<ReactFlowNode> = useCallback(
-
-    (event, selectedNode) => {
+  const handleNodeClick = useCallback(
+    (selectedNode: ReactFlowNode, event?: Pick<MouseEvent, "ctrlKey" | "metaKey" | "preventDefault">) => {
       if (annotationMode || isLayoutLocked()) return;
-      if (event.ctrlKey || event.metaKey) {
+      if (event && (event.ctrlKey || event.metaKey)) {
         event.preventDefault();
 
         if (branchSelection?.graph === graphData) {
@@ -1186,8 +1186,8 @@ const handleNodesChange = useCallback(
     [graphData, branchSelection, availableNodeTypes, setEdges, setNodes, annotationMode, isLayoutLocked],
   );
 
-  const handleEdgeClick: EdgeMouseHandler<ReactFlowEdge> = useCallback(
-    (_event, selectedEdge) => {
+  const handleEdgeClick = useCallback(
+    (selectedEdge: ReactFlowEdge) => {
       if (annotationMode || isLayoutLocked()) return;
       setBranchSelection(null);
 
@@ -1291,20 +1291,47 @@ const handleNodesChange = useCallback(
   }));
 
   const panel = useWorkspacePanel(annotationMode);
-  const [keyboardForm, setKeyboardForm] = useState(false);
   const createActive = panel.open && (panel.view === "create-node" || panel.view === "create-edge");
   function focusForm(key: "createNode" | "createEdge", invoker?: HTMLElement) {
-    setKeyboardForm(true);
-    const trigger = invoker ?? document.querySelector<HTMLElement>(
-      document.activeElement?.closest('[role="menu"], [data-application-menu="create"]')
-        ? '[data-application-menu="create"]' : '.react-flow-container',
-    ) ?? undefined;
+    const trigger = invoker ?? document.activeElement?.closest<HTMLElement>(".dock button, .react-flow__node")
+      ?? document.querySelector<HTMLElement>(".react-flow-container") ?? undefined;
     if (key === "createNode") panel.openCreateNode(trigger);
     else panel.openCreateEdge(trigger);
   }
 
-  function revealContextualEdit() {
-    if (createActive && !annotationMode && !isLayoutLocked()) panel.openSearch(undefined, false);
+  const item = selectedNodeForEdit && graphData.nodes.find(node => node.id === selectedNodeForEdit.data.originalId);
+  const editing = panel.context === "edit" && Boolean(item || selectedEdgeForEdit);
+
+  function closePanel() {
+    if (panel.context) resetHighlighting();
+    panel.close();
+  }
+
+  function openConnection(id: string, invoker?: HTMLElement) {
+    const edge = edges.find(candidate => candidate.id === id);
+    if (!edge || annotationMode || isLayoutLocked()) return;
+    handleEdgeClick(edge);
+    if (invoker) panel.openDetails(invoker);
+    panel.edit();
+  }
+
+  function openPaths(button: HTMLElement) {
+    panel.openSearch(button, false);
+    requestAnimationFrame(() => document.querySelector<HTMLInputElement>(".react-flow-path-controls input")?.focus());
+  }
+
+  function openResult(result: GraphSearchResult) {
+    if (annotationMode || isLayoutLocked()) return;
+    const invoker = document.querySelector<HTMLElement>("[data-panel-launcher]");
+    handleSearchResult(result);
+    if (result.kind === "edge") {
+      openConnection("e-" + result.id, invoker ?? undefined);
+    } else {
+      const node = nodes.find(candidate => candidate.id === "n-" + result.id);
+      if (!node || !invoker) return;
+      handleNodeClick(node);
+      panel.openDetails(invoker);
+    }
   }
 
   function handleSearchResult(result: GraphSearchResult) {
@@ -1628,7 +1655,7 @@ const handleNodesChange = useCallback(
     setBranchSelection(null);
 
     if (!selectedNodeForEdit) {
-      setActionMessage("Select a Node first");
+      setActionMessage("Select an item first");
       return;
     }
 
@@ -1881,19 +1908,19 @@ const handleNodesChange = useCallback(
     stopRecovery: layout.stopRecovery,
   }), [layout, annotationWorkspace.editor, annotationWorkspace.gestureActive]);
 
-  const formActive = (createActive && keyboardForm) || Boolean(document.activeElement?.closest(
-    ".react-flow-edit-panel, [data-graph-create]"));
+  const formActive = editing || createActive;
   const commands = useWorkspaceCommands({
     annotationMode, nodeLimitReason: nodeLimitReached ? "Free node limit reached" : undefined, blocked: layout.blocked, locked: layout.locked, dirty: layout.dirty && !layout.initialSaveBlocked, saveProtected: formActive || Boolean(annotationWorkspace.editor), ready: flowReady && layout.startupReady,
   }, {
     save: () => {
       if (document.querySelector('dialog[open], [role="dialog"][aria-modal="true"]') ||
-          (createActive && keyboardForm) || document.activeElement?.closest(".react-flow-edit-panel, [data-graph-create]") || annotationWorkspace.editor) {
+          formActive || annotationWorkspace.editor) {
         setActionMessage("Finish or cancel the current operation first."); return;
       }
       return layout.save();
     }, focusForm, arrange: name => runLayout(name), reset: () => {
       setManualGroup(null);
+      if (panel.context) panel.close();
       resetHighlighting();
     },
     fit: () => { void fitCamera({ padding: 0.1, duration: 300 }); },
@@ -1906,7 +1933,7 @@ const handleNodesChange = useCallback(
     busy: layout.blocked || layout.isLocked(),
     form: formActive,
     notice: () => setActionMessage("Finish or cancel the current operation first."),
-    fallback: event => groupKeyHandler.current(event),
+    fallback: event => { if (!moveLocked) groupKeyHandler.current(event); },
     run: action => {
       if (action === "saveLayout") {
         commands.save.run();
@@ -2222,6 +2249,9 @@ const handleNodesChange = useCallback(
 return (
   <LayoutControls layout={layout} saveCommand={commands.save}>
     {surface => <ApplicationShell bar={<ApplicationBar
+      profileName={profileName} dirty={layout.dirty} moveLocked={moveLocked}
+      toggleMove={() => setMoveLocked(value => !value)} paths={openPaths}
+      closePanel={closePanel} showUnconnected={() => { handleShowFreeNodes(); panel.openSearch(undefined, false); }}
       layoutName={layout.active?.name ?? "Unsaved initial layout"} status={surface.status}
       layoutItems={surface.items} save={commands.save} commands={commands}
       workspace={annotationWorkspace} modeLocked={annotationLocked}
@@ -2230,17 +2260,40 @@ return (
         nodes.some(node => node.dragging) || layout.phase === "recovery"}
       panel={panel} formActive={formActive} exportDiagnostics={diagnosticsRef.current ? exportDiagnostics : undefined}
     />}>
-  <section className="react-flow-panel">
+  <section className="react-flow-panel" onKeyDown={event => {
+    if (event.defaultPrevented || event.nativeEvent.isComposing || event.target instanceof Element &&
+        event.target.closest('dialog, [role="dialog"], [aria-expanded="true"]')) return;
+    if (event.key === "Escape" && panel.open && !annotationMode) {
+      event.preventDefault();
+      closePanel();
+    }
+    if (event.key === "Enter" && event.target instanceof Element && event.target.matches(".inspector")) {
+      event.preventDefault();
+      panel.edit();
+    }
+  }}>
+    <LayoutMessages layout={layout} onRefreshGraph={refreshGraphForLayout} />
+    {moveLocked && <button className="move-lock" onClick={() => setMoveLocked(false)}>🔒 Unlock movement</button>}
+    {!panel.open && <div className="map-count">{graphData.nodes.length} items　·　{graphData.edges.length} connections</div>}
     <GraphDeleteDialog state={deleteState} onCancel={deletion.cancel}
       onConfirm={() => void deletion.confirm()} onRetry={() => void deletion.retryRefresh()} />
     <AnnotationDeleteDialog workspace={annotationWorkspace} locked={annotationLocked} />
-    <WorkspacePanel open={panel.open} mode={panel.mode} view={panel.view} onClose={() => panel.close()}
+    <WorkspacePanel open={panel.open} mode={panel.mode} view={panel.view} onClose={closePanel} editing={editing}
+      inspector={panel.context === "details" && item && <ItemDetails key={item.id} graph={graphData} item={item}
+        close={closePanel} edit={panel.edit} remove={handleDeleteNode}
+        connect={() => {
+          if (!commands.createEdge.enabled) return;
+          setNewEdgeSourceId(String(item.id));
+          commands.createEdge.run();
+        }}
+        selectEdge={id => openConnection("e-" + id)}
+        branch={() => { handleSelectBranch(); panel.openSearch(undefined, false); }}
+        paths={() => { handleHighlightPathsToStart(); panel.openSearch(undefined, false); }} />}
       header={createActive && (panel.view === "create-node" || panel.view === "create-edge") &&
         <CreatePanelTabs view={panel.view} onSelect={view => {
           if (view === "create-node") panel.openCreateNode(undefined, false);
           else panel.openCreateEdge(undefined, false);
         }} />}
-      shared={<LayoutMessages layout={layout} onRefreshGraph={refreshGraphForLayout} />}
       bodies={{
         annotations: <div className="react-flow-toolbar"><AnnotationControls annotations={annotations} workspace={annotationWorkspace} locked={annotationLocked}
           planCeiling={annotationCeiling} dragMode={annotationDragMode} onDragModeChange={setAnnotationDragMode} /></div>,
@@ -2354,7 +2407,7 @@ return (
             onClick={() => void handleCreateNode()}
             disabled={nodeLimitReached || layout.locked || isCreatingNode || availableNodeTypes.length === 0}
           >
-            {isCreatingNode ? "Creating…" : "Add Node"}
+            {isCreatingNode ? "Creating…" : "Add item"}
           </button>
           <div aria-atomic="true" role="alert">{
             nodeFeedback.error && <span className="error">{nodeFeedback.error}</span>
@@ -2480,7 +2533,7 @@ return (
               availableEdgeTypes.length === 0
             }
           >
-            {isCreatingEdge ? "Creating..." : "Add Edge"}
+            {isCreatingEdge ? "Creating..." : "Add connection"}
           </button>
           <div aria-atomic="true" role="alert">{
             edgeFeedback.error && <span className="error">{edgeFeedback.error}</span>
@@ -2492,13 +2545,13 @@ return (
 
       </div>,
       search: <>
-      <div className="react-flow-product-controls">
+      <div hidden={editing} className="react-flow-product-controls">
         <fieldset className="graph-mode-controls" disabled={annotationMode}>
-          <GraphSearchPanel graph={graphData} onSelect={handleSearchResult} />
+          <GraphSearchPanel graph={graphData} onSelect={openResult} />
         </fieldset>
 
         <div className="react-flow-control-group">
-          <label htmlFor="react-flow-node-type">Node type</label>
+          <label htmlFor="react-flow-node-type">Item type</label>
 
           <select
             id="react-flow-node-type"
@@ -2518,7 +2571,7 @@ return (
         </div>
 
         <div className="react-flow-control-group">
-          <label htmlFor="react-flow-edge-type">Edge type</label>
+          <label htmlFor="react-flow-edge-type">Connection type</label>
 
           <select
             id="react-flow-edge-type"
@@ -2547,7 +2600,7 @@ return (
             <NodeSearchSelect
               nodes={graphData.nodes}
               value={pathStart}
-              placeholder="Start Node"
+              placeholder="Start item"
               onChange={setPathStart}
             />
 
@@ -2556,7 +2609,7 @@ return (
             <NodeSearchSelect
               nodes={graphData.nodes}
               value={pathEnd}
-              placeholder="End Node"
+              placeholder="End item"
               onChange={setPathEnd}
             />
 
@@ -2576,15 +2629,15 @@ return (
               activeManualGroup
                 ? "Clear the manual group before selecting a branch"
                 : selectedNodeForEdit
-                  ? "Select this Node and all its descendants"
-                  : "Select a Node first"
+                  ? "Select this item and all its descendants"
+                  : "Select an item first"
             }
           >
             Select branch
           </button>
 
           <span>
-            Manual group: Ctrl/Cmd + click to add or remove a Node.
+            Manual group: Ctrl/Cmd + click to add or remove an item.
             <br />
             Shift + drag: replace; Ctrl/Cmd + Shift + drag: add.
             {activeBranch && (
@@ -2656,8 +2709,8 @@ return (
             disabled={!selectedNodeForEdit}
             title={
               selectedNodeForEdit
-                ? "Show every incoming path to this Node"
-                : "Select a Node first"
+                ? "Show every incoming path to this item"
+                : "Select an item first"
             }
           >
             Paths to start
@@ -2666,22 +2719,20 @@ return (
           <button
             type="button"
             onClick={handleShowFreeNodes}
-            title="Show Nodes without incoming or outgoing Edges"
+            title="Show items without incoming or outgoing connections"
           >
-            Show free Nodes
+            Show unconnected items
           </button>
         </div>
 
         </fieldset>
-        {actionMessage && (
-          <span className="react-flow-action-message">{actionMessage}</span>
-        )}
       </div>
+      {actionMessage && <p role="status" className="react-flow-action-message">{actionMessage}</p>}
 
-          <div className="react-flow-edit-panel">
+          <div hidden={!editing} className="react-flow-edit-panel">
         {selectedNodeForEdit && (
           <div>
-            <strong>Edit Node</strong>
+            <strong>Edit item</strong>
 
             <select
               value={editNodeTypeId}
@@ -2772,7 +2823,7 @@ return (
                 onClick={() => void handleUpdateNode()}
                 disabled={layout.locked || isUpdatingNode || isDeletingNode}
               >
-                {isUpdatingNode ? "Saving..." : "Save Node"}
+                {isUpdatingNode ? "Saving..." : "Save changes"}
               </button>
 
               <button className="mw-action-danger"
@@ -2780,14 +2831,14 @@ return (
                 onClick={() => void handleDeleteNode()}
                 disabled={layout.locked || isUpdatingNode || isDeletingNode}
               >
-                {isDeletingNode ? "Deleting..." : "Delete Node"}
+                {isDeletingNode ? "Deleting..." : "Delete item"}
               </button>
             </div>
           </div>
         )}
         {selectedEdgeForEdit && (
           <div>
-            <strong>Edit Edge</strong>
+            <strong>Edit connection</strong>
 
             <select
               value={editEdgeSourceId}
@@ -2894,7 +2945,7 @@ return (
                 onClick={() => void handleUpdateEdge()}
                 disabled={layout.locked || isUpdatingEdge || isDeletingEdge}
               >
-                {isUpdatingEdge ? "Saving..." : "Save Edge"}
+                {isUpdatingEdge ? "Saving..." : "Save changes"}
               </button>
 
               <button className="mw-action-danger"
@@ -2902,7 +2953,7 @@ return (
                 onClick={() => void handleDeleteEdge()}
                 disabled={layout.locked || isUpdatingEdge || isDeletingEdge}
               >
-                {isDeletingEdge ? "Deleting..." : "Delete Edge"}
+                {isDeletingEdge ? "Deleting..." : "Delete connection"}
               </button>
             </div>
           </div>
@@ -2914,8 +2965,8 @@ return (
 
     <div className="react-flow-workspace">
       {layout.startupReady && graphData.nodes.length === 0 && !annotationMode && <div className="first-run-hint">
-        <p>Your workspace is ready. Start with your first node.</p>
-        <button type="button" onClick={event => focusForm("createNode", event.currentTarget)}>Create your first node</button>
+        <p>Your workspace is ready. Start with your first item.</p>
+        <button type="button" onClick={event => focusForm("createNode", event.currentTarget)}>Create your first item</button>
       </div>}
 
 
@@ -3010,7 +3061,22 @@ return (
         data-annotation-pan={annotationPan || undefined}
         style={{ position: "relative", visibility: camera.ready ? "visible" : "hidden" }}
         tabIndex={0}
-        onFocusCapture={() => setKeyboardForm(false)}
+        onKeyDownCapture={event => {
+          if (moveLocked && event.key.startsWith("Arrow") && !annotationMode) {
+            event.stopPropagation();
+            return;
+          }
+          if (event.key !== "Enter" || annotationMode || isLayoutLocked() || event.metaKey || event.ctrlKey) return;
+          const target = (event.target as Element).closest<HTMLElement>(".react-flow__node, .react-flow__edge");
+          if (!target) return;
+          event.preventDefault();
+          event.stopPropagation();
+          const node = nodes.find(candidate => candidate.id === target.dataset.id);
+          if (node) {
+            handleNodeClick(node, event);
+            panel.openDetails(target);
+          } else if (target.dataset.id) openConnection(target.dataset.id, target);
+        }}
         onKeyDown={(event) => {
           if (event.target !== event.currentTarget || event.altKey || event.ctrlKey || event.metaKey ||
               document.querySelector('dialog[open], [role="dialog"][aria-modal="true"]')) return;
@@ -3023,7 +3089,6 @@ return (
           }
         }}
         onPointerDownCapture={(event) => {
-          setKeyboardForm(false);
           selectClick.current = false;
           const target = event.target instanceof Element ? event.target : null;
           if (annotationMode && annotationWorkspace.editor) {
@@ -3109,7 +3174,7 @@ return (
         >
         <ReactFlow<ReactFlowNode, ReactFlowEdge>
           nodes={interactionNodes}
-          nodesDraggable={!annotationMode && !layout.locked && !deleteState.target}
+          nodesDraggable={!moveLocked && !annotationMode && !layout.locked && !deleteState.target}
           elementsSelectable={!annotationMode}
           nodesFocusable={!annotationMode}
           edgesFocusable={!annotationMode}
@@ -3129,14 +3194,17 @@ return (
             onEdgesChange(changes);
           }}
           onNodeClick={(event, node) => {
-            handleNodeClick(event, node);
-            if (!event.ctrlKey && !event.metaKey && activeBranch?.anchorId !== node.id) revealContextualEdit();
+            if (annotationMode || isLayoutLocked()) return;
+            handleNodeClick(node, event);
+            if (!event.ctrlKey && !event.metaKey && activeBranch?.anchorId !== node.id) {
+              panel.openDetails(event.currentTarget as HTMLElement);
+            }
           }}
-          onEdgeClick={(event, edge) => {
-            handleEdgeClick(event, edge);
-            revealContextualEdit();
+          onEdgeClick={(event, edge) => openConnection(edge.id, event.currentTarget as HTMLElement)}
+          onPaneClick={annotationMode ? undefined : () => {
+            if (panel.context) panel.close();
+            resetHighlighting();
           }}
-          onPaneClick={annotationMode ? undefined : resetHighlighting}
           onInit={(instance) => {
             instanceRef.current = instance;
             setFlowReady(true);
@@ -3154,10 +3222,9 @@ return (
           onlyRenderVisibleElements
           elevateEdgesOnSelect
         >
-          <Background />
           <AnnotationLayer annotations={annotations} workspace={annotationWorkspace} locked={annotationLocked} panThrough={annotationPan} />
           <AnnotationTooltip annotations={annotations} workspace={annotationWorkspace} locked={annotationLocked} />
-          <Controls showInteractive={!annotationMode} />
+          <MapZoom fit={commands.fit.run} />
         </ReactFlow>
       </Profiler>
         {selectionRectangle && (

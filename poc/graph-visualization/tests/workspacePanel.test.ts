@@ -23,9 +23,9 @@ test('preference migrates both v1 values, validates v2, and tolerates storage fa
   for (const width of [800, 1199, 1200, 1500]) {
     assert.deepEqual(initialPanelPreference(width, memory('open').storage), { preference: preference(true), migrated: true });
     assert.deepEqual(initialPanelPreference(width, memory('closed').storage), { preference: preference(false), migrated: true });
-    assert.deepEqual(initialPanelPreference(width, memory('broken').storage).preference, preference(width >= 1200));
+    assert.deepEqual(initialPanelPreference(width, memory('broken').storage).preference, preference(false));
     assert.deepEqual(initialPanelPreference(width, { getItem() { throw Error('blocked'); }, setItem() {} }).preference,
-      preference(width >= 1200));
+      preference(false));
   }
   const store = memory('open');
   for (const corrupt of ['{', 'null', '{"open":true,"graphView":"annotations"}']) {
@@ -74,6 +74,14 @@ test('controller restores graph preference, routes launcher, and drops stale sub
     await act(async () => { root = create(createElement(Harness, { annotation: false })); });
     assert.equal(panel!.open, false);
     assert.deepEqual(JSON.parse(store.values.get(WORKSPACE_PANEL_PREFERENCE)!), { open: false, graphView: 'search' });
+    await act(async () => panel.openDetails(invoker));
+    assert.equal(panel!.context, 'details');
+    assert.equal(panel!.open, true);
+    await act(async () => panel.edit());
+    assert.equal(panel!.context, 'edit');
+    await act(async () => panel.close());
+    assert.equal(panel!.context, null);
+    assert.equal(calls.at(-1), 'invoker');
     await act(async () => panel.launch(invoker));
     assert.equal(panel!.open, true);
     await flush();
@@ -159,7 +167,7 @@ test('all views stay mounted with independent scroll across contextual editing a
     await act(async () => root.root.findByType('input').props.onChange({ target: { value: 'unfinished node' } }));
     for (const [index, view] of views.entries()) {
       await act(async () => root.update(panel(view)));
-      assert.equal(root!.root.findByType('aside').props['aria-label'], ['Create Node', 'Create Edge', 'Search & Navigate', 'Annotations'][index]);
+      assert.equal(root!.root.findByType('aside').props['aria-label'], ['Add item', 'Add connection', 'Search map', 'Annotations'][index]);
       for (const key of views) assert.equal(section(key).props.hidden, key !== view);
       root!.root.findByProps({ className: 'react-flow-sidebar__content' }).props.onScroll({ currentTarget: { scrollTop: (index + 1) * 100 } });
     }
