@@ -9,6 +9,12 @@
 - [Graph API](stage-4.md) і [перевірка DAG та переміщення гілок](stage-10.md) пояснюють історичні рішення щодо моделі графа. Поточну реалізацію й поведінку API звіряйте з кодом і тестами.
 - [Затверджена айдентика In My Hand v1.1](design/brand/v1.1/README.md) містить основний логотип 05, монограму MW C2, favicon, палітру й варіанти експорту. [Походження летерингу](design/brand/v1.1/typography.md) описує історичні джерела. Проміжні варіанти та прийнятий прототип CP5 зберігаються в тематичному архіві.
 
+## Stage 26 · Реалізація Concept C
+
+[Загальне ТЗ](stages/stage-26/stage-26-assignment.md) · [Аудит CP1](stages/stage-26/cp1-frontend-audit.md) · [Оболонка CP2](stages/stage-26/cp2-concept-c-shell-report.md) · [Карта CP3](stages/stage-26/cp3-concept-c-map-report.md)
+
+26.12.2026 Product Owner прийняв CP4 разом з обома коригуваннями. [Чинні правила редагування](product/item-connection-editing.md) · [ТЗ CP4](stages/stage-26/cp4-item-connection-assignment.md) · [Amendment №01](stages/stage-26/cp4-amendment-01.md) · [Amendment №02](stages/stage-26/cp4-amendment-02.md) · [Фінальний звіт CP4](stages/stage-26/cp4-item-connection-report.md).
+
 ## Stage 25 · Дизайн прийнято 24.12.2026
 
 | Документ | Роль |
@@ -23,7 +29,7 @@
 | [Independent Review №004](stages/stage-25/independent-review-004.md) | Оригінальний висновок READY WITH CONDITIONS |
 | [Stage 25 · Підсумок та передача вимог](stages/stage-25/stage-25-closure.md) | Версії CP1–CP7, статус умов і перевірки для Stage 26 |
 
-Product Owner прийняв Revision 01–03 та погодив рекомендації рев’ю. 24.12.2026 Product Owner остаточно прийняв CP7 і Stage 25 загалом. Stage 26 потребує окремого рішення.
+Product Owner прийняв Revision 01–03 та погодив рекомендації рев’ю. 24.12.2026 Product Owner остаточно прийняв CP7 і Stage 25 загалом. Загальне приймання Stage 26 потребує окремого рішення.
 
 ## Історія розробки
 
