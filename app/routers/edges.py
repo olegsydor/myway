@@ -13,6 +13,7 @@ from app.repositories.edge import (
     get_edges,
     update_edge,
 )
+from app.services.entitlements import lock_owner
 from app.schemas.edge import EdgeCreate, EdgeRead, EdgeUpdate
 from app.repositories.edge_type import get_edge_type_by_id
 
@@ -34,6 +35,8 @@ async def create_edge_endpoint(
     session: AsyncSession = Depends(get_db_session),
     current_user: User = Depends(get_current_user),
 ):
+    # Serialize DAG checks and writes with other graph mutations for this owner.
+    await lock_owner(session, current_user.id)
 
     edge_type = await get_edge_type_by_id(
         session,
@@ -127,6 +130,8 @@ async def update_edge_endpoint(
     session: AsyncSession = Depends(get_db_session),
     current_user: User = Depends(get_current_user),
 ):
+    # Serialize DAG checks and writes with other graph mutations for this owner.
+    await lock_owner(session, current_user.id)
     edge = await get_edge_by_id(
         session,
         user_id=current_user.id,

@@ -4,7 +4,13 @@ from typing import Any
 from pydantic import BaseModel, ConfigDict, Field
 
 
+class PlacementHint(BaseModel):
+    layout_id: int = Field(gt=0)
+    rightmost_x: float = Field(allow_inf_nan=False)
+
+
 class NodeCreate(BaseModel):
+    placement: PlacementHint | None = None
     node_type_id: int = Field(gt=0)
     display_name: str = Field(min_length=1, max_length=255)
     description: str | None = None

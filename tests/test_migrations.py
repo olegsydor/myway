@@ -62,12 +62,13 @@ async def test_clean_and_legacy_migrations():
             for table, code, _ in dictionaries:
                 original_types[table] = await connection.fetch(f'SELECT id, code, name FROM {table} ORDER BY id')
                 assert all(row['code'] != code for row in original_types[table])
-            result=migrate('head');assert result.returncode==0,result.stderr
+            result=migrate('a24b01e4b901');assert result.returncode==0,result.stderr
             for table, code, label in dictionaries:
                 assert await connection.fetch(
                     f'SELECT id, code, name FROM {table} WHERE code <> $1 ORDER BY id', code,
                 ) == original_types[table]
                 assert await connection.fetchval(f'SELECT name FROM {table} WHERE code = $1', code) == label
+            result=migrate('head');assert result.returncode==0,result.stderr
             assert await connection.fetchval('SELECT count(*) FROM entitlement_grants') == 0
             grant_owner = await connection.fetchval(
                 "INSERT INTO users(email,email_normalized,display_name) "
@@ -79,7 +80,7 @@ async def test_clean_and_legacy_migrations():
             )
             await connection.execute('DELETE FROM users WHERE id=$1', grant_owner)
             assert await connection.fetchval('SELECT count(*) FROM entitlement_grants') == 0
-            assert await connection.fetchval('SELECT version_num FROM alembic_version')=='a24b01e4b901'
+            assert await connection.fetchval('SELECT version_num FROM alembic_version')=='a26a01e4b901'
             if scenario=='legacy':
                 for table,rows in before.items():
                     if table == 'layouts':

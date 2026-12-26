@@ -118,7 +118,7 @@ async def test_standard_types_migrate_and_exports_are_portable(monkeypatch):
                 snapshot = await export_snapshot(client)
                 assert {node["type"] for node in snapshot["nodes"]} == {"person"}
                 assert {edge["type"] for edge in snapshot["edges"]} == {"knows"}
-                migrate(source, "upgrade", "head")
+                migrate(source, "upgrade", HEAD)
                 assert await dictionary_ids(client, "/node-types", STANDARD_NODES) == source_nodes
                 assert await dictionary_ids(client, "/edge-types", STANDARD_EDGES) == source_edges
                 assert contents(await export_snapshot(client)) == contents(snapshot)

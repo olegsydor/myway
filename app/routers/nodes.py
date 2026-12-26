@@ -17,6 +17,7 @@ from app.repositories.node import (
 
 from app.repositories.node_type import get_node_type_by_id
 from app.repositories.edge import node_has_edges
+from app.services.entitlements import lock_owner
 
 router = APIRouter(
     prefix="/nodes",
@@ -54,6 +55,7 @@ async def create_node_endpoint(
         display_name=data.display_name,
         description=data.description,
         properties=data.properties,
+        placement=data.placement,
     )
 
 @router.get(
@@ -141,6 +143,7 @@ async def delete_node_endpoint(
     session: AsyncSession = Depends(get_db_session),
     current_user: User = Depends(get_current_user),
 ):
+    await lock_owner(session, current_user.id)
     node = await get_node_by_id(
         session,
         user_id=current_user.id,
