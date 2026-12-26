@@ -193,16 +193,23 @@
   background: var(--paper);
 }
 .application-shell .inspector {
-  padding: 26px 28px 48px;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  overflow: hidden;
+}
+.inspector-body {
+  min-height: 0;
+  padding: 4px 28px 24px;
   overflow: auto;
   overscroll-behavior: contain;
   overflow-wrap: anywhere;
 }
 .inspector-top {
-  position: sticky;
-  top: -26px;
-  padding: 14px 0;
-  margin: -9px -12px 8px 0;
+  flex: none;
+  padding: 16px 18px 12px 28px;
   background: var(--paper);
   color: var(--blue);
   font-weight: 500;
@@ -212,7 +219,7 @@
   font: normal 31px/1.2 Georgia, serif;
   margin: 0 0 18px;
 }
-.application-shell .inspector h3 { font-size: 21px; margin-bottom: 10px; }
+.application-shell .inspector h3 { font-size: 19px; margin-bottom: 10px; }
 .inspector p { font-size: 17px; line-height: 1.6; white-space: pre-wrap; margin-bottom: 16px; }
 .inspector hr { border: 0; border-top: 1px solid #daddd6; margin: 17px 0; }
 .inspector .actions { flex-wrap: wrap; margin: 12px 0; gap: 7px; }
@@ -271,3 +278,12 @@
   line-height: 1.4;
 }
 .application-shell .layout-messages p[role="status"] { color: #284e69; }
+
+.application-shell .inspector h2 { font-size: 25px; margin-bottom: 12px; overflow-wrap: anywhere; }
+.application-shell .inspector .endpoints button {
+  display: inline; min-height: 0; padding: 0; border-radius: 4px;
+  white-space: normal; overflow-wrap: anywhere; text-align: left; font: inherit;
+}
+.application-shell .inspector .endpoints button:hover { text-decoration: underline; }
+.application-shell .inspector .connection-actions button { border: 1px solid #c6d0d0; }
+.connection-actions { justify-content: space-between; }

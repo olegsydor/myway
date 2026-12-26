@@ -70,7 +70,8 @@ test('Save is unavailable during protected forms/editors; Help lists only delive
   });
   assert.equal(commands.save.enabled, false); commands.save.run();
   const help = JSON.stringify(SHORTCUT_HELP);
-  assert.doesNotMatch(help, /F2|Undo|Redo/);
+  assert.match(help, /F2/);
+  assert.doesNotMatch(help, /Undo|Redo/);
   assert.match(help, /Cmd\/Ctrl\+S/); assert.match(help, /Shift-drag/);
 });
 

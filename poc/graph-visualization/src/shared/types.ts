@@ -40,6 +40,7 @@ export interface EdgeType {
 }
 
 export interface NodeCreate {
+  placement?: { layout_id: number; rightmost_x: number } | undefined
   node_type_id: number
   display_name: string
   description: string | null

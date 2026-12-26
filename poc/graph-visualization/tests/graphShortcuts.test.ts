@@ -13,31 +13,36 @@ function dispatch(k: string, context = {}, extra = {}) {
 test('central bindings resolve both save modifiers and reserve unsupported combinations', () => {
   assert.equal(resolveShortcut(key('s', {metaKey:true})), 'saveLayout');
   assert.equal(resolveShortcut(key('s', {ctrlKey:true})), 'saveLayout');
-  for (const modifier of ['shiftKey','altKey','ctrlKey','metaKey']) {
+  for (const modifier of ['altKey','ctrlKey','metaKey']) {
     assert.equal(resolveShortcut(key('N', {[modifier]:true})), null);
   }
+  assert.equal(resolveShortcut(key('Н',{shiftKey:true,code:'KeyN'})), 'createNode');
+  assert.equal(resolveShortcut(key('E',{shiftKey:true})), 'createEdge');
   assert.equal(resolveShortcut(key('N')), 'createNode');
   assert.equal(resolveShortcut(key('x'), {...GRAPH_SHORTCUTS, createNode:'x'}), 'createNode');
   for (const k of ['Delete', 'Backspace']) assert.equal(resolveShortcut(key(k)), 'deleteElement');
 });
-test('save always prevents browser default; forms show notice and busy/repeated events do not dispatch', () => {
+test('save always prevents browser default; forms allow layout save and busy/repeated events do not dispatch', () => {
   assert.deepEqual(dispatch('s', {}, {metaKey:true}), {prevented:true, actions:['saveLayout']});
-  for (const context of [{form:true}, {modal:true}]) assert.deepEqual(dispatch('s',context,{ctrlKey:true}).actions,['notice']);
+  assert.deepEqual(dispatch('s',{form:true,editable:true},{metaKey:true}).actions,['saveLayout']);
+  assert.deepEqual(dispatch('s',{modal:true},{ctrlKey:true}).actions,['notice']);
   assert.deepEqual(dispatch('s',{busy:true},{ctrlKey:true}).actions,[]);
   assert.deepEqual(dispatch('s',{}, {ctrlKey:true,repeat:true}),{prevented:true,actions:[]});
 });
 test('canvas actions obey context, editable, modal, busy, form, repeat and composition guards', () => {
   for (const k of ['n','e','Delete','Backspace']) {
     assert.equal(dispatch(k).actions.length,1);
-    for (const context of [{canvas:false},{editable:true},{modal:true},{busy:true},{form:true}]) {
+    assert.equal(dispatch(k,{form:true}).actions.length,k.length===1 ? 1 : 0);
+    for (const context of [{canvas:false},{editable:true},{modal:true},{busy:true}]) {
       assert.deepEqual(dispatch(k,context),{prevented:false,actions:[]});
     }
     for (const extra of [{repeat:true},{isComposing:true}]) assert.equal(dispatch(k,{},extra).actions.length,0);
   }
 });
-test('F2 remains unbound and preserves default behavior', () => {
-  assert.equal(resolveShortcut(key('F2')), null);
-  assert.deepEqual(dispatch('F2'), {prevented:false, actions:[]});
+test('F2 edits in graph context and respects protected controls', () => {
+  assert.deepEqual(dispatch('F2'), {prevented:true, actions:['editElement']});
+  for (const guard of [{editable:true},{form:true},{modal:true},{canvas:false},{busy:true},{workspaceMode:'annotation'}])
+    assert.deepEqual(dispatch('F2',guard), {prevented:false, actions:[]});
 });
 
 test('one registration is removed with the same callback and capture mode', () => {

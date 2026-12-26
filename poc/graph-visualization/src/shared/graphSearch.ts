@@ -1,3 +1,4 @@
+import { typeLabel } from '../shared/graphEditor.ts'
 import type { GraphResponse } from "./types";
 
 export type GraphSearchResult =
@@ -82,7 +83,7 @@ export function searchGraph(
         matchedIn.push("description");
       }
 
-      if (textContainsSearch(node.type, normalizedQuery)) {
+      if (textContainsSearch(node.type, normalizedQuery) || textContainsSearch(typeLabel(node.type), normalizedQuery)) {
         matchedIn.push("type");
       }
 
@@ -98,7 +99,7 @@ export function searchGraph(
         kind: "node" as const,
         id: node.id,
         title: node.label,
-        detail: `Node · ${node.type} · ID ${node.id}`,
+        detail: `Item · ${typeLabel(node.type)} · ID ${node.id}`,
         matchedIn,
       };
     })
@@ -130,7 +131,7 @@ export function searchGraph(
         matchedIn.push("description");
       }
 
-      if (textContainsSearch(edge.type, normalizedQuery)) {
+      if (textContainsSearch(edge.type, normalizedQuery) || textContainsSearch(typeLabel(edge.type), normalizedQuery)) {
         matchedIn.push("type");
       }
 
@@ -148,7 +149,7 @@ export function searchGraph(
         source: edge.source,
         target: edge.target,
         title: `${sourceLabel} → ${targetLabel}`,
-        detail: `Edge · ${edge.type} · ID ${edge.id}`,
+        detail: `Connection · ${typeLabel(edge.type)} · ID ${edge.id}`,
         matchedIn,
       };
     })

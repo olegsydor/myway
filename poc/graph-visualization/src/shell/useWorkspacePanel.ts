@@ -21,7 +21,9 @@ export function useWorkspacePanel(annotationMode: boolean) {
   const [context, setContext] = useState<"details" | "edit" | null>(null);
   const [graph, setGraph] = useState(() => {
     const initial = initialPanelPreference(window.innerWidth, storage());
-    return { preference: initial.preference, persist: initial.migrated };
+    // A panel preference cannot restore an editor.
+    const preference = initial.preference.graphView === "search" ? initial.preference : {...initial.preference, open:false};
+    return { preference, persist: initial.migrated };
   });
   const [annotations, setAnnotations] = useState({ active: annotationMode, open: true });
   const [focusRequest, setFocusRequest] = useState<{ view: PanelView; control: string } | null>(null);
@@ -115,8 +117,12 @@ export function useWorkspacePanel(annotationMode: boolean) {
 
   return {
     focusAfterSubmit, focusField, context,
-    openDetails(invoker: HTMLElement) {
-      graphInvoker.current = invoker;
+    closeWithoutFocus() {
+      setContext(null);
+      setGraph(current => ({ preference:{...current.preference,open:false}, persist:true }));
+    },
+    openDetails(invoker?: HTMLElement) {
+      if (invoker) graphInvoker.current = invoker;
       setFocusRequest(null);
       setContext("details");
     },

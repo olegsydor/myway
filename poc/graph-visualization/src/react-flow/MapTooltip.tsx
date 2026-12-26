@@ -1,3 +1,4 @@
+import { typeLabel } from '../shared/graphEditor.ts'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { GraphResponse } from '../shared/types'
 
@@ -31,10 +32,10 @@ export function MapTooltip({ graph }: { graph: GraphResponse }) {
         setTip({
           x: e instanceof PointerEvent ? e.clientX : bounds.x + bounds.width/2,
           y: e instanceof PointerEvent ? e.clientY : bounds.y + bounds.height/2,
-          name: node ? node.label : record.type,
+          name: node ? node.label : typeLabel(record.type),
           lines: [edge ? label(edge.source) + ' → ' + label(edge.target) :
-            record.type.charAt(0).toUpperCase() + record.type.slice(1), record.description ?? '',
-            ...Object.entries(record.attributes).map(([k,v]) => k + ' · ' + String(v))].filter(Boolean),
+            typeLabel(record.type), record.description ?? '',
+            ...Object.entries(record.attributes).map(([k,v]) => k + ' · ' + (typeof v==='string'?v:JSON.stringify(v)))].filter(Boolean),
         })
       }, 1000)
     }

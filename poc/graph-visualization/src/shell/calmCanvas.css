@@ -54,7 +54,7 @@
 }
 .application-shell .react-flow-sidebar h3 { margin: 0 0 4px; font-size: 14px; font-weight: 600; }
 .application-shell .react-flow-sidebar label { color: var(--mw-secondary); font-size: 12px; flex-wrap: wrap; }
-.application-shell .react-flow-sidebar input:not([type="checkbox"]):not([type="radio"]),
+.application-shell .react-flow-sidebar input:not(:where(.graph-editor *, [type="checkbox"], [type="radio"])),
 .application-shell .react-flow-sidebar select {
   min-width: 0;
   max-width: 100%;

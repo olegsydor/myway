@@ -21,11 +21,13 @@ export function useGraphShortcuts(context: Omit<ShortcutContext, "canvas" | "cre
       }
       if (panelLauncher && !["createNode", "createEdge", "saveLayout"].includes(resolveShortcut(event) ?? "")) return;
       const modal = Boolean(document.querySelector('dialog[open], [role="dialog"][aria-modal="true"]'));
-      const canvas = Boolean(target?.closest(".react-flow-container"));
+      const canvas = Boolean(target?.closest(".react-flow-container")) ||
+        Boolean(target?.closest(".inspector:not(.graph-editor)") &&
+          (event.key === "F2" || (target.matches(".inspector") && event.key === "Delete")));
       const editable = isEditableTarget(event.target);
       const createSurface = panelLauncher || target === document.body;
       if (!dispatchShortcut(event, { ...latest.current, canvas, createSurface, editable, modal }) &&
-          latest.current.workspaceMode !== "annotation" && canvas && !editable && !modal && !latest.current.busy && !latest.current.form &&
+          latest.current.workspaceMode !== "annotation" && canvas && !editable && !modal && !latest.current.busy &&
           !event.repeat && !event.isComposing) latest.current.fallback(event);
     };
     return registerGraphKeyboard(window, listener);

@@ -9,11 +9,19 @@ export function HelpDialog({ open, onClose, returnFocus }: { open: boolean; onCl
     const element = dialog.current;
     if (!open || !element) return;
     const invoker = returnFocus ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
+    const field = invoker && "selectionStart" in invoker ? invoker as HTMLInputElement | HTMLTextAreaElement : null;
+    const start = field?.selectionStart;
+    const end = field?.selectionEnd;
+    const scroll = field?.scrollTop;
     if (!element.open) element.showModal();
     close.current?.focus();
     return () => {
       if (element.open) element.close();
-      if (invoker?.isConnected) invoker.focus();
+      if (invoker?.isConnected) invoker.focus({preventScroll:true});
+      if (field && start != null && end != null) {
+        field.setSelectionRange(start, end);
+        field.scrollTop = scroll ?? 0;
+      }
     };
   }, [open, returnFocus]);
   const mac = /Mac|iPhone|iPad/.test(navigator.platform);

@@ -1,0 +1,103 @@
+.application-shell .graph-editor { width:100%; height:100%; }
+.graph-editor .inspector-top { z-index:3; }
+.graph-editor form, .graph-editor fieldset { margin:0; padding:0; border:0; min-width:0; display:block; }
+.application-shell .react-flow-sidebar .graph-editor label, .graph-editor .detail-title {
+  display:block; margin:12px 0 5px; font:14px/1.5 "Helvetica Neue",Arial,sans-serif; color:#567078;
+}
+.graph-editor label > :is(input,textarea) { display:block; margin-top:5px; }
+.application-shell .graph-editor :is(input,textarea,button.choice) {
+  width:100%; min-width:0; padding:11px; border:1px solid #bdcbc9; background:white;
+  color:#1e3543; font:400 15px "Helvetica Neue",Arial,sans-serif; border-radius:10px; justify-content:start;
+}
+.application-shell .graph-editor textarea { height:84px; resize:vertical; }
+.application-shell .graph-editor button:disabled { opacity:.42; cursor:default; }
+.application-shell .graph-editor button.primary { color:white; background:var(--blue); }
+.application-shell .graph-editor button.outline { border:1px solid #c6d0d0; }
+.graph-editor .editor-buttons { display:flex; align-items:center; gap:7px; margin:8px 0 12px; padding:8px 0; }
+.graph-editor .editor-scope { display:block; margin-top:14px; }
+.graph-editor .editor-error { color:#a13f36; line-height:1.45; margin-top:8px; }
+.graph-editor .detail-pair { display:grid; grid-template-columns:1fr 1.45fr 30px; gap:5px; margin:8px 0; }
+.application-shell .graph-editor .detail-pair input { padding:9px; }
+.application-shell .detail-pair button { padding:0; }
+.detail-pair.json { grid-template-columns:1fr 30px; }
+.detail-pair.json label { grid-row:2; grid-column:1/-1; margin:0; }
+.graph-editor .editor-picker { position:relative; }
+.application-shell .graph-editor .editor-picker input { padding-right:34px; text-overflow:ellipsis; }
+.application-shell .graph-editor :is(.editor-picker input,button.choice):focus {
+  outline:none; border-color:#284e69; box-shadow:0 0 0 2px #829fa944;
+}
+.editor-picker:after {
+  content:''; position:absolute; right:16px; top:15px; width:7px; height:7px;
+  border:solid #567078; border-width:0 1.6px 1.6px 0; transform:rotate(45deg); pointer-events:none;
+}
+.editor-picker:has([aria-expanded=true]):after { transform:rotate(225deg); top:19px; }
+.editor-list {
+  position:relative; margin-top:6px; max-height:222px; overflow:auto; overscroll-behavior:contain;
+  background:#fffefa; border:1px solid #cbd7d5; border-radius:12px; padding:5px; box-shadow:0 4px 12px #1e35430e;
+}
+.editor-list [role=option] {
+  display:flex; align-items:center; gap:10px; min-height:42px; padding:6px 9px;
+  border-radius:8px; font-size:15px; line-height:1.35; cursor:pointer; overflow-wrap:anywhere;
+}
+.choice + .editor-list [role=option] { justify-content:space-between; }
+.editor-list .symbol { width:28px; height:28px; }
+.editor-list .symbol svg { width:16px; height:16px; }
+.editor-list [aria-selected=true] { background:#e6eeef; }
+.editor-list small { display:block; padding:8px 10px; }
+.editor-list .add-option { font-size:14px; color:#284e69; }
+.graph-editor .editor-notice { background:#edf2ec; border-radius:13px; padding:12px 14px; margin:10px 0 15px; line-height:1.48; }
+.graph-editor .editor-hint { background:#eef1eb; border-radius:12px; padding:13px 15px; font-size:14px; line-height:1.5; margin:17px 0; }
+.graph-editor dialog:not(.help-dialog) {
+  background:#fffefa; border:1px solid #d4dcd8; border-radius:20px; color:#1e3543;
+  padding:25px; width:min(414px,92vw); max-height:88vh; overflow:auto; box-shadow:0 12px 60px #1e354323;
+}
+.graph-editor dialog { zoom:calc(1 / var(--scale)); }
+.graph-editor dialog::backdrop { background:#1e354334; }
+.graph-editor dialog .editor-buttons { margin:0; padding:0; }
+.application-shell .graph-editor .nested-help { padding:4px; margin-left:auto; }
+.application-shell .editor-status {
+  position:absolute; top:calc(var(--top) + 12px); left:20px; z-index:8; display:flex; gap:8px;
+  color:var(--blue); font:14px "Helvetica Neue",Arial,sans-serif;
+}
+.application-shell .editor-status {
+  background:var(--paper); border:1px solid #cbd7d5; padding:10px 14px; color:var(--blue); border-radius:24px;
+}
+.application-shell .editor-status { top:auto; bottom:104px; left:40%; pointer-events:none; }
+.application-shell .first-run-hint {
+  left:50%; top:47%; transform:translate(-50%,-50%); text-align:center; background:transparent;
+  font:15px "Helvetica Neue",Arial,sans-serif; color:var(--ink);
+}
+.first-run-hint h2 { font:normal 31px Georgia,serif; }
+.application-shell .first-run-hint button { border-radius:24px; margin:5px; padding:10px 14px; border:1px solid #bdcbc9; background:var(--paper); color:var(--blue); }
+.application-shell .react-flow-sidebar .graph-editor fieldset > label:first-child { margin-top:7px; }
+.graph-editor fieldset > small:first-child { display:block; }
+.application-shell .react-flow-sidebar .graph-editor select {
+  display:block; width:100%; margin-top:5px; padding:11px; border:1px solid #bdcbc9;
+  border-radius:10px; font:15px "Helvetica Neue",Arial,sans-serif; background:white; color:#1e3543;
+}
+.application-shell .graph-editor :is(label, .detail-pair) :is(input,textarea):focus-visible {
+  outline:2px solid -webkit-focus-ring-color; outline-offset:-2px;
+}
+.application-shell .graph-editor .editor-picker input:focus { border-color:#284e69; }
+.graph-editor .detail-title { margin-top:18px; }
+.application-shell .first-run-hint button { display:inline-flex; align-items:center; gap:10px; font:500 15px "Helvetica Neue",Arial,sans-serif; }
+.application-shell .first-run-hint button:first-of-type { background:var(--blue); color:white; }
+
+.graph-editor .nested-editor[open], .graph-editor form {
+  display:flex; flex-direction:column; min-height:0; overflow:hidden; padding:0;
+}
+.graph-editor form { flex:1 1 auto; }
+.graph-editor .nested-header {
+  flex:none; position:static; margin:0; padding:16px 18px 12px 28px; display:flex; align-items:center;
+}
+.graph-editor .editor-body {
+  min-height:0; flex:1 1 auto; overflow:auto; overscroll-behavior:contain;
+  padding:4px 28px 20px; scroll-padding-block:10px;
+}
+.graph-editor form > .editor-buttons {
+  flex:none; padding:14px 28px 16px; margin:0; border-top:1px solid #dadfd9; background:var(--paper);
+}
+.application-shell .nested-header h3 { margin:0; }
+.graph-editor dialog[aria-labelledby="discard-title"] .editor-buttons { flex-wrap:wrap; }
+
+.application-shell .graph-editor textarea.connection-description:not([data-filled]) { height: 66px; }

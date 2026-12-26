@@ -184,8 +184,25 @@ export function AuthGate({ children }: { children: (user: User, generation: numb
     };
   }, [closeWorkspace, reloadRestoredWorkspace, validate]);
 
+  function canLeaveEditor() {
+    const leave = workspaceExit()?.leaveEditor;
+    if (!leave) return true;
+    return new Promise<boolean>(resolve => leave(() => resolve(true), () => {
+      setAccountOpen(false);
+      setLeaving(false);
+      setConfirmDeletion(false);
+      setRestorePreview(null);
+      setRestoreConfirmed(false);
+      setDeletionPassword("");
+      setFields(v => ({ ...v, password: "", current_password: "" }));
+      resolve(false);
+    }));
+  }
+
   async function submit(event: FormEvent) {
-    event.preventDefault(); setBusy(true); setError(""); setNotice("");
+    event.preventDefault();
+    if (user && !await canLeaveEditor()) return;
+    setBusy(true); setError(""); setNotice("");
     try {
       // Public actions use fresh pre-auth token; authenticated password change uses session token.
       if (!user) await preCsrf();
@@ -254,6 +271,7 @@ export function AuthGate({ children }: { children: (user: User, generation: numb
 
   async function deleteAccount(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!await canLeaveEditor()) return;
     setBusy(true); setError("");
     const email = user?.email ?? "";
     const started = identityGeneration();
@@ -347,6 +365,7 @@ export function AuthGate({ children }: { children: (user: User, generation: numb
         setError("Finish your current workspace edits before importing.");
         return;
       }
+      if (!await canLeaveEditor()) return;
       const result = await importDataFile(file);
       if (started !== identityGeneration()) return;
       if (result.nodes || result.edges || result.layouts) {
@@ -386,6 +405,7 @@ export function AuthGate({ children }: { children: (user: User, generation: numb
   async function confirmRestore(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!user || busy || !restorePreview?.counts.eligibility.allowed || !restoreConfirmed) return;
+    if (!await canLeaveEditor()) return;
     if (workspaceExit()?.busy) {
       setError("Finish your current workspace edits before restoring.");
       return;
@@ -477,7 +497,7 @@ export function AuthGate({ children }: { children: (user: User, generation: numb
             setAccountSection("danger"); setConfirmDeletion(true); setError(""); setNotice("");
             setFields(value => ({ ...value, password: "", current_password: "" }));
           }}
-          onSignOut={() => { if (workspaceExit()?.dirty) setLeaving(true); else void logout(false); }}
+          onSignOut={async () => { if (!await canLeaveEditor()) return; if (workspaceExit()?.dirty) setLeaving(true); else void logout(false); }}
           onBackToWorkspace={() => { setAccountOpen(false); setFields(v => ({ ...v, password: "", current_password: "" })); }}
         />}
     </AccountDialog>}

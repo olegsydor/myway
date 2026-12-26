@@ -54,7 +54,7 @@ test("canonical incident edges block incoming and outgoing node deletion", () =>
 });
 test("edge confirmation names type and canonical endpoints", () => {
   assert.equal(describeDeletion(graph,{kind:"edge",id:10})?.description,
-    'Delete edge “works at” from “Node 1” to “Node 2”? This cannot be undone.');
+    'Delete connection “Works at” from “Node 1” to “Node 2”? This cannot be undone.');
 });
 test("open and cancel preserve selection by never invoking mutation or success callbacks", () => {
   const h = harness();
@@ -146,3 +146,12 @@ test("missing canonical target cannot be deleted", async () => {
   assert.match(h.state.error,/no longer/);
   assert.deepEqual(h.calls,[]);
 });
+test('HTTP 409 while deleting an item reloads and blocks a second delete', async () => {
+  const h = harness()
+  h.setRemove(async () => { throw Object.assign(new Error('connected'), { status:409 }) })
+  h.controller.open({kind:'node',id:3})
+  await h.controller.confirm()
+  assert.equal(h.state.target?.blocked,true)
+  assert.equal(h.state.deleted,false)
+  assert.ok(h.calls.some(call=>(call as string[])[0]==='refresh'))
+})

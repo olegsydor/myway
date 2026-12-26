@@ -676,6 +676,30 @@ async function discardRecovery(): Promise<void> {
       controller.schedule(record);
       await controller.flush(current.recoveryScope, active?.id ?? null);
     },
+    async createdPosition(id: number) {
+      const current = latest.current;
+      if (!active) {
+        const positions = current.nodes.map(n=>n.position);
+        const point = { node_id:id, x:positions.length ? Math.max(...positions.map(p=>p.x))+300 : -70,
+          y:positions.length ? Math.min(...positions.map(p=>p.y)) : -29.5 };
+        // Bootstrap Main only for the very first item. Never save a working snapshot here.
+        if (!positions.length && !current.annotations.length && !initialSaveBlocked) {
+          const existing = await fetchLayouts();
+          const main = existing[0] ? await fetchLayout(existing[0].id) : await createInitialLayout([point], []);
+          if (!main.positions.some(p=>p.node_id===id)) throw Error("Missing initial position");
+          acceptSnapshot(main);
+          refreshPlan();
+        }
+        return point;
+      }
+      const layout = await fetchLayout(active.id);
+      const point = layout.positions.find(p=>p.node_id===id);
+      if (!point) throw Error("Missing item position");
+      setSaved(previous => previous && {...previous, positions:[
+        ...previous.positions.filter(p=>p.node_id!==id), point,
+      ]});
+      return point;
+    },
     active, layouts, dirty, phase, startupReady, cameraTransition,
     savedAnnotationCount: saved?.annotations.length ?? 0,
     recoveryOffer,

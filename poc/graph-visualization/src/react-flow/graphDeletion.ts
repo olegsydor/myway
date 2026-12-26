@@ -1,3 +1,4 @@
+import { typeLabel } from '../shared/graphEditor.ts'
 import type { GraphResponse } from "../shared/types.ts";
 
 export type DeleteIdentity = { kind: "node" | "edge"; id: number };
@@ -11,16 +12,17 @@ export function describeDeletion(graph: GraphResponse, identity: DeleteIdentity)
   if (identity.kind === "node") {
     const node = graph.nodes.find(node => node.id === identity.id);
     if (!node) return null;
-    const blocked = graph.edges.some(edge => edge.source === node.id || edge.target === node.id);
+    const count = graph.edges.filter(edge => edge.source === node.id || edge.target === node.id).length;
+    const blocked = count > 0;
     return { ...identity, blocked, description: blocked
-      ? `Node “${node.label}” cannot be deleted because it is connected to one or more edges.`
-      : `Delete node “${node.label}”? This cannot be undone.` };
+      ? `Can’t delete “${node.label}”. This item is still connected. Remove ${count} connection${count === 1 ? "" : "s"} first.`
+      : `Delete item “${node.label}”? This cannot be undone.` };
   }
   const edge = graph.edges.find(edge => edge.id === identity.id);
   if (!edge) return null;
   const label = (id: number) => graph.nodes.find(node => node.id === id)?.label ?? `Node #${id}`;
   return { ...identity, blocked: false,
-    description: `Delete edge “${edge.type}” from “${label(edge.source)}” to “${label(edge.target)}”? This cannot be undone.` };
+    description: `Delete connection “${typeLabel(edge.type)}” from “${label(edge.source)}” to “${label(edge.target)}”? This cannot be undone.` };
 }
 
 type SelectionItem = { id: string; selected?: boolean; hidden?: boolean };
@@ -53,7 +55,7 @@ export function createGraphDeletionController(deps: Dependencies) {
   async function refreshAfterDelete() {
     try {
       await deps.refresh();
-      deps.onMessage(`${state.target?.kind === "node" ? "Node" : "Edge"} deleted`);
+      deps.onMessage(`${state.target?.kind === "node" ? "Item" : "Connection"} deleted`);
       update(EMPTY_DELETE_STATE);
     } catch (error) {
       const message = `Deletion succeeded, but graph refresh failed: ${error instanceof Error ? error.message : "Unknown error"}. Retry refreshing the graph.`;
@@ -81,6 +83,16 @@ export function createGraphDeletionController(deps: Dependencies) {
         deps.onDeleted(target);
         await refreshAfterDelete();
       } catch (error) {
+        if (target.kind === "node" && error instanceof Error && 'status' in error && error.status === 409) {
+          const blocked = {...target, blocked:true, description:"This item is now connected. Review its connections first."};
+          try {
+            await deps.refresh();
+            update({...state, target:blocked, busy:false});
+          } catch {
+            update({...state, target:blocked, busy:false, error:"Reload the map to see the latest connections."});
+          }
+          return;
+        }
         const message = error instanceof Error ? error.message : `Failed to delete ${target.kind}`;
         update({ ...state, busy: false, error: message });
         deps.onMessage(message);

@@ -1,3 +1,4 @@
+import { typeLabel } from '../shared/graphEditor.ts'
 import { cardOrigin, cardWidth } from './mapGeometry.ts'
 import {
   Position,
@@ -72,14 +73,14 @@ export function toReactFlowElements(
     type: 'myWay',
     source: `n-${edge.source}`,
     target: `n-${edge.target}`,
-    label: edge.type,
+    label: typeLabel(edge.type),
     data: {
       originalId: edge.id,
       edgeType: edge.type,
       description: edge.description,
       attributes: edge.attributes,
     },
-    ariaLabel: edge.type,
+    ariaLabel: typeLabel(edge.type),
   }))
 
   return {

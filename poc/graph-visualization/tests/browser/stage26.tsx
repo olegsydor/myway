@@ -42,7 +42,7 @@ const graph: GraphResponse = {
     description: description ?? null, attributes: facts(details),
   })),
   edges: E.map(([from, to, type, description, details], i) => ({
-    id: i + 1, source: from + 1, target: to + 1, type,
+    id: i + 1, source: from + 1, target: to + 1, type: type.toLowerCase().replaceAll(' ', '_'),
     description: description ?? null, attributes: facts(details),
   })),
   meta: { nodes_count: N.length, edges_count: E.length },
@@ -91,7 +91,7 @@ window.fetch = async (input, init) => {
   const path = pathname.slice(4)
   if (request.method === 'GET') {
     if (path === '/node-types') return json(types.map((name, i) => ({ id: i + 1, code: name.toLowerCase(), name })))
-    if (path === '/edge-types') return json(rels.map((name, i) => ({ id: i + 1, code: name, name })))
+    if (path === '/edge-types') return json(rels.map((name, i) => ({ id: i + 1, code: name.toLowerCase().replaceAll(' ', '_'), name })))
     if (path === '/graph') return json(graph)
     if (path === '/layouts') return json([main])
     if (path === '/layouts/1') return json(main)

@@ -1,15 +1,17 @@
+import { Icon } from "../shell/Icon";
 import { MapTooltip } from "./MapTooltip";
 import { usePanelCamera } from "./usePanelCamera";
 import { mapPresentation, type Trace } from "./mapPresentation";
-import { nodeLimitMessage, planLimitMessage, useEntitlements } from "../auth/entitlements";
+import { useEntitlements } from "../auth/entitlements";
 import { registerWorkspace } from "../auth/workspaceLifecycle";
 import { GRAPH_APPEARANCE } from "./graphAppearance.ts";
 import { useWorkspaceTitle } from "./useWorkspaceTitle";
 import { useLayoutViewport } from "./useLayoutViewport";
 import { MapZoom } from "../shell/MapZoom";
-import { ItemDetails } from "../shell/ItemDetails";
+import { ConnectionDetails, ItemDetails } from "../shell/ItemDetails";
 import { WorkspacePanel } from "../shell/WorkspacePanel";
-import { CreatePanelTabs } from "../shell/CreatePanelTabs";
+import { GraphEditor, type EditorActions, type Session } from "../shell/GraphEditor";
+import { typeLabel } from "../shared/graphEditor";
 import { useWorkspacePanel } from "../shell/useWorkspacePanel";
 import { ApplicationShell } from "../shell/ApplicationShell";
 import { ApplicationBar } from "../shell/ApplicationBar";
@@ -58,14 +60,10 @@ import type { GraphSearchResult } from "../shared/graphSearch";
 import "@xyflow/react/dist/style.css";
 
 import {
-  createEdge,
-  createNode,
   deleteEdge,
   deleteNode,
   fetchEdgeTypes,
   fetchNodeTypes,
-  updateEdge,
-  updateNode,
 } from "../shared/api";
 
 import {
@@ -200,28 +198,6 @@ interface ReactFlowMetrics {
   layoutMs: number | null;
 }
 
-interface PropertyRow {
-  key: string;
-  value: string;
-}
-
-function propertyRowsToObject(rows: PropertyRow[]): Record<string, unknown> {
-  return Object.fromEntries(
-    rows
-      .map((row) => [row.key.trim(), row.value])
-      .filter(([key]) => key.length > 0),
-  );
-}
-
-function objectToPropertyRows(
-  attributes: Record<string, unknown>,
-): PropertyRow[] {
-  return Object.entries(attributes).map(([key, value]) => ({
-    key,
-    value: String(value),
-  }));
-}
-
 interface BranchSelection {
   graph: GraphResponse;
   anchorId: string;
@@ -292,17 +268,25 @@ useEffect(() => {
   const [edges, setEdges, onEdgesChange] = useEdgesState<ReactFlowEdge>([]);
 
   const [isDeletingNode, setIsDeletingNode] = useState(false);
-  const [isCreatingNode, setIsCreatingNode] = useState(false);
-  const [isUpdatingNode, setIsUpdatingNode] = useState(false);
-  const [isCreatingEdge, setIsCreatingEdge] = useState(false);
-  const [isUpdatingEdge, setIsUpdatingEdge] = useState(false);
+
   const [isDeletingEdge, setIsDeletingEdge] = useState(false);
   const [isRefreshingGraph, setIsRefreshingGraph] = useState(false);
   const [annotations, setAnnotations] = useState<Annotation[]>([]);
   const [annotationBusy, setAnnotationBusy] = useState(false);
   const [flowReady, setFlowReady] = useState(false);
-  const graphBusy = isCreatingNode || isUpdatingNode || isDeletingNode ||
-    isCreatingEdge || isUpdatingEdge || isDeletingEdge || isRefreshingGraph;
+  const [writing, setWriting] = useState(false);
+  const graphBusy = writing || isDeletingNode || isDeletingEdge || isRefreshingGraph;
+  const [session, setSession] = useState<Session | null>(null);
+  const dragged = useRef(false);
+  const [reloadTypes, setReloadTypes] = useState(0);
+  const [editorStatus, setEditorStatus] = useState("");
+  const editor = useRef<EditorActions>(null);
+  const placement = useRef<{node_id:number; x:number; y:number} | null>(null);
+  useEffect(() => {
+    if (!editorStatus) return;
+    const timer = setTimeout(() => setEditorStatus(""), 4000);
+    return () => clearTimeout(timer);
+  }, [editorStatus]);
   const layout = usePersistentLayout({
     nodes,
     annotations,
@@ -367,14 +351,12 @@ useEffect(() => {
     }
   }
 
-
+  const [connectionId, setConnectionId] = useState<number | null>(null);
   const ordinaryTarget = useRef<string | null>(null);
   const [deleteState, setDeleteState] = useState<DeleteState>(EMPTY_DELETE_STATE);
   const [selectedElement, setSelectedElement] = useState("None");
   const [selectedNodeForEdit, setSelectedNodeForEdit] =
     useState<ReactFlowNode | null>(null);
-  const [selectedEdgeForEdit, setSelectedEdgeForEdit] =
-    useState<ReactFlowEdge | null>(null);
 
   const [branchSelection, setBranchSelection] =
     useState<BranchSelection | null>(null);
@@ -401,7 +383,6 @@ useEffect(() => {
 
   const [selectionRectangle, setSelectionRectangle] =
     useState<SelectionRectangle | null>(null);
-
 
   const { plan, refresh: refreshPlan } = useEntitlements();
   const nodeLimit = plan?.limits.nodes ?? null;
@@ -462,7 +443,7 @@ useEffect(() => {
   function handleRectanglePointerDown(
     event: ReactPointerEvent<HTMLDivElement>,
   ) {
-    if (annotationMode || layout.isLocked() || event.button !== 0 || !event.shiftKey) {
+    if (moveLocked || annotationMode || layout.isLocked() || event.button !== 0 || !event.shiftKey) {
       return;
     }
 
@@ -791,7 +772,7 @@ useEffect(() => {
       });
     }
 
-    if (layout.isLocked()) {
+    if (moveLocked || graphBusy || layout.isLocked()) {
       changes = changes.filter(
         (change) =>
           change.type === "select" ||
@@ -870,7 +851,7 @@ useEffect(() => {
         }
       });
     },
-    [activeBranch, activeManualGroup, setNodes, layout.isLocked, annotationMode],
+    [activeBranch, activeManualGroup, setNodes, layout.isLocked, annotationMode, moveLocked, graphBusy],
   );
 
   const visibleBranchCount = activeBranch
@@ -882,8 +863,8 @@ useEffect(() => {
   const [trace, setTrace] = useState<Trace | null>(null);
   const { cards, lines } = useMemo(() => mapPresentation(
     nodes, edges, trace, activeBranch ?? activeManualGroup,
-    moveLocked || layout.locked || !!deleteState.target, annotationMode,
-  ), [nodes, edges, trace, activeBranch, activeManualGroup, moveLocked, layout.locked, deleteState.target, annotationMode]);
+    graphBusy || moveLocked || layout.locked || !!deleteState.target, annotationMode,
+  ), [nodes, edges, trace, activeBranch, activeManualGroup, graphBusy, moveLocked, layout.locked, deleteState.target, annotationMode]);
 
   function handleSelectBranch() {
     if (annotationMode) return;
@@ -909,21 +890,6 @@ useEffect(() => {
     });
   }
 
-  const [editEdgeSourceId, setEditEdgeSourceId] = useState("");
-  const [editEdgeTargetId, setEditEdgeTargetId] = useState("");
-  const [editEdgeTypeId, setEditEdgeTypeId] = useState("");
-  const [editEdgeDescription, setEditEdgeDescription] = useState("");
-  const [editEdgeProperties, setEditEdgeProperties] = useState<PropertyRow[]>(
-    [],
-  );
-
-  const [editNodeTypeId, setEditNodeTypeId] = useState("");
-  const [editNodeName, setEditNodeName] = useState("");
-  const [editNodeDescription, setEditNodeDescription] = useState("");
-  const [editNodeProperties, setEditNodeProperties] = useState<PropertyRow[]>(
-    [],
-  );
-
   const [metrics, setMetrics] = useState<ReactFlowMetrics>({
     adapterMs: 0,
     initializationMs: 0,
@@ -931,32 +897,22 @@ useEffect(() => {
     layoutMs: null,
   });
 
-
   const [selectedNodeType, setSelectedNodeType] = useState("all");
   const [selectedEdgeType, setSelectedEdgeType] = useState("all");
 
   const [pathStart, setPathStart] = useState("");
   const [pathEnd, setPathEnd] = useState("");
   const [actionMessage, setActionMessage] = useState("");
-  const [nodeFeedback, setNodeFeedback] = useState<{ error?: string; success?: string }>({});
-  const [edgeFeedback, setEdgeFeedback] = useState<{ error?: string; success?: string }>({});
+
   const [availableNodeTypes, setAvailableNodeTypes] = useState<NodeType[]>([]);
   const [availableEdgeTypes, setAvailableEdgeTypes] = useState<EdgeType[]>([]);
-  const [newNodeTypeId, setNewNodeTypeId] = useState("");
-  const [newNodeProperties, setNewNodeProperties] = useState<PropertyRow[]>([]);
-  const [newNodeName, setNewNodeName] = useState("");
-  const [newNodeDescription, setNewNodeDescription] = useState("");
 
-  const [newEdgeSourceId, setNewEdgeSourceId] = useState("");
-  const [newEdgeTargetId, setNewEdgeTargetId] = useState("");
-  const [newEdgeTypeId, setNewEdgeTypeId] = useState("");
-  const [newEdgeDescription, setNewEdgeDescription] = useState("");
-  const [newEdgeProperties, setNewEdgeProperties] = useState<PropertyRow[]>([]);
   const nodeTypes = graphTypeOptions(graphData.nodes, availableNodeTypes);
   const edgeTypes = graphTypeOptions(graphData.edges, availableEdgeTypes);
 
   const resetHighlighting = useCallback(() => {
     ordinaryTarget.current = null;
+    setConnectionId(null);
     setBranchSelection(null);
     setNodes(clearNodeHighlights);
     setEdges(clearEdgeHighlights);
@@ -964,7 +920,7 @@ useEffect(() => {
     setTrace(null);
     setSelectedElement("None");
     setSelectedNodeForEdit(null);
-    setSelectedEdgeForEdit(null);
+
     setActionMessage("");
   }, [setEdges, setNodes]);
 
@@ -1002,7 +958,7 @@ useEffect(() => {
     setTrace(null);
     setSelectedElement("None");
     setSelectedNodeForEdit(null);
-    setSelectedEdgeForEdit(null);
+
   }
   const handleNodeClick = useCallback(
     (selectedNode: ReactFlowNode, event?: Pick<MouseEvent, "ctrlKey" | "metaKey" | "preventDefault">) => {
@@ -1032,33 +988,14 @@ useEffect(() => {
       setTrace(null);
       setNodes(current => current.map(node => ({ ...node, selected: node.id === selectedNode.id })));
       setEdges(clearEdgeHighlights);
-      setSelectedEdgeForEdit(null);
+
+      setConnectionId(null);
       ordinaryTarget.current = selectedNode.id;
       setSelectedNodeForEdit(selectedNode);
 
-      const selectedGraphNode = graphData.nodes.find(
-        (node) => `n-${node.id}` === selectedNode.id,
-      );
-
-      const selectedNodeType = availableNodeTypes.find(
-        (type) => type.code === selectedNode.data.nodeType,
-      );
-
-      setEditNodeTypeId(selectedNodeType ? String(selectedNodeType.id) : "");
-
-      setEditNodeName(
-        selectedGraphNode?.label ?? String(selectedNode.data.label),
-      );
-
-      setEditNodeDescription(selectedGraphNode?.description ?? "");
-
-      setEditNodeProperties(
-        objectToPropertyRows(selectedGraphNode?.attributes ?? {}),
-      );
-
       setSelectedElement(`Node: ${String(selectedNode.data.label)}`);
     },
-    [graphData, branchSelection, availableNodeTypes, setEdges, setNodes, annotationMode, isLayoutLocked],
+    [graphData, branchSelection, setEdges, setNodes, annotationMode, isLayoutLocked],
   );
 
   const handleEdgeClick = useCallback(
@@ -1068,41 +1005,20 @@ useEffect(() => {
 
       setSelectedNodeForEdit(null);
       ordinaryTarget.current = selectedEdge.id;
-      setSelectedEdgeForEdit(selectedEdge);
-      const selectedGraphEdge = graphData.edges.find(
-        (edge) => `e-${edge.id}` === selectedEdge.id,
-      );
-
-      const selectedEdgeType = availableEdgeTypes.find(
-        (type) => type.code === selectedEdge.data?.edgeType,
-      );
-
-      setEditEdgeSourceId(
-        selectedGraphEdge ? String(selectedGraphEdge.source) : "",
-      );
-
-      setEditEdgeTargetId(
-        selectedGraphEdge ? String(selectedGraphEdge.target) : "",
-      );
-
-      setEditEdgeTypeId(selectedEdgeType ? String(selectedEdgeType.id) : "");
-
-      setEditEdgeDescription(selectedGraphEdge?.description ?? "");
-
-      setEditEdgeProperties(
-        objectToPropertyRows(selectedGraphEdge?.attributes ?? {}),
-      );
 
       setTrace(null);
       setNodes(clearNodeHighlights);
       setEdges(current => current.map(edge => ({ ...edge, selected: edge.id === selectedEdge.id })));
       setSelectedElement(`Edge: ${String(selectedEdge.label)}`);
     },
-    [graphData.edges, availableEdgeTypes, setEdges, setNodes, annotationMode, isLayoutLocked],
+    [setEdges, setNodes, annotationMode, isLayoutLocked],
   );
 
-  const deleteContext = useRef({ graphData, layout, onGraphChanged, annotationMode });
-  useLayoutEffect(() => { deleteContext.current = { graphData, layout, onGraphChanged, annotationMode }; });
+  const reopen = useRef<number | undefined>(undefined);
+  const reopenEdge = useRef<number | null>(null);
+  const panel = useWorkspacePanel(annotationMode);
+  const deleteContext = useRef({ graphData, layout, onGraphChanged, annotationMode, panel });
+  useLayoutEffect(() => { deleteContext.current = { graphData, layout, onGraphChanged, annotationMode, panel }; });
   const [deletion] = useState(() => createGraphDeletionController({
     graph: () => deleteContext.current.graphData,
     available: () => !deleteContext.current.annotationMode && !deleteContext.current.layout.blocked && !deleteContext.current.layout.isLocked(),
@@ -1112,10 +1028,13 @@ useEffect(() => {
     onState: setDeleteState,
     onMessage: setActionMessage,
     onDeleted: target => {
+      if (target.kind === "edge") setSession(null);
       if (target.kind === "node") refreshPlan();
+      setConnectionId(null);
+      deleteContext.current.panel.closeWithoutFocus();
       ordinaryTarget.current = null;
       setSelectedNodeForEdit(null);
-      setSelectedEdgeForEdit(null);
+
       setTrace(null);
       setSelectedElement("None");
       const id = `${target.kind === "node" ? "n" : "e"}-${target.id}`;
@@ -1124,22 +1043,77 @@ useEffect(() => {
     },
   }));
 
-  const panel = useWorkspacePanel(annotationMode);
-  const createActive = panel.open && (panel.view === "create-node" || panel.view === "create-edge");
-  function focusForm(key: "createNode" | "createEdge", invoker?: HTMLElement) {
+  const item = selectedNodeForEdit && graphData.nodes.find(node => node.id === selectedNodeForEdit.data.originalId);
+  const connectionDetail = graphData.edges.find(edge => edge.id === connectionId);
+  const editing = !!session?.original;
+  function replaceForm(next: () => void, keep?: () => void) {
+    if (!editor.current) return next();
+    editor.current.guard(() => {
+      setSession(null);
+      panel.closeWithoutFocus();
+      next();
+    }, keep);
+  }
+  function focusForm(key: "createNode" | "createEdge", invoker?: HTMLElement, type?: string) {
     const trigger = invoker ?? document.activeElement?.closest<HTMLElement>(".dock button, .react-flow__node")
       ?? document.querySelector<HTMLElement>(".react-flow-container") ?? undefined;
-    if (key === "createNode") panel.openCreateNode(trigger);
-    else panel.openCreateEdge(trigger);
+    const connection = key === "createEdge";
+    if (session && !editing && session.connection === connection) {
+      editor.current?.focus();
+      return;
+    }
+    replaceForm(() => {
+      setSession({connection, type, from: connection && panel.context === "details" ? item ?? undefined : undefined});
+      if (panel.context) resetHighlighting();
+      setEditorStatus("");
+      if (connection) panel.openCreateEdge(trigger, false);
+      else panel.openCreateNode(trigger, false);
+    });
   }
-
-  const item = selectedNodeForEdit && graphData.nodes.find(node => node.id === selectedNodeForEdit.data.originalId);
-  const editing = panel.context === "edit" && Boolean(item || selectedEdgeForEdit);
+  function editRecord(original: NonNullable<Session["original"]>) {
+    if (session || annotationMode || layout.blocked || layout.isLocked()) return;
+    const connection = "source" in original;
+    setConnectionId(connection ? original.id : null);
+    setSession({connection, original});
+    panel.edit();
+  }
+  function finishEditor(id?: number, saved?: boolean) {
+    setSession(null);
+    if (saved) setEditorStatus("Saved across all layouts");
+    if (session?.connection && session.original) {
+      const edge = edges.find(e => e.data?.originalId === session.original?.id);
+      if (edge) handleEdgeClick(edge);
+      if (saved) reopenEdge.current = session.original.id;
+      setConnectionId(session.original.id);
+      panel.openDetails();
+      return;
+    }
+    if (id && saved) reopen.current = id;
+    resetHighlighting();
+    const node = id && nodes.find(n => n.data.originalId === id);
+    if (node) {
+      handleNodeClick(node);
+      panel.openDetails(document.querySelector<HTMLElement>(".react-flow-container")!);
+    } else panel.close();
+  }
+  async function refreshEditor(newId?: number) {
+    if (newId) {
+      const point = await layout.createdPosition(newId);
+      placement.current = point;
+      refreshPlan();
+    }
+    await onGraphChanged();
+  }
+  function pickEndpoint(id: number) {
+    const record = graphData.nodes.find(n=>n.id===id);
+    return record && editor.current?.pick(record);
+  }
 
   const onCameraMoveEnd = usePanelCamera(instanceRef, camera.ready,
     panel.open && panel.context && item ? selectedNodeForEdit.id : null, camera.moved);
 
   function closePanel() {
+    if (session) { editor.current?.cancel(); return; }
     if (panel.context) resetHighlighting();
     panel.close();
   }
@@ -1147,9 +1121,35 @@ useEffect(() => {
   function openConnection(id: string, invoker?: HTMLElement) {
     const edge = edges.find(candidate => candidate.id === id);
     if (!edge || annotationMode || isLayoutLocked()) return;
-    handleEdgeClick(edge);
-    if (invoker) panel.openDetails(invoker);
-    panel.edit();
+    const original = graphData.edges.find(e=>e.id===edge.data?.originalId);
+    if (!original || (session?.connection && session.original?.id === original.id)) return;
+    replaceForm(() => {
+      handleEdgeClick(edge);
+      setConnectionId(original.id);
+      panel.openDetails(invoker);
+    });
+  }
+
+  function editSelection() {
+    const selected = ordinaryDeleteIdentity(nodes, edges, Boolean(activeManualGroup || activeBranch), ordinaryTarget.current);
+    if (!selected) return;
+    const records = selected.kind === "edge" ? graphData.edges : graphData.nodes;
+    const record = records.find(candidate => candidate.id === selected.id);
+    if (record) editRecord(record);
+  }
+
+  function selectCard(node: ReactFlowNode, target: HTMLElement, event: Pick<MouseEvent, "ctrlKey" | "metaKey" | "preventDefault">) {
+    if (annotationMode || isLayoutLocked() || graphBusy) return;
+    if (event.ctrlKey || event.metaKey || activeBranch?.anchorId === node.id) {
+      handleNodeClick(node, event);
+    } else if (session?.connection && pickEndpoint(node.data.originalId)) {
+      return;
+    } else if (session?.connection || session?.original?.id !== node.data.originalId) {
+      replaceForm(() => {
+        handleNodeClick(node);
+        panel.openDetails(target);
+      });
+    }
   }
 
   function openPaths(button: HTMLElement) {
@@ -1282,69 +1282,6 @@ useEffect(() => {
     applyTypeFilters(selectedNodeType, edgeType);
   }
 
-  async function handleUpdateEdge() {
-    if (annotationMode || layout.isLocked()) return;
-    if (!selectedEdgeForEdit) {
-      return;
-    }
-
-    if (!selectedEdgeForEdit.data) {
-      setActionMessage("Selected Edge has no data");
-      return;
-    }
-
-    const sourceNodeId = Number(editEdgeSourceId);
-    const targetNodeId = Number(editEdgeTargetId);
-    const edgeTypeId = Number(editEdgeTypeId);
-
-    if (!Number.isInteger(sourceNodeId) || sourceNodeId <= 0) {
-      setActionMessage("Select a valid source Node");
-      return;
-    }
-
-    if (!Number.isInteger(targetNodeId) || targetNodeId <= 0) {
-      setActionMessage("Select a valid target Node");
-      return;
-    }
-
-    if (!Number.isInteger(edgeTypeId) || edgeTypeId <= 0) {
-      setActionMessage("Select a valid Edge type");
-      return;
-    }
-
-    const properties = propertyRowsToObject(editEdgeProperties);
-
-    setIsUpdatingEdge(true);
-
-    try {
-      await updateEdge(selectedEdgeForEdit.data.originalId, {
-        source_node_id: sourceNodeId,
-        target_node_id: targetNodeId,
-        edge_type_id: edgeTypeId,
-        description: editEdgeDescription.trim() || null,
-        properties,
-      });
-
-      await onGraphChanged();
-
-      setSelectedEdgeForEdit(null);
-      setActionMessage("Edge updated");
-    } catch (updateError) {
-      setActionMessage(
-        updateError instanceof Error
-          ? updateError.message
-          : "Failed to update Edge",
-      );
-    } finally {
-      setIsUpdatingEdge(false);
-    }
-  }
-
-  function handleDeleteEdge() {
-    if (annotationMode) return;
-    if (selectedEdgeForEdit?.data) deletion.open({ kind: "edge", id: selectedEdgeForEdit.data.originalId });
-  }
-
   function handleShowFreeNodes() {
     if (annotationMode) return;
     ordinaryTarget.current = null;
@@ -1359,7 +1296,6 @@ useEffect(() => {
     setSelectedNodeType("all");
     setSelectedEdgeType("all");
     setSelectedNodeForEdit(null);
-    setSelectedEdgeForEdit(null);
 
     if (freeNodeIds.size === 0) {
       restoreAllElements();
@@ -1412,7 +1348,6 @@ useEffect(() => {
 
     setSelectedNodeType("all");
     setSelectedEdgeType("all");
-    setSelectedEdgeForEdit(null);
 
     setNodes(current => current.map(node => ({ ...node, hidden: false, selected: false })));
     setEdges(current => current.map(edge => ({ ...edge, hidden: false, selected: false })));
@@ -1500,12 +1435,16 @@ useEffect(() => {
     fitNodeIds(pathNodeIds);
   }
 
+  const arrangeDialog = useRef<HTMLDialogElement>(null);
+  const requestedLayout = useRef<LayoutName>("grid");
   const runLayout = useCallback(
-    (layoutName: LayoutName) => {
+    (layoutName: LayoutName, confirmed = false) => {
       if (annotationMode || layout.isLocked() || layout.blocked) return;
-      if (layout.dirty && !window.confirm(
-        "This will replace the current unsaved node arrangement. Continue?",
-      )) return;
+      if (layout.dirty && !confirmed) {
+        requestedLayout.current = layoutName;
+        arrangeDialog.current?.showModal();
+        return;
+      }
       setBranchSelection(null);
 
       const layoutStartedAt = performance.now();
@@ -1535,25 +1474,25 @@ useEffect(() => {
 
   useLayoutEffect(() => registerWorkspace({
     dirty: layout.dirty,
+    leaveEditor: session ? replaceForm : undefined,
     busy: layout.blocked || layout.locked || Boolean(annotationWorkspace.editor) || annotationWorkspace.gestureActive,
     save: () => layout.save(),
     preserve: () => layout.preserveRecovery(),
     stopRecovery: layout.stopRecovery,
-  }), [layout, annotationWorkspace.editor, annotationWorkspace.gestureActive]);
+  }));
 
-  const formActive = editing || createActive;
   const commands = useWorkspaceCommands({
-    annotationMode, nodeLimitReason: nodeLimitReached ? "Free node limit reached" : undefined, blocked: layout.blocked, locked: layout.locked, dirty: layout.dirty && !layout.initialSaveBlocked, saveProtected: formActive || Boolean(annotationWorkspace.editor), ready: flowReady && layout.startupReady,
+    annotationMode, nodeLimitReason: nodeLimitReached ? "Free node limit reached" : undefined, blocked: layout.blocked, locked: layout.locked, dirty: layout.dirty && !layout.initialSaveBlocked, saveProtected: Boolean(annotationWorkspace.editor), ready: flowReady && layout.startupReady,
   }, {
     save: () => {
       if (document.querySelector('dialog[open], [role="dialog"][aria-modal="true"]') ||
-          formActive || annotationWorkspace.editor) {
+          annotationWorkspace.editor) {
         setActionMessage("Finish or cancel the current operation first."); return;
       }
       return layout.save();
     }, focusForm, arrange: name => runLayout(name), reset: () => {
       setManualGroup(null);
-      if (panel.context) panel.close();
+      if (!session && panel.context) panel.close();
       resetHighlighting();
     },
     fit: () => { void fitCamera({ padding: 0.1, duration: 300 }); },
@@ -1564,8 +1503,8 @@ useEffect(() => {
     annotationGesture: annotationWorkspace.gestureActive,
     annotationEditing: Boolean(annotationWorkspace.editor),
     busy: layout.blocked || layout.isLocked(),
-    form: formActive,
-    notice: () => setActionMessage("Finish or cancel the current operation first."),
+    form: !!session,
+    notice: () => setEditorStatus("Finish the current operation before saving the layout."),
     fallback: event => { if (!moveLocked) groupKeyHandler.current(event); },
     run: action => {
       if (action === "saveLayout") {
@@ -1574,6 +1513,8 @@ useEffect(() => {
         commands[action].run();
       } else if (action === "cancelAnnotation") {
         annotationWorkspace.cancel();
+      } else if (action === "editElement") {
+        editSelection();
       } else if (action === "deleteElement" && annotationMode) {
         annotationWorkspace.requestDelete();
       } else if (action === "deleteElement") {
@@ -1593,14 +1534,6 @@ useEffect(() => {
       .then(([nodeTypes, edgeTypes]) => {
         setAvailableNodeTypes(nodeTypes);
         setAvailableEdgeTypes(edgeTypes);
-
-        if (nodeTypes.length > 0) {
-          setNewNodeTypeId(String(nodeTypes[0].id));
-        }
-
-        if (edgeTypes.length > 0) {
-          setNewEdgeTypeId(String(edgeTypes[0].id));
-        }
       })
       .catch((loadError) => {
         if (
@@ -1618,7 +1551,7 @@ useEffect(() => {
       });
 
     return () => controller.abort();
-  }, []);
+  }, [reloadTypes]);
 
   useEffect(() => {
     const adapterStartedAt = performance.now();
@@ -1628,9 +1561,20 @@ useEffect(() => {
     const initializationStartedAt = performance.now();
     const renderStartedAt = performance.now();
 
+    const added = placement.current;
+    if (added && graphData.nodes.some(n=>n.id===added.node_id)) {
+      placement.current = null;
+      const flow = instanceRef.current;
+      if (flow) {
+        const zoom = flow.getZoom();
+        const panelLeft = document.querySelector(".workspace-panel:not([hidden])")?.getBoundingClientRect().left;
+        const width = graphData.nodes.length === 1 ? innerWidth : panelLeft ?? innerWidth;
+        void flow.setViewport({zoom, x:width/2-(added.x+70)*zoom, y:innerHeight/2-(added.y+29.5)*zoom});
+      }
+    }
     setNodes((currentNodes) => {
       // Initial load: apply the selected automatic layout.
-      if (currentNodes.length === 0) {
+      if (!added && currentNodes.length === 0) {
         return positionNodes(
           elements.nodes,
           elements.edges,
@@ -1676,6 +1620,7 @@ useEffect(() => {
           ...node,
           position:
             previous?.position ??
+            (added?.node_id === node.data.originalId ? {x:added.x,y:added.y} : undefined) ??
             newPositions.get(node.id) ??
             node.position,
         };
@@ -1691,11 +1636,20 @@ useEffect(() => {
     );
 
     ordinaryTarget.current = null;
-    setEdges(elements.edges);
+    const restoredEdge = reopenEdge.current;
+    reopenEdge.current = null;
+    if (restoredEdge !== null) ordinaryTarget.current = "e-" + restoredEdge;
+    setEdges(restoredEdge === null ? elements.edges :
+      elements.edges.map(edge => ({...edge, selected:edge.data?.originalId === restoredEdge})));
     setTrace(null);
     setSelectedElement("None");
-    setSelectedNodeForEdit(null);
-    setSelectedEdgeForEdit(null);
+    const selected = elements.nodes.find(node=>node.data.originalId===reopen.current);
+    reopen.current = undefined;
+    setSelectedNodeForEdit(selected ?? null);
+    if (selected) {
+      ordinaryTarget.current = selected.id;
+      setNodes(previous=>previous.map(n=>({...n, selected:n.id===selected.id})));
+    }
     setSelectedNodeType("all");
     setSelectedEdgeType("all");
 
@@ -1726,155 +1680,6 @@ useEffect(() => {
     };
   }, [graphData, setEdges, setNodes]);
 
-  async function handleCreateNode() {
-    if (nodeLimitReached || isCreatingNode || annotationMode || layout.isLocked()) return;
-    const name = newNodeName.trim();
-    const nodeTypeId = Number(newNodeTypeId);
-
-    if (!name) {
-      setNodeFeedback({ error: "Node name is required" });
-      panel.focusField("create-node", "[data-create-name]");
-      return;
-    }
-
-    if (!Number.isInteger(nodeTypeId) || nodeTypeId <= 0) {
-      setNodeFeedback({ error: "Select a valid Node type" });
-      panel.focusField("create-node", "select");
-      return;
-    }
-
-    const properties = propertyRowsToObject(newNodeProperties);
-
-    const focusNext = panel.focusAfterSubmit("create-node");
-    setNodeFeedback({});
-    setIsCreatingNode(true);
-
-    try {
-      await createNode({
-        node_type_id: nodeTypeId,
-        display_name: name,
-        description: newNodeDescription.trim() || null,
-        properties,
-      });
-
-      refreshPlan();
-      await onGraphChanged();
-
-      setNewNodeName("");
-      setNewNodeDescription("");
-      setNewNodeProperties([]);
-      setNodeFeedback({ success: `Node created: ${name}` });
-      focusNext();
-    } catch (createError) {
-      const limit = planLimitMessage(createError);
-      if (limit) refreshPlan();
-      setNodeFeedback({ error: limit ?? (createError instanceof Error ? createError.message : "Failed to create Node") });
-    } finally {
-      setIsCreatingNode(false);
-    }
-  }
-
-  async function handleCreateEdge() {
-    if (isCreatingEdge || annotationMode || layout.isLocked()) return;
-    const sourceNodeId = Number(newEdgeSourceId);
-    const targetNodeId = Number(newEdgeTargetId);
-    const edgeTypeId = Number(newEdgeTypeId);
-
-    if (!Number.isInteger(sourceNodeId) || sourceNodeId <= 0) {
-      setEdgeFeedback({ error: "Select a valid source Node" });
-      panel.focusField("create-edge", "#create-edge-source");
-      return;
-    }
-
-    if (!Number.isInteger(targetNodeId) || targetNodeId <= 0) {
-      setEdgeFeedback({ error: "Select a valid target Node" });
-      panel.focusField("create-edge", "#create-edge-target");
-      return;
-    }
-
-    if (!Number.isInteger(edgeTypeId) || edgeTypeId <= 0) {
-      setEdgeFeedback({ error: "Select a valid Edge type" });
-      panel.focusField("create-edge", "select");
-      return;
-    }
-
-    const properties = propertyRowsToObject(newEdgeProperties);
-
-    const focusNext = panel.focusAfterSubmit("create-edge");
-    setEdgeFeedback({});
-    setIsCreatingEdge(true);
-
-    try {
-      await createEdge({
-        source_node_id: sourceNodeId,
-        target_node_id: targetNodeId,
-        edge_type_id: edgeTypeId,
-        description: newEdgeDescription.trim() || null,
-        properties,
-      });
-
-      await onGraphChanged();
-
-      setNewEdgeSourceId("");
-      setNewEdgeTargetId("");
-      setNewEdgeDescription("");
-      setNewEdgeProperties([]);
-
-      setEdgeFeedback({ success: "Edge created" });
-      focusNext();
-    } catch (createError) {
-      setEdgeFeedback({ error: createError instanceof Error ? createError.message : "Failed to create Edge" });
-    } finally {
-      setIsCreatingEdge(false);
-    }
-  }
-
-  async function handleUpdateNode() {
-    if (annotationMode || layout.isLocked()) return;
-    if (!selectedNodeForEdit) {
-      return;
-    }
-
-    const name = editNodeName.trim();
-    const nodeTypeId = Number(editNodeTypeId);
-
-    if (!name) {
-      setActionMessage("Node name is required");
-      return;
-    }
-
-    if (!Number.isInteger(nodeTypeId) || nodeTypeId <= 0) {
-      setActionMessage("Select a valid Node type");
-      return;
-    }
-
-    const properties = propertyRowsToObject(editNodeProperties);
-
-    setIsUpdatingNode(true);
-
-    try {
-      await updateNode(selectedNodeForEdit.data.originalId, {
-        node_type_id: nodeTypeId,
-        display_name: name,
-        description: editNodeDescription.trim() || null,
-        properties,
-      });
-
-      await onGraphChanged();
-
-      setSelectedNodeForEdit(null);
-      setActionMessage(`Node updated: ${name}`);
-    } catch (updateError) {
-      setActionMessage(
-        updateError instanceof Error
-          ? updateError.message
-          : "Failed to update Node",
-      );
-    } finally {
-      setIsUpdatingNode(false);
-    }
-  }
-
   function handleDeleteNode() {
     if (annotationMode) return;
     if (selectedNodeForEdit) deletion.open({ kind: "node", id: selectedNodeForEdit.data.originalId });
@@ -1889,10 +1694,10 @@ return (
       layoutName={layout.active?.name ?? "Unsaved initial layout"} status={surface.status}
       layoutItems={surface.items} save={commands.save} commands={commands}
       workspace={annotationWorkspace} modeLocked={annotationLocked}
-      menuBlocked={surface.dialogOpen || Boolean(deleteState.target) || Boolean(annotationWorkspace.deleteTarget) ||
+      menuBlocked={graphBusy || surface.dialogOpen || Boolean(deleteState.target) || Boolean(annotationWorkspace.deleteTarget) ||
         Boolean(annotationWorkspace.editor) || annotationWorkspace.gestureActive || Boolean(selectionRectangle) ||
         nodes.some(node => node.dragging) || layout.phase === "recovery"}
-      panel={panel} formActive={formActive} exportDiagnostics={diagnosticsRef.current ? exportDiagnostics : undefined}
+      panel={panel} replaceForm={replaceForm} exportDiagnostics={diagnosticsRef.current ? exportDiagnostics : undefined}
     />}>
   <section className="react-flow-panel" onKeyDown={event => {
     if (event.defaultPrevented || event.nativeEvent.isComposing || event.target instanceof Element &&
@@ -1903,281 +1708,66 @@ return (
     }
     if (event.key === "Enter" && event.target instanceof Element && event.target.matches(".inspector")) {
       event.preventDefault();
-      panel.edit();
+      editSelection();
     }
   }}>
+    <dialog className="layout-dialog" ref={arrangeDialog} aria-label="Replace arrangement">
+      <p>Replace the current unsaved item arrangement?</p>
+      <button onClick={()=>arrangeDialog.current?.close()}>Cancel</button>
+      <button onClick={()=>{arrangeDialog.current?.close(); runLayout(requestedLayout.current,true)}}>Replace arrangement</button>
+    </dialog>
     <LayoutMessages layout={layout} onRefreshGraph={refreshGraphForLayout} />
     {moveLocked && <button className="move-lock" onClick={() => setMoveLocked(false)}>🔒 Unlock movement</button>}
     {!panel.open && <div className="map-count">{graphData.nodes.length} items　·　{graphData.edges.length} connections</div>}
     <GraphDeleteDialog state={deleteState} onCancel={deletion.cancel}
+      onReview={()=>{
+        const target = deleteState.target;
+        const node = nodes.find(n=>n.data.originalId===target?.id);
+        deletion.cancel();
+        if (!node) return;
+        handleNodeClick(node);
+        panel.openDetails(document.querySelector<HTMLElement>(".react-flow-container")!);
+        requestAnimationFrame(()=>document.querySelector<HTMLElement>(".inspector .connection")?.focus());
+      }}
       onConfirm={() => void deletion.confirm()} onRetry={() => void deletion.retryRefresh()} />
     <AnnotationDeleteDialog workspace={annotationWorkspace} locked={annotationLocked} />
+    {editorStatus && <div role="status" className="editor-status">{editorStatus}</div>}
     <WorkspacePanel open={panel.open} mode={panel.mode} view={panel.view} onClose={closePanel} editing={editing}
-      inspector={panel.context === "details" && item && <ItemDetails key={item.id} graph={graphData} item={item}
-        close={closePanel} edit={panel.edit} remove={handleDeleteNode}
+      inspector={session ? <></> : panel.context === "details" && connectionDetail ?
+        <ConnectionDetails key={"edge-"+connectionDetail.id} graph={graphData} edge={connectionDetail}
+          close={closePanel} edit={()=>editRecord(connectionDetail)}
+          select={id=>{
+            const node = nodes.find(n=>n.data.originalId===id);
+            if (node) {
+              handleNodeClick(node);
+              panel.openDetails(document.querySelector<HTMLElement>('.react-flow__node[data-id="n-'+id+'"]') ?? undefined);
+            }
+          }}
+          remove={()=>deletion.open({kind:"edge",id:connectionDetail.id})}/>
+        : panel.context === "details" && item && <ItemDetails key={item.id} graph={graphData} item={item}
+        hiddenEdges={new Set(edges.filter(e=>e.hidden).map(e=>e.data?.originalId))}
+        close={closePanel} edit={()=>editRecord(item)} remove={handleDeleteNode}
         connect={() => {
           if (!commands.createEdge.enabled) return;
-          setNewEdgeSourceId(String(item.id));
+
           commands.createEdge.run();
         }}
         selectEdge={id => openConnection("e-" + id)}
         branch={() => { handleSelectBranch(); panel.openSearch(undefined, false); }}
         paths={() => { handleHighlightPathsToStart(); panel.openSearch(undefined, false); }} />}
-      header={createActive && (panel.view === "create-node" || panel.view === "create-edge") &&
-        <CreatePanelTabs view={panel.view} onSelect={view => {
-          if (view === "create-node") panel.openCreateNode(undefined, false);
-          else panel.openCreateEdge(undefined, false);
-        }} />}
+      header={session && <GraphEditor key={String(session.connection) + "-" + (session.original?.id ?? "new")}
+          session={session} ref={editor}
+          graph={graphData} items={availableNodeTypes} connections={availableEdgeTypes}
+          reloadTypes={()=>setReloadTypes(n=>n+1)} limit={nodeLimitReached}
+          busy={graphBusy || layout.locked} setBusy={setWriting} refresh={refreshEditor}
+          placement={layout.active && nodes.length ? {layout_id:layout.active.id,
+            rightmost_x:Math.max(...nodes.map(n=>n.position.x))} : undefined}
+          finish={finishEditor}/>}
+
       bodies={{
         annotations: <div className="react-flow-toolbar"><AnnotationControls annotations={annotations} workspace={annotationWorkspace} locked={annotationLocked}
           planCeiling={annotationCeiling} dragMode={annotationDragMode} onDragModeChange={setAnnotationDragMode} /></div>,
-        "create-node": <div className="react-flow-toolbar">
-        <fieldset className="graph-crud-controls" disabled={annotationMode || annotationBusy}>
-        <div data-graph-create>
-          {nodeLimitReached && <p>{nodeLimitMessage(nodeLimit)}</p>}
-          <label>
-            Type{" "}
-            <select
-              value={newNodeTypeId}
-              onChange={(event) => setNewNodeTypeId(event.target.value)}
-              disabled={layout.locked || isCreatingNode || availableNodeTypes.length === 0}
-            >
-              {availableNodeTypes.map((nodeType) => (
-                <option key={nodeType.id} value={nodeType.id}>
-                  {nodeType.name}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <label>
-            Name{" "}
-            <input
-              type="text"
-              data-create-name
-              value={newNodeName}
-              onChange={(event) => setNewNodeName(event.target.value)}
-              disabled={isCreatingNode}
-            />
-          </label>
-
-          <label>
-            Description{" "}
-            <input
-              type="text"
-              value={newNodeDescription}
-              onChange={(event) => setNewNodeDescription(event.target.value)}
-              disabled={isCreatingNode}
-            />
-          </label>
-
-          <div className="react-flow-properties">
-            <strong>Properties</strong>
-
-            {newNodeProperties.map((row, index) => (
-              <div key={index}>
-                <input
-                  type="text"
-                  placeholder="Key"
-                  value={row.key}
-                  onChange={(event) => {
-                    const value = event.target.value;
-
-                    setNewNodeProperties((current) =>
-                      current.map((item, itemIndex) =>
-                        itemIndex === index ? { ...item, key: value } : item,
-                      ),
-                    );
-                  }}
-                  disabled={isCreatingNode}
-                />
-
-                <input
-                  type="text"
-                  placeholder="Value"
-                  value={row.value}
-                  onChange={(event) => {
-                    const value = event.target.value;
-
-                    setNewNodeProperties((current) =>
-                      current.map((item, itemIndex) =>
-                        itemIndex === index ? { ...item, value } : item,
-                      ),
-                    );
-                  }}
-                  disabled={isCreatingNode}
-                />
-
-                <button
-                  type="button"
-                  onClick={() =>
-                    setNewNodeProperties((current) =>
-                      current.filter((_, itemIndex) => itemIndex !== index),
-                    )
-                  }
-                  disabled={isCreatingNode}
-                >
-                  Remove
-                </button>
-              </div>
-            ))}
-
-            <button
-              type="button"
-              onClick={() =>
-                setNewNodeProperties((current) => [
-                  ...current,
-                  { key: "", value: "" },
-                ])
-              }
-              disabled={isCreatingNode}
-            >
-              Add property
-            </button>
-          </div>
-
-          <button className="mw-action-primary"
-            type="button"
-            onClick={() => void handleCreateNode()}
-            disabled={nodeLimitReached || layout.locked || isCreatingNode || availableNodeTypes.length === 0}
-          >
-            {isCreatingNode ? "Creating…" : "Add item"}
-          </button>
-          <div aria-atomic="true" role="alert">{
-            nodeFeedback.error && <span className="error">{nodeFeedback.error}</span>
-          }</div>
-          <div aria-atomic="true" role="status">{nodeFeedback.success}</div>
-        </div>
-
-        </fieldset>
-        </div>,
-        "create-edge": <div className="react-flow-toolbar">
-        <fieldset className="graph-crud-controls" disabled={annotationMode || annotationBusy}>
-        <div data-graph-create>
-
-          <NodeSearchSelect
-            nodes={graphData.nodes}
-            value={newEdgeSourceId}
-            inputId="create-edge-source"
-            placeholder="Source Node"
-            disabled={isCreatingEdge}
-            onChange={setNewEdgeSourceId}
-          />
-
-          <NodeSearchSelect
-            nodes={graphData.nodes}
-            value={newEdgeTargetId}
-            inputId="create-edge-target"
-            placeholder="Target Node"
-            disabled={isCreatingEdge}
-            onChange={setNewEdgeTargetId}
-          />
-
-          <label>
-            Type{" "}
-            <select value={newEdgeTypeId} onChange={(event) => setNewEdgeTypeId(event.target.value)} disabled={isCreatingEdge}>
-              {availableEdgeTypes.map((type) => (
-                <option key={type.id} value={type.id}>
-                  {type.name}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <input
-            type="text"
-            aria-label="Description"
-            placeholder="Description"
-            value={newEdgeDescription}
-            onChange={(event) => setNewEdgeDescription(event.target.value)}
-            disabled={isCreatingEdge}
-          />
-
-          <div className="react-flow-properties">
-            <strong>Properties</strong>
-
-            {newEdgeProperties.map((row, index) => (
-              <div key={index}>
-                <input
-                  type="text"
-                  placeholder="Key"
-                  value={row.key}
-                  onChange={(event) => {
-                    const value = event.target.value;
-
-                    setNewEdgeProperties((current) =>
-                      current.map((item, itemIndex) =>
-                        itemIndex === index ? { ...item, key: value } : item,
-                      ),
-                    );
-                  }}
-                  disabled={isCreatingEdge}
-                />
-
-                <input
-                  type="text"
-                  placeholder="Value"
-                  value={row.value}
-                  onChange={(event) => {
-                    const value = event.target.value;
-
-                    setNewEdgeProperties((current) =>
-                      current.map((item, itemIndex) =>
-                        itemIndex === index ? { ...item, value } : item,
-                      ),
-                    );
-                  }}
-                  disabled={isCreatingEdge}
-                />
-
-                <button
-                  type="button"
-                  onClick={() =>
-                    setNewEdgeProperties((current) =>
-                      current.filter((_, itemIndex) => itemIndex !== index),
-                    )
-                  }
-                  disabled={isCreatingEdge}
-                >
-                  Remove
-                </button>
-              </div>
-            ))}
-
-            <button
-              type="button"
-              onClick={() =>
-                setNewEdgeProperties((current) => [
-                  ...current,
-                  { key: "", value: "" },
-                ])
-              }
-              disabled={isCreatingEdge}
-            >
-              Add property
-            </button>
-          </div>
-
-          <button className="mw-action-primary"
-            type="button"
-            onClick={() => void handleCreateEdge()}
-            disabled={
-              layout.locked || isCreatingEdge ||
-              graphData.nodes.length === 0 ||
-              availableEdgeTypes.length === 0
-            }
-          >
-            {isCreatingEdge ? "Creating..." : "Add connection"}
-          </button>
-          <div aria-atomic="true" role="alert">{
-            edgeFeedback.error && <span className="error">{edgeFeedback.error}</span>
-          }</div>
-          <div aria-atomic="true" role="status">{edgeFeedback.success}</div>
-        </div>
-
-        </fieldset>
-
-      </div>,
+        "create-node": null, "create-edge": null,
       search: <>
       <div hidden={editing} className="react-flow-product-controls">
         <fieldset className="graph-mode-controls" disabled={annotationMode}>
@@ -2198,7 +1788,7 @@ return (
 
             {nodeTypes.map((nodeType) => (
               <option key={nodeType} value={nodeType}>
-                {nodeType}
+                {typeLabel(nodeType)}
               </option>
             ))}
           </select>
@@ -2218,13 +1808,11 @@ return (
 
             {edgeTypes.map((edgeType) => (
               <option key={edgeType} value={edgeType}>
-                {edgeType}
+                {typeLabel(edgeType)}
               </option>
             ))}
           </select>
         </div>
-
-
 
         <fieldset className="graph-mode-controls" disabled={annotationMode}>
         <div className="react-flow-control-group react-flow-path-controls">
@@ -2363,246 +1951,16 @@ return (
       </div>
       {actionMessage && <p role="status" className="react-flow-action-message">{actionMessage}</p>}
 
-          <div hidden={!editing} className="react-flow-edit-panel">
-        {selectedNodeForEdit && (
-          <div>
-            <strong>Edit item</strong>
-
-            <select
-              value={editNodeTypeId}
-              onChange={(event) => setEditNodeTypeId(event.target.value)}
-            >
-              {availableNodeTypes.map((type) => (
-                <option key={type.id} value={type.id}>
-                  {type.name}
-                </option>
-              ))}
-            </select>
-
-            <input
-              type="text"
-              value={editNodeName}
-              onChange={(event) => setEditNodeName(event.target.value)}
-              placeholder="Name"
-            />
-
-            <input
-              type="text"
-              value={editNodeDescription}
-              onChange={(event) => setEditNodeDescription(event.target.value)}
-              placeholder="Description"
-            />
-
-            <div>
-              <strong>Properties</strong>
-
-              {editNodeProperties.map((row, index) => (
-                <div key={index}>
-                  <input
-                    type="text"
-                    value={row.key}
-                    placeholder="Key"
-                    onChange={(event) => {
-                      const value = event.target.value;
-
-                      setEditNodeProperties((current) =>
-                        current.map((item, itemIndex) =>
-                          itemIndex === index ? { ...item, key: value } : item,
-                        ),
-                      );
-                    }}
-                  />
-
-                  <input
-                    type="text"
-                    value={row.value}
-                    placeholder="Value"
-                    onChange={(event) => {
-                      const value = event.target.value;
-
-                      setEditNodeProperties((current) =>
-                        current.map((item, itemIndex) =>
-                          itemIndex === index ? { ...item, value } : item,
-                        ),
-                      );
-                    }}
-                  />
-
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setEditNodeProperties((current) =>
-                        current.filter((_, itemIndex) => itemIndex !== index),
-                      )
-                    }
-                  >
-                    Remove
-                  </button>
-                </div>
-              ))}
-
-              <button
-                type="button"
-                onClick={() =>
-                  setEditNodeProperties((current) => [
-                    ...current,
-                    { key: "", value: "" },
-                  ])
-                }
-              >
-                Add property
-              </button>
-              <button className="mw-action-primary"
-                type="button"
-                onClick={() => void handleUpdateNode()}
-                disabled={layout.locked || isUpdatingNode || isDeletingNode}
-              >
-                {isUpdatingNode ? "Saving..." : "Save changes"}
-              </button>
-
-              <button className="mw-action-danger"
-                type="button"
-                onClick={() => void handleDeleteNode()}
-                disabled={layout.locked || isUpdatingNode || isDeletingNode}
-              >
-                {isDeletingNode ? "Deleting..." : "Delete item"}
-              </button>
-            </div>
-          </div>
-        )}
-        {selectedEdgeForEdit && (
-          <div>
-            <strong>Edit connection</strong>
-
-            <select
-              value={editEdgeSourceId}
-              onChange={(event) => setEditEdgeSourceId(event.target.value)}
-            >
-              {graphData.nodes.map((node) => (
-                <option key={node.id} value={node.id}>
-                  {node.label}
-                </option>
-              ))}
-            </select>
-
-            <select
-              value={editEdgeTargetId}
-              onChange={(event) => setEditEdgeTargetId(event.target.value)}
-            >
-              {graphData.nodes.map((node) => (
-                <option key={node.id} value={node.id}>
-                  {node.label}
-                </option>
-              ))}
-            </select>
-
-            <select
-              value={editEdgeTypeId}
-              onChange={(event) => setEditEdgeTypeId(event.target.value)}
-            >
-              {availableEdgeTypes.map((type) => (
-                <option key={type.id} value={type.id}>
-                  {type.name}
-                </option>
-              ))}
-            </select>
-
-            <input
-              type="text"
-              value={editEdgeDescription}
-              onChange={(event) => setEditEdgeDescription(event.target.value)}
-              placeholder="Description"
-            />
-
-            <div>
-              <strong>Properties</strong>
-
-              {editEdgeProperties.map((row, index) => (
-                <div key={index}>
-                  <input
-                    type="text"
-                    value={row.key}
-                    placeholder="Key"
-                    onChange={(event) => {
-                      const value = event.target.value;
-
-                      setEditEdgeProperties((current) =>
-                        current.map((item, itemIndex) =>
-                          itemIndex === index ? { ...item, key: value } : item,
-                        ),
-                      );
-                    }}
-                  />
-
-                  <input
-                    type="text"
-                    value={row.value}
-                    placeholder="Value"
-                    onChange={(event) => {
-                      const value = event.target.value;
-
-                      setEditEdgeProperties((current) =>
-                        current.map((item, itemIndex) =>
-                          itemIndex === index ? { ...item, value } : item,
-                        ),
-                      );
-                    }}
-                  />
-
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setEditEdgeProperties((current) =>
-                        current.filter((_, itemIndex) => itemIndex !== index),
-                      )
-                    }
-                  >
-                    Remove
-                  </button>
-                </div>
-              ))}
-
-              <button
-                type="button"
-                onClick={() =>
-                  setEditEdgeProperties((current) => [
-                    ...current,
-                    { key: "", value: "" },
-                  ])
-                }
-              >
-                Add property
-              </button>
-
-              <button className="mw-action-primary"
-                type="button"
-                onClick={() => void handleUpdateEdge()}
-                disabled={layout.locked || isUpdatingEdge || isDeletingEdge}
-              >
-                {isUpdatingEdge ? "Saving..." : "Save changes"}
-              </button>
-
-              <button className="mw-action-danger"
-                type="button"
-                onClick={() => void handleDeleteEdge()}
-                disabled={layout.locked || isUpdatingEdge || isDeletingEdge}
-              >
-                {isDeletingEdge ? "Deleting..." : "Delete connection"}
-              </button>
-            </div>
-          </div>
-        )}
-      </div>
-
       </>,
       }} />
 
     <div className="react-flow-workspace">
-      {layout.startupReady && graphData.nodes.length === 0 && !annotationMode && <div className="first-run-hint">
-        <p>Your workspace is ready. Start with your first item.</p>
-        <button type="button" onClick={event => focusForm("createNode", event.currentTarget)}>Create your first item</button>
+      {layout.startupReady && !graphData.nodes.length && !annotationMode && !panel.open && <div className="first-run-hint">
+        <h2>Start with a person, a place or a moment.</h2>
+        <p>You can add connections later.</p>
+        {["person","place","event"].map(type=><button key={type} disabled={!commands.createNode.enabled}
+          onClick={e=>focusForm("createNode",e.currentTarget,type)}><Icon name={type}/>Add {type==="event"?"an":"a"} {type}</button>)}
       </div>}
-
 
       {diagnosticsRef.current && <div className="react-flow-metrics">
         <span>Adapter: {metrics.adapterMs.toFixed(2)} ms</span>
@@ -2696,7 +2054,7 @@ return (
         style={{ position: "relative", visibility: camera.ready ? "visible" : "hidden" }}
         tabIndex={0}
         onKeyDownCapture={event => {
-          if (moveLocked && event.key.startsWith("Arrow") && !annotationMode) {
+          if ((moveLocked || graphBusy) && event.key.startsWith("Arrow") && !annotationMode) {
             event.stopPropagation();
             return;
           }
@@ -2706,10 +2064,7 @@ return (
           event.preventDefault();
           event.stopPropagation();
           const node = nodes.find(candidate => candidate.id === target.dataset.id);
-          if (node) {
-            handleNodeClick(node, event);
-            panel.openDetails(target);
-          } else if (target.dataset.id) openConnection(target.dataset.id, target);
+          if (node) selectCard(node, target, event); else if (target.dataset.id) openConnection(target.dataset.id, target);
         }}
         onKeyDown={(event) => {
           if (event.target !== event.currentTarget || event.altKey || event.ctrlKey || event.metaKey ||
@@ -2723,6 +2078,7 @@ return (
           }
         }}
         onPointerDownCapture={(event) => {
+          dragged.current = false;
           selectClick.current = false;
           const target = event.target instanceof Element ? event.target : null;
           if (annotationMode && annotationWorkspace.editor) {
@@ -2808,7 +2164,7 @@ return (
         >
         <ReactFlow<ReactFlowNode, ReactFlowEdge>
           nodes={cards}
-          nodesDraggable={!moveLocked && !annotationMode && !layout.locked && !deleteState.target}
+          nodesDraggable={!graphBusy && !moveLocked && !annotationMode && !layout.locked && !deleteState.target}
           elementsSelectable={!annotationMode}
           nodesFocusable={!annotationMode}
           edgesFocusable={!annotationMode}
@@ -2816,6 +2172,7 @@ return (
           nodeTypes={reactFlowNodeTypes}
           edgeTypes={reactFlowEdgeTypes}
           onNodeDragStart={(_, node, moving) => {
+            dragged.current = true;
             const members = activeBranch?.nodeIds ?? activeManualGroup?.nodeIds;
             const ids = new Set(moving.map(item => item.id));
             if (members?.has(node.id)) members.forEach(id => ids.add(id));
@@ -2836,15 +2193,11 @@ return (
             onEdgesChange(changes);
           }}
           onNodeClick={(event, node) => {
-            if (annotationMode || isLayoutLocked()) return;
-            handleNodeClick(node, event);
-            if (!event.ctrlKey && !event.metaKey && activeBranch?.anchorId !== node.id) {
-              panel.openDetails(event.currentTarget as HTMLElement);
-            }
+            if (!dragged.current) selectCard(node, event.currentTarget as HTMLElement, event);
           }}
           onEdgeClick={(event, edge) => openConnection(edge.id, event.currentTarget as HTMLElement)}
-          onPaneClick={annotationMode ? undefined : () => {
-            if (panel.context) panel.close();
+          onPaneClick={annotationMode || session ? undefined : () => {
+            if (!session && panel.context) panel.close();
             resetHighlighting();
           }}
           onInit={(instance) => {
@@ -2899,7 +2252,6 @@ return (
       )}
 
       </div>
-
 
     </section>
     </ApplicationShell>}

@@ -57,10 +57,10 @@ test('shared Save/Create commands retain identity and current callbacks; capture
     assert.deepEqual(calls, ['notice']);
     modal = false; form = true;
     await act(async () => root.update(createElement(Harness, { label: 'latest' })));
-    key('s', false, true); assert.deepEqual(calls, ['notice', 'notice']);
+    key('s', false, true); assert.deepEqual(calls, ['notice', 'latest']);
     form = false; dirty = false;
     await act(async () => root.update(createElement(Harness, { label: 'clean' })));
-    key('s', false, true); assert.deepEqual(calls, ['notice', 'notice']);
+    key('s', false, true); assert.deepEqual(calls, ['notice', 'latest']);
   } finally {
     await act(async () => root?.unmount()); Object.assign(globalThis, original);
   }

@@ -1,5 +1,6 @@
 export interface WorkspaceExit {
   dirty: boolean;
+  leaveEditor?: (proceed: () => void, keep: () => void) => void;
   busy: boolean;
   save: () => Promise<boolean>;
   stopRecovery: () => void;

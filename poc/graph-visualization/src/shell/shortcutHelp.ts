@@ -2,6 +2,7 @@ export const SHORTCUT_HELP = [
   ['Cmd/Ctrl+S', 'Save layout'],
   ['Cmd/Ctrl+K', 'Open or close Search map or Annotations'],
   ['Enter on an item', 'Show Details, then press Enter to edit'],
+  ['F2', 'Edit the selected item or connection'],
   ['N', 'Add item'],
   ['E', 'Add connection'],
   ['Delete / Backspace', 'Request deletion of the single ordinary graph selection'],
