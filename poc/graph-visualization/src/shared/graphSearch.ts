@@ -51,6 +51,10 @@ function textContainsSearch(
   return value?.toLowerCase().includes(normalizedQuery) ?? false;
 }
 
+export function compareResults(a: GraphSearchResult, b: GraphSearchResult) {
+  return a.title.localeCompare(b.title, 'uk') || a.id - b.id
+}
+
 export function searchGraph(
   graph: GraphResponse,
   query: string,
@@ -103,16 +107,15 @@ export function searchGraph(
         matchedIn,
       };
     })
-    .filter((result): result is NonNullable<typeof result> => result !== null)
-    .sort((left, right) => left.title.localeCompare(right.title));
+    .filter((result): result is NonNullable<typeof result> => result !== null);
 
   const edgeResults: GraphSearchResult[] = graph.edges
     .map((edge) => {
       const sourceLabel =
-        nodeLabels.get(edge.source) ?? `Node ${edge.source}`;
+        nodeLabels.get(edge.source) ?? `Item ${edge.source}`;
 
       const targetLabel =
-        nodeLabels.get(edge.target) ?? `Node ${edge.target}`;
+        nodeLabels.get(edge.target) ?? `Item ${edge.target}`;
 
       const matchedIn: string[] = [];
 
@@ -153,8 +156,7 @@ export function searchGraph(
         matchedIn,
       };
     })
-    .filter((result): result is NonNullable<typeof result> => result !== null)
-    .sort((left, right) => left.title.localeCompare(right.title));
+    .filter((result): result is NonNullable<typeof result> => result !== null);
 
-  return [...nodeResults, ...edgeResults];
+  return [...nodeResults, ...edgeResults].sort(compareResults);
 }

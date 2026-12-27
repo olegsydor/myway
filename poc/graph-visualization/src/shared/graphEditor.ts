@@ -114,7 +114,7 @@ export function matches(nodes: GraphNode[], text: string) {
   const q = text.trim().toLocaleLowerCase()
   if (!q) return nodes
   const rank = (s: string) => s === q ? 0 : s.startsWith(q) ? 1 : s.includes(' ' + q) ? 2 : 3
-  return nodes.filter(n => n.label.toLocaleLowerCase().includes(q))
+  return nodes.filter(n => String(n.id)===q || n.label.toLocaleLowerCase().includes(q))
     .sort((a,b) => rank(a.label.toLocaleLowerCase()) - rank(b.label.toLocaleLowerCase())
-      || a.label.localeCompare(b.label, 'uk'))
+      || a.label.localeCompare(b.label, 'uk') || a.id-b.id)
 }

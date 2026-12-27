@@ -41,6 +41,8 @@ export function findDirectedPath(
     outgoingEdges.set(edge.source, edges)
   }
 
+  for (const edges of outgoingEdges.values()) edges.sort((a,b) => a.id - b.id)
+
   const queue: number[] = [startNodeId]
   const visited = new Set<number>([startNodeId])
   const previous = new Map<number, PreviousStep>()
@@ -240,4 +242,52 @@ export function findBranchNodeIds(
   }
 
   return queue;
+}
+
+// Enumerate only enough paths to decide whether the list needs a warning.
+// The independent reverse traversal above remains authoritative for highlighting.
+export function rootPathList(graph: GraphResponse, target: number) {
+  const incoming = new Map<number, GraphEdge[]>()
+  for (const edge of graph.edges) {
+    const list = incoming.get(edge.target) ?? []
+    list.push(edge)
+    incoming.set(edge.target, list)
+  }
+  for (const list of incoming.values()) list.sort((a,b) => a.id - b.id)
+  const paths: GraphPath[] = []
+  const stack = [{ id: target, next: 0, edge: 0 }]
+  const visiting = new Set([target])
+  while (stack.length) {
+    const frame = stack.at(-1)!
+    const edges = incoming.get(frame.id)
+    const edge = edges?.[frame.next++]
+    if (edge) {
+      if (visiting.has(edge.source)) continue
+      visiting.add(edge.source)
+      stack.push({ id: edge.source, next: 0, edge: edge.id })
+    } else {
+      if (!edges) {
+        if (paths.length === 24) return { paths, more: true }
+        paths.push({
+          nodeIds: stack.map(f => f.id).reverse(),
+          edgeIds: stack.slice(1).map(f => f.edge).reverse(),
+        })
+      }
+      visiting.delete(frame.id)
+      stack.pop()
+    }
+  }
+  return { paths, more: false }
+}
+
+export function denseConnections(graph: GraphResponse) {
+  const outgoing = new Map<number, GraphEdge[]>()
+  let best: GraphEdge[] = []
+  for (const edge of graph.edges) {
+    const list = outgoing.get(edge.source) ?? []
+    list.push(edge)
+    outgoing.set(edge.source, list)
+    if (list.length > best.length || (list.length === best.length && edge.source < best[0].source)) best = list
+  }
+  return best.sort((a,b) => a.id - b.id)
 }
