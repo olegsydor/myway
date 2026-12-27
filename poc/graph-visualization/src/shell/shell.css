@@ -87,8 +87,21 @@
 .application-shell :is(.application-shell__bar, .inspector, .map-zoom) button:hover:not(:disabled),
 .application-shell__bar button:is([aria-pressed=true], [aria-expanded=true]) { background: #e6eeef; }
 .application-shell__bar button:disabled { opacity: .42; cursor: default; }
-.application-shell .application-shell__bar button.primary,
-.application-shell .application-shell__bar button.primary:hover:not(:disabled) { background: var(--blue); color: white; }
+/* Keep primary actions distinct from the pale hover used by secondary controls. */
+.application-shell :is(.application-shell__bar, .graph-editor) button.primary {
+  background:var(--blue);
+  color:white;
+}
+.application-shell :is(.application-shell__bar, .graph-editor) button.primary:enabled:hover {
+  background:#203f58;
+}
+.application-shell :is(.application-shell__bar, .graph-editor) button.primary:enabled:active {
+  background:#172f44;
+}
+.application-shell :is(.application-shell__bar, .graph-editor) button.primary:focus-visible {
+  outline:2px solid var(--mw-accent);
+  outline-offset:3px;
+}
 .application-shell__bar svg, .inspector svg, .map-zoom svg { flex: none; pointer-events: none; }
 .application-shell__bar i, .map-zoom i { width: 1px; height: 30px; margin: 0 7px; background: #d9dfdb; flex: none; }
 .brand { width: 113px; }
@@ -109,6 +122,29 @@
   background: #f2f3ed;
   color: #536c76;
 }
+.filter-chips {
+  position:absolute;
+  top:calc(100% + 8px);
+  left:50%;
+  transform:translateX(-50%);
+  display:flex;
+  gap:8px;
+  max-width:calc(100% - 760px);
+}
+.application-shell .filter-chips button {
+  min-width:0;
+  min-height:30px;
+  padding:5px 10px 5px 13px;
+  border:1px solid #bbcfce;
+  background:#edf4f2;
+  box-shadow:0 2px 6px #1e354310;
+  gap:6px;
+  font-size:14px;
+}
+.filter-chips span { overflow:hidden; text-overflow:ellipsis; }
+.filter-chips svg { width:15px; height:15px; }
+.application-shell .filter-chips button:enabled:hover { background:#dceae8; }
+.application-shell .filter-chips button:focus-visible { outline-offset:2px; }
 .find span, .history, .inspector-top button { margin-left: auto; }
 .history { gap: 3px; font-size: 21px; }
 .profile b, .symbol {
@@ -173,14 +209,33 @@
   font-size: 14px;
   zoom: var(--scale);
 }
-.react-flow-panel > .layout-messages, .move-lock, .react-flow-workspace > .first-run-hint {
+.react-flow-panel > .layout-messages, .react-flow-workspace > .first-run-hint {
   position: absolute;
   z-index: 6;
   top: calc(var(--top) + 8px);
   left: 12px;
   background: var(--paper);
 }
-.move-lock { left: 50%; }
+.application-shell .move-lock {
+  position:absolute;
+  top:84px;
+  left:20px;
+  z-index:1001;
+  zoom:var(--scale);
+  display:flex;
+  align-items:center;
+  gap:8px;
+  padding:8px 14px;
+  border:1px solid #c2d3d6;
+  border-radius:24px;
+  color:var(--blue);
+  background:#e6eff2;
+  font:500 14px "Helvetica Neue",Arial,sans-serif;
+  box-shadow:0 2px 6px #1e354310;
+  cursor:pointer;
+}
+.application-shell .move-lock:hover { background:#d8e7eb; }
+.application-shell .react-flow-panel:has(.move-lock) > .layout-messages { top:calc(var(--top) + 56px); }
 .application-shell .workspace-panel {
   position: absolute;
   inset: 76px 0 0 auto;
@@ -254,7 +309,7 @@
 }
 @media (max-width: 1099px) {
   .application-shell:has(.workspace-panel:not([hidden])) .dock { visibility: hidden; }
-  .profile span, .find span, .application-shell__bar > i, .map-count { display: none; }
+  .profile span, .find span:not(.paused), .application-shell__bar > i, .map-count { display: none; }
   .application-shell .application-shell__bar .find { position: static; transform: none; width: auto; margin-left: auto; }
   .application-shell .map-zoom { bottom: 110px; }
 }

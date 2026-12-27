@@ -41,7 +41,7 @@ test('node suggestions support arrow navigation, Escape/reopen and native Enter/
   } finally { await act(async () => root.unmount()); }
 });
 
-test('graph search preserves explicit submission and enables arrow navigation and Escape without invoking selection', async () => {
+test('live graph search supports explicit submission and enables arrow navigation and Escape without invoking selection', async () => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
   let focus = ''; const chosen: unknown[] = []; let root: ReturnType<typeof create>;
   await act(async () => { root = create(createElement(GraphSearchPanel, { graph, onSelect: (v: unknown) => chosen.push(v) }), { createNodeMock: focusMock(v => { focus = v; }) }); });
@@ -49,8 +49,8 @@ test('graph search preserves explicit submission and enables arrow navigation an
     const input = () => root.root.findByType('input');
     const results = () => root.root.findAllByProps({ className: 'graph-search__result' });
     await act(async () => input().props.onChange({ target: { value: 'a' } }));
-    assert.equal(results().length, 0);
-    await act(async () => input().props.onKeyDown(key('Enter', true))); assert.equal(results().length, 0);
+    assert.equal(results().length, 2);
+    await act(async () => input().props.onKeyDown(key('Enter', true))); assert.equal(results().length, 2);
     await act(async () => input().props.onKeyDown(key('Enter'))); assert.equal(results().length, 2);
     await act(async () => input().props.onKeyDown(key('ArrowDown'))); assert.equal(focus, 'Alpha');
     await act(async () => results()[0].props.onKeyDown(key('ArrowDown'))); assert.equal(focus, 'Beta');

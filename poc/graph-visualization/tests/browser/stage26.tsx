@@ -35,7 +35,7 @@ function facts(value?: Facts) {
   const at = value.indexOf(' · ')
   return at < 0 ? { Note: value } : { [value.slice(0, at)]: value.slice(at + 3) }
 }
-const graph: GraphResponse = {
+let graph: GraphResponse = {
   user_id: 2602,
   nodes: N.map(([label, type, , , , description, details], i) => ({
     id: i + 1, label, type: type === 'org' ? 'organization' : type,
@@ -73,6 +73,21 @@ const main: LayoutDetail = {
     kind: i === 7 ? 'ellipse' : 'rectangle', description: '', color: palette[ink]!, fill: 'medium', border: 'thin',
   })),
 }
+// Optional small in-memory samples for search boundaries. Keep the default CP4
+// fixture read-only and the Revision 03 graph unchanged.
+const sample = new URLSearchParams(location.search)
+const roots = Number(sample.get('roots'))
+const small = sample.has('size') || sample.has('roots')
+if (small) {
+  const size = roots ? roots+1 : Number(sample.get('size'))
+  graph.nodes = graph.nodes.slice(0,size)
+  graph.edges = roots ? graph.nodes.slice(1).map(n=>({
+    id:n.id,source:n.id,target:1,type:'met',description:null,attributes:{},
+  })) : graph.edges.filter(e=>e.source<=size && e.target<=size)
+  main.positions = main.positions.slice(0,size)
+  main.annotations = []
+  graph.meta = {nodes_count:graph.nodes.length,edges_count:graph.edges.length}
+}
 const scope = 'myway:stage26:revision03'
 const scale = innerWidth / 1440
 const height = innerHeight / scale
@@ -96,6 +111,23 @@ window.fetch = async (input, init) => {
     if (path === '/layouts') return json([main])
     if (path === '/layouts/1') return json(main)
   }
+  if (small && path==='/nodes' && request.method==='POST') {
+    const data = await request.json()
+    const id = Math.max(0,...graph.nodes.map(n=>n.id))+1
+    const node = { id, label:data.display_name, description:data.description,
+      attributes:data.properties, type:types[data.node_type_id-1]!.toLowerCase() }
+    main.positions.push({node_id:id,x:Math.max(-370,...main.positions.map(p=>p.x))+300,y:0})
+    graph = {...graph,nodes:[...graph.nodes,node],meta:{...graph.meta,nodes_count:graph.nodes.length+1}}
+    return json({id,...data},201)
+  }
+  if (small && path.startsWith('/nodes/') && request.method==='DELETE') {
+    const id = Number(path.split('/')[2])
+    if (graph.edges.some(e=>e.source===id || e.target===id)) return json({},409)
+    const nodes = graph.nodes.filter(n=>n.id!==id)
+    graph = {...graph,nodes,meta:{...graph.meta,nodes_count:nodes.length}}
+    main.positions = main.positions.filter(p=>p.node_id!==id)
+    return new Response(null,{status:204})
+  }
   if (request.method === 'PUT' && path === '/layouts/1/workspace') {
     if (rejectNextSave) {
       rejectNextSave = false
@@ -109,14 +141,15 @@ window.fetch = async (input, init) => {
 const root = createRoot(document.getElementById('root')!)
 // Reopen the same in-memory workspace without sharing data across tabs or reloads.
 let generation = 0
-function reopenSample() {
-  root.render(<AccountContext.Provider key={++generation} value={{ openAccount: () => document.querySelector<HTMLDialogElement>('#sample-profile')?.showModal() }}>
+function renderSample() {
+  root.render(<AccountContext.Provider key={generation} value={{ openAccount: () => document.querySelector<HTMLDialogElement>('#sample-profile')?.showModal() }}>
     <dialog id="sample-profile"><p>Nadia K · Isolated sample account</p>
       <form method="dialog"><button>Close</button></form>
     </dialog>
-    <ReactFlowGraph profileName="Nadia K" graph={graph} recoveryScope={scope} onGraphChanged={async () => {}} />
+    <ReactFlowGraph profileName="Nadia K" graph={graph} recoveryScope={scope} onGraphChanged={async () => renderSample()} />
   </AccountContext.Provider>)
 }
+function reopenSample() { generation++; renderSample() }
 reopenSample()
 window.addEventListener('stage26-reopen', reopenSample)
 import.meta.hot?.dispose(() => {

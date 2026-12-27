@@ -1,7 +1,7 @@
 import { Icon } from "../shell/Icon";
 import { MapTooltip } from "./MapTooltip";
 import { usePanelCamera } from "./usePanelCamera";
-import { mapPresentation, type Trace } from "./mapPresentation";
+import { mapPresentation } from "./mapPresentation";
 import { useEntitlements } from "../auth/entitlements";
 import { registerWorkspace } from "../auth/workspaceLifecycle";
 import { GRAPH_APPEARANCE } from "./graphAppearance.ts";
@@ -11,7 +11,10 @@ import { MapZoom } from "../shell/MapZoom";
 import { ConnectionDetails, ItemDetails } from "../shell/ItemDetails";
 import { WorkspacePanel } from "../shell/WorkspacePanel";
 import { GraphEditor, type EditorActions, type Session } from "../shell/GraphEditor";
-import { typeLabel } from "../shared/graphEditor";
+import { endpoint } from "../shared/graphEditor";
+import { PathPanel } from "./PathPanel";
+import { useExploration } from "./useExploration";
+import { anchor, shellScale } from "./mapGeometry";
 import { useWorkspacePanel } from "../shell/useWorkspacePanel";
 import { ApplicationShell } from "../shell/ApplicationShell";
 import { ApplicationBar } from "../shell/ApplicationBar";
@@ -48,14 +51,8 @@ import {
 import { Graph, layout as dagreLayout } from "@dagrejs/dagre";
 
 import {
-  findDirectedPath,
-  findPathsToStart,
-  findUnconnectedNodeIds,
   findBranchNodeIds,
 } from "../shared/graphAlgorithms";
-
-import { graphTypeOptions } from "./graphTypeOptions";
-import type { GraphSearchResult } from "../shared/graphSearch";
 
 import "@xyflow/react/dist/style.css";
 
@@ -73,8 +70,6 @@ import {
 } from "./adapter";
 
 import type { EdgeType, GraphResponse, NodeType } from "../shared/types";
-import { NodeSearchSelect } from './NodeSearchSelect'
-
 import { GraphSearchPanel } from "./GraphSearchPanel";
 
 import { usePersistentLayout } from "./usePersistentLayout";
@@ -255,17 +250,17 @@ useEffect(() => {
 
   const currentLayoutRef = useRef<LayoutName>("dagre");
 
-  const [nodes, setNodes] = useNodesState<ReactFlowNode>([]);
+  const [rawNodes, setNodes] = useNodesState<ReactFlowNode>([]);
 
   useEffect(() => {
   diagnosticsRef.current?.record({
     kind: "graph-render",
     atMs: performance.now(),
-    nodeCount: nodes.length,
+    nodeCount: rawNodes.length,
   });
 });
 
-  const [edges, setEdges, onEdgesChange] = useEdgesState<ReactFlowEdge>([]);
+  const [rawEdges, setEdges, onEdgesChange] = useEdgesState<ReactFlowEdge>([]);
 
   const [isDeletingNode, setIsDeletingNode] = useState(false);
 
@@ -288,7 +283,7 @@ useEffect(() => {
     return () => clearTimeout(timer);
   }, [editorStatus]);
   const layout = usePersistentLayout({
-    nodes,
+    nodes:rawNodes,
     annotations,
     setAnnotations,
     annotationBusy,
@@ -373,12 +368,6 @@ useEffect(() => {
       ? manualGroup
       : null;
 
-  const visibleManualCount = activeManualGroup
-    ? nodes.filter(
-        (node) => activeManualGroup.nodeIds.has(node.id) && !node.hidden,
-      ).length
-    : 0;
-
   const rectangleGestureRef = useRef<RectangleGesture | null>(null);
 
   const [selectionRectangle, setSelectionRectangle] =
@@ -390,7 +379,7 @@ useEffect(() => {
   const annotationLimit = plan?.limits.annotations_per_layout ?? null;
   const annotationCeiling = annotationLimit === null ? null : Math.max(annotationLimit, layout.savedAnnotationCount);
   const annotationLocked = layout.locked || !layout.startupReady || graphBusy ||
-    nodes.some((node) => node.dragging) || Boolean(deleteState.target);
+    rawNodes.some((node) => node.dragging) || Boolean(deleteState.target);
   const annotationWorkspace = useAnnotationWorkspace({
     annotations, setAnnotations, locked: annotationLocked, creationLimit: annotationCeiling ?? undefined,
     toGraph: (point) => instanceRef.current?.screenToFlowPosition(point, { snapToGrid: false }) ?? point,
@@ -401,6 +390,45 @@ useEffect(() => {
     },
   });
   const annotationMode = annotationWorkspace.mode === "annotation";
+  const panel = useWorkspacePanel(annotationMode);
+  const exploring = panel.open && !panel.context && panel.view === "search" && !session;
+  const fitItems = useCallback((ids:number[]) => {
+    requestAnimationFrame(() => {
+      const flow = instanceRef.current;
+      if (!flow || !ids.length) return;
+      const wanted = new Set(ids);
+      const targets = flow.getNodes().filter(n => wanted.has(n.data.originalId));
+      if (!targets.length) return;
+      // Fit the original CP3 footprints between the header, inspector and map controls.
+      const frame = document.querySelector(".react-flow-container")!.getBoundingClientRect();
+      const right = document.querySelector(".workspace-panel:not([hidden])")?.getBoundingClientRect().left ?? frame.right;
+      const bottom = Math.min(frame.bottom, ...Array.from(document.querySelectorAll(".dock,.map-zoom"),
+        el => el.getBoundingClientRect().top));
+      const left = Math.min(...targets.map(n => n.position.x+anchor.x-n.data.width/2));
+      const top = Math.min(...targets.map(n => n.position.y+anchor.y-25));
+      const width = Math.max(...targets.map(n => n.position.x+anchor.x+n.data.width/2))-left;
+      const height = Math.max(...targets.map(n => n.position.y+anchor.y+25))-top;
+      const header = document.querySelector(".application-shell__bar")!.getBoundingClientRect().bottom;
+      const offset = Math.max(0,header-frame.top);
+      const w = right-frame.left, h = bottom-frame.top-offset;
+      const zoom = Math.max(.05,Math.min(shellScale(innerWidth),(w-88)/width,(h-60)/height));
+      void flow.setViewport({zoom,x:w/2-(left+width/2)*zoom,y:offset+h/2-(top+height/2)*zoom});
+    });
+  }, []);
+  const nav = useExploration(graphData,exploring,fitItems);
+  const { visibility, paused, trace } = nav;
+  const nodes = useMemo(()=>paused || !visibility.hiddenNodes.size ? rawNodes :
+    rawNodes.map(n=>({...n,hidden:visibility.hiddenNodes.has(n.data.originalId)})),
+    [rawNodes,paused,visibility]);
+  const edges = useMemo(()=>paused || !visibility.hiddenEdges.size ? rawEdges :
+    rawEdges.map(e=>({...e,hidden:visibility.hiddenEdges.has(e.data!.originalId)})),
+    [rawEdges,paused,visibility]);
+  const visibleManualCount = activeManualGroup
+    ? nodes.filter(
+        (node) => activeManualGroup.nodeIds.has(node.id) && !node.hidden,
+      ).length
+    : 0;
+
   const [annotationDragMode, setAnnotationDragMode] = useState<AnnotationDragMode>("pan");
   const [annotationSpace, setAnnotationSpace] = useState(false);
   const selectClick = useRef(false);
@@ -860,7 +888,6 @@ useEffect(() => {
       ).length
     : 0;
 
-  const [trace, setTrace] = useState<Trace | null>(null);
   const { cards, lines } = useMemo(() => mapPresentation(
     nodes, edges, trace, activeBranch ?? activeManualGroup,
     graphBusy || moveLocked || layout.locked || !!deleteState.target, annotationMode,
@@ -897,18 +924,10 @@ useEffect(() => {
     layoutMs: null,
   });
 
-  const [selectedNodeType, setSelectedNodeType] = useState("all");
-  const [selectedEdgeType, setSelectedEdgeType] = useState("all");
-
-  const [pathStart, setPathStart] = useState("");
-  const [pathEnd, setPathEnd] = useState("");
   const [actionMessage, setActionMessage] = useState("");
 
   const [availableNodeTypes, setAvailableNodeTypes] = useState<NodeType[]>([]);
   const [availableEdgeTypes, setAvailableEdgeTypes] = useState<EdgeType[]>([]);
-
-  const nodeTypes = graphTypeOptions(graphData.nodes, availableNodeTypes);
-  const edgeTypes = graphTypeOptions(graphData.edges, availableEdgeTypes);
 
   const resetHighlighting = useCallback(() => {
     ordinaryTarget.current = null;
@@ -917,49 +936,12 @@ useEffect(() => {
     setNodes(clearNodeHighlights);
     setEdges(clearEdgeHighlights);
 
-    setTrace(null);
     setSelectedElement("None");
     setSelectedNodeForEdit(null);
 
     setActionMessage("");
   }, [setEdges, setNodes]);
 
-  function fitNodeIds(nodeIds: Set<string>) {
-    requestAnimationFrame(() => {
-      requestAnimationFrame(() => {
-        const instance = instanceRef.current;
-
-        if (!instance) {
-          return;
-        }
-
-        const matchingNodes = instance
-          .getNodes()
-          .filter((node) => nodeIds.has(node.id));
-
-        if (matchingNodes.length > 0) {
-          void fitCamera({
-            nodes: matchingNodes,
-            padding: 0.2,
-            duration: 300,
-          });
-        }
-      });
-    });
-  }
-
-  function restoreAllElements() {
-    ordinaryTarget.current = null;
-    setBranchSelection(null);
-    setSelectedNodeType("all");
-    setSelectedEdgeType("all");
-    setNodes(current => current.map(node => ({ ...node, hidden: false, selected: false })));
-    setEdges(current => current.map(edge => ({ ...edge, hidden: false, selected: false })));
-    setTrace(null);
-    setSelectedElement("None");
-    setSelectedNodeForEdit(null);
-
-  }
   const handleNodeClick = useCallback(
     (selectedNode: ReactFlowNode, event?: Pick<MouseEvent, "ctrlKey" | "metaKey" | "preventDefault">) => {
       if (annotationMode || isLayoutLocked()) return;
@@ -985,7 +967,6 @@ useEffect(() => {
 
       setBranchSelection(null);
 
-      setTrace(null);
       setNodes(current => current.map(node => ({ ...node, selected: node.id === selectedNode.id })));
       setEdges(clearEdgeHighlights);
 
@@ -1006,7 +987,6 @@ useEffect(() => {
       setSelectedNodeForEdit(null);
       ordinaryTarget.current = selectedEdge.id;
 
-      setTrace(null);
       setNodes(clearNodeHighlights);
       setEdges(current => current.map(edge => ({ ...edge, selected: edge.id === selectedEdge.id })));
       setSelectedElement(`Edge: ${String(selectedEdge.label)}`);
@@ -1016,9 +996,9 @@ useEffect(() => {
 
   const reopen = useRef<number | undefined>(undefined);
   const reopenEdge = useRef<number | null>(null);
-  const panel = useWorkspacePanel(annotationMode);
-  const deleteContext = useRef({ graphData, layout, onGraphChanged, annotationMode, panel });
-  useLayoutEffect(() => { deleteContext.current = { graphData, layout, onGraphChanged, annotationMode, panel }; });
+
+  const deleteContext = useRef({ graphData, layout, onGraphChanged, annotationMode, panel, returning:nav.returning });
+  useLayoutEffect(() => { deleteContext.current = { graphData, layout, onGraphChanged, annotationMode, panel, returning:nav.returning }; });
   const [deletion] = useState(() => createGraphDeletionController({
     graph: () => deleteContext.current.graphData,
     available: () => !deleteContext.current.annotationMode && !deleteContext.current.layout.blocked && !deleteContext.current.layout.isLocked(),
@@ -1031,11 +1011,11 @@ useEffect(() => {
       if (target.kind === "edge") setSession(null);
       if (target.kind === "node") refreshPlan();
       setConnectionId(null);
-      deleteContext.current.panel.closeWithoutFocus();
+      if (deleteContext.current.returning) deleteContext.current.panel.openSearch(undefined,false);
+      else deleteContext.current.panel.closeWithoutFocus();
       ordinaryTarget.current = null;
       setSelectedNodeForEdit(null);
 
-      setTrace(null);
       setSelectedElement("None");
       const id = `${target.kind === "node" ? "n" : "e"}-${target.id}`;
       if (target.kind === "node") setNodes(nodes => nodes.map(node => node.id === id ? { ...node, selected: false } : node));
@@ -1063,6 +1043,7 @@ useEffect(() => {
       return;
     }
     replaceForm(() => {
+      nav.setReturning(false);
       setSession({connection, type, from: connection && panel.context === "details" ? item ?? undefined : undefined});
       if (panel.context) resetHighlighting();
       setEditorStatus("");
@@ -1115,6 +1096,7 @@ useEffect(() => {
   function closePanel() {
     if (session) { editor.current?.cancel(); return; }
     if (panel.context) resetHighlighting();
+    nav.setReturning(false);
     panel.close();
   }
 
@@ -1122,7 +1104,7 @@ useEffect(() => {
     const edge = edges.find(candidate => candidate.id === id);
     if (!edge || annotationMode || isLayoutLocked()) return;
     const original = graphData.edges.find(e=>e.id===edge.data?.originalId);
-    if (!original || (session?.connection && session.original?.id === original.id)) return;
+    if (!original || (paused && visibility.hiddenEdges.has(original.id)) || (session?.connection && session.original?.id === original.id)) return;
     replaceForm(() => {
       handleEdgeClick(edge);
       setConnectionId(original.id);
@@ -1140,6 +1122,13 @@ useEffect(() => {
 
   function selectCard(node: ReactFlowNode, target: HTMLElement, event: Pick<MouseEvent, "ctrlKey" | "metaKey" | "preventDefault">) {
     if (annotationMode || isLayoutLocked() || graphBusy) return;
+    if (exploring && nav.view.kind==="path") {
+      const record = graphData.nodes.find(n=>n.id===node.data.originalId);
+      resetHighlighting();
+      if (record) nav.choose(record);
+      return;
+    }
+    if (paused && visibility.hiddenNodes.has(node.data.originalId)) return;
     if (event.ctrlKey || event.metaKey || activeBranch?.anchorId === node.id) {
       handleNodeClick(node, event);
     } else if (session?.connection && pickEndpoint(node.data.originalId)) {
@@ -1152,288 +1141,39 @@ useEffect(() => {
     }
   }
 
-  function openPaths(button: HTMLElement) {
-    panel.openSearch(button, false);
-    requestAnimationFrame(() => document.querySelector<HTMLInputElement>(".react-flow-path-controls input")?.focus());
+  function explore(view:typeof nav.view, button?:HTMLElement) {
+    resetHighlighting();
+    if (view.kind!=="search") setManualGroup(null);
+    nav.change(view);
+    nav.setReturning(false);
+    panel.openSearch(button,view.kind==="search");
+    if (view.kind==="path") requestAnimationFrame(()=>document.querySelector<HTMLInputElement>(".explore [data-end=from]")?.focus());
   }
-
-  function openResult(result: GraphSearchResult) {
-    if (annotationMode || isLayoutLocked()) return;
-    const invoker = document.querySelector<HTMLElement>("[data-panel-launcher]");
-    handleSearchResult(result);
-    if (result.kind === "edge") {
-      openConnection("e-" + result.id, invoker ?? undefined);
-    } else {
-      const node = nodes.find(candidate => candidate.id === "n-" + result.id);
-      if (!node || !invoker) return;
-      handleNodeClick(node);
-      panel.openDetails(invoker);
-    }
+  function openPaths(button?: HTMLElement) {
+    const edge = panel.context==="details" ? connectionDetail : undefined;
+    const from = edge?.source ?? item?.id;
+    explore({kind:"path",active:"from",from:endpoint(graphData.nodes.find(n=>n.id===from)),
+      to:endpoint(graphData.nodes.find(n=>n.id===edge?.target))},button);
   }
-
-  function handleSearchResult(result: GraphSearchResult) {
-    if (annotationMode) return;
-    ordinaryTarget.current = null;
-    setBranchSelection(null);
-
-    const selectedNodeIds =
-      result.kind === "node"
-        ? new Set([`n-${result.id}`])
-        : new Set([`n-${result.source}`, `n-${result.target}`]);
-
-    setSelectedNodeType("all");
-    setSelectedEdgeType("all");
-    setNodes(current => current.map(node => ({ ...node, hidden: false })));
-    setEdges(current => current.map(edge => ({ ...edge, hidden: false })));
-
-    if (result.kind === "node") {
-      const flowNodeId = `n-${result.id}`;
-
-      setSelectedElement(`Node: ${result.title}`);
-      setActionMessage(`Found ${result.detail}`);
-
-      requestAnimationFrame(() => {
-        requestAnimationFrame(() => {
-          const instance = instanceRef.current;
-          const flowNode = instance?.getNode(flowNodeId);
-
-          if (!instance || !flowNode) {
-            return;
-          }
-
-          void instance.setCenter(
-            flowNode.position.x + NODE_WIDTH / 2,
-            flowNode.position.y + NODE_HEIGHT / 2,
-            {
-              zoom: 1.5,
-              duration: 300,
-            },
-          );
-        });
-      });
-
-      return;
-    }
-
-    setSelectedElement(`Edge: ${result.title}`);
-    setActionMessage(`Found ${result.detail}`);
-    fitNodeIds(selectedNodeIds);
+  function showItem(id:number) {
+    const node = nodes.find(n=>n.data.originalId===id);
+    if (!node || isLayoutLocked()) return;
+    handleNodeClick(node);
+    panel.openDetails(document.querySelector<HTMLElement>(".react-flow-container")!);
+    fitItems([id]);
   }
-
-  function applyTypeFilters(nodeType: string, edgeType: string) {
-    ordinaryTarget.current = null;
-    setBranchSelection(null);
-
-    const visibleNodeIds = new Set(
-      graphData.nodes
-        .filter((node) => nodeType === "all" || node.type === nodeType)
-        .map((node) => `n-${node.id}`),
-    );
-
-    setNodes((currentNodes) =>
-      currentNodes.map((node) => ({
-        ...node,
-        hidden: !visibleNodeIds.has(node.id),
-        selected: false,
-      })),
-    );
-
-    setEdges((currentEdges) =>
-      currentEdges.map((edge) => {
-        const endpointsVisible =
-          visibleNodeIds.has(edge.source) && visibleNodeIds.has(edge.target);
-
-        const typeVisible =
-          edgeType === "all" || edge.data?.edgeType === edgeType;
-
-        return {
-          ...edge,
-          hidden: !endpointsVisible || !typeVisible,
-          selected: false,
-        };
-      }),
-    );
-
-    setTrace(null);
-    setSelectedElement("None");
-
-    if (nodeType === "all" && edgeType === "all") {
-      setActionMessage("Showing all Node and Edge types");
-    } else {
-      const nodeMessage =
-        nodeType === "all" ? "all Node types" : `Node type: ${nodeType}`;
-
-      const edgeMessage =
-        edgeType === "all" ? "all Edge types" : `Edge type: ${edgeType}`;
-
-      setActionMessage(`Showing ${nodeMessage}; ${edgeMessage}`);
-    }
-
-    fitNodeIds(visibleNodeIds);
+  function showConnection(id:number) {
+    const edge = graphData.edges.find(e=>e.id===id);
+    if (!edge) return;
+    openConnection("e-"+id);
+    fitItems([edge.source,edge.target]);
   }
-
-  function handleNodeTypeFilter(nodeType: string) {
-    setSelectedNodeType(nodeType);
-    applyTypeFilters(nodeType, selectedEdgeType);
-  }
-
-  function handleEdgeTypeFilter(edgeType: string) {
-    setSelectedEdgeType(edgeType);
-    applyTypeFilters(selectedNodeType, edgeType);
-  }
-
-  function handleShowFreeNodes() {
-    if (annotationMode) return;
-    ordinaryTarget.current = null;
-    setBranchSelection(null);
-
-    const freeNodeIds = new Set(
-      findUnconnectedNodeIds(graphData).map(
-        (nodeId) => `n-${nodeId}`,
-      ),
-    );
-
-    setSelectedNodeType("all");
-    setSelectedEdgeType("all");
-    setSelectedNodeForEdit(null);
-
-    if (freeNodeIds.size === 0) {
-      restoreAllElements();
-      setActionMessage("No free Nodes found");
-      return;
-    }
-
-    setNodes(current => current.map(node => ({ ...node, hidden: false, selected: false })));
-    setEdges(current => current.map(edge => ({ ...edge, hidden: false, selected: false })));
-    setTrace({ badges: new Map(Array.from(freeNodeIds, id => [id, "•"])), edges: new Set() });
-
-    setSelectedElement(`Free Nodes: ${freeNodeIds.size}`);
-
-    setActionMessage(
-      `${freeNodeIds.size} free Node${freeNodeIds.size === 1 ? "" : "s"} found`,
-    );
-
-    fitNodeIds(freeNodeIds);
-  }
-
-  function handleHighlightPathsToStart() {
-    if (annotationMode) return;
-    ordinaryTarget.current = null;
-    setBranchSelection(null);
-
-    if (!selectedNodeForEdit) {
-      setActionMessage("Select an item first");
-      return;
-    }
-
-    const selectedNodeId = selectedNodeForEdit.data.originalId;
-
-    const ancestorSubgraph = findPathsToStart(
-      graphData,
-      selectedNodeId,
-    );
-
-    if (!ancestorSubgraph) {
-      setActionMessage(`Node not found: ${selectedNodeId}`);
-      return;
-    }
-
-    const ancestorNodeIds = new Set(
-      ancestorSubgraph.nodeIds.map((nodeId) => `n-${nodeId}`),
-    );
-
-    const ancestorEdgeIds = new Set(
-      ancestorSubgraph.edgeIds.map((edgeId) => `e-${edgeId}`),
-    );
-
-    setSelectedNodeType("all");
-    setSelectedEdgeType("all");
-
-    setNodes(current => current.map(node => ({ ...node, hidden: false, selected: false })));
-    setEdges(current => current.map(edge => ({ ...edge, hidden: false, selected: false })));
-    setTrace({ badges: new Map(Array.from(ancestorNodeIds, id => [id, "↑"])), edges: ancestorEdgeIds, roots: true });
-
-    setSelectedElement(
-      `Paths to start: ${String(selectedNodeForEdit.data.label)}`,
-    );
-
-    const rootMessage =
-      ancestorSubgraph.rootNodeIds.length === 0
-        ? "no root Node found"
-        : `${ancestorSubgraph.rootNodeIds.length} root Node${
-            ancestorSubgraph.rootNodeIds.length === 1 ? "" : "s"
-          }`;
-
-    setActionMessage(
-      `Paths to start: ${ancestorSubgraph.nodeIds.length} Nodes, ` +
-        `${ancestorSubgraph.edgeIds.length} Edges, ${rootMessage}`,
-    );
-
-    fitNodeIds(ancestorNodeIds);
-  }
-
-  function handleHighlightPath() {
-    if (annotationMode) return;
-    ordinaryTarget.current = null;
-    setBranchSelection(null);
-
-    const startValue = pathStart.trim();
-    const endValue = pathEnd.trim();
-
-    if (!startValue || !endValue) {
-      setActionMessage("Enter both path Node IDs");
-      return;
-    }
-
-    const startNodeId = Number(startValue);
-    const endNodeId = Number(endValue);
-
-    if (!Number.isInteger(startNodeId) || !Number.isInteger(endNodeId)) {
-      setActionMessage("Path Node IDs must be integers");
-      return;
-    }
-
-    const path = findDirectedPath(graphData, startNodeId, endNodeId);
-
-    setSelectedNodeType("all");
-    setSelectedEdgeType("all");
-
-    if (!path) {
-      /*
-       * A failed valid search must clear the previous
-       * path so stale highlighting is not misleading.
-       */
-      restoreAllElements();
-
-      setActionMessage(`No directed path from ${startNodeId} to ${endNodeId}`);
-
-      return;
-    }
-
-    const pathNodeIds = new Set(path.nodeIds.map((nodeId) => `n-${nodeId}`));
-
-    const pathEdgeIds = new Set(path.edgeIds.map((edgeId) => `e-${edgeId}`));
-
-    setNodes(current => current.map(node => ({ ...node, hidden: false, selected: false })));
-    setEdges(current => current.map(edge => ({ ...edge, hidden: false, selected: false })));
-    setTrace({ badges: new Map(Array.from(pathNodeIds, (id, i) => [id, String(i + 1)])), edges: pathEdgeIds });
-
-    const startNodeLabel =
-      graphData.nodes.find((node) => node.id === startNodeId)?.label ??
-      String(startNodeId);
-
-    const endNodeLabel =
-      graphData.nodes.find((node) => node.id === endNodeId)?.label ??
-      String(endNodeId);
-
-    setSelectedElement(`Path: ${startNodeLabel} → ${endNodeLabel}`);
-
-    setActionMessage(
-      `Path found: ${path.nodeIds.length} nodes, ${path.edgeIds.length} edges`,
-    );
-
-    fitNodeIds(pathNodeIds);
-  }
+  const back = nav.returning && <button className="back-results" onClick={()=>{
+    resetHighlighting();
+    panel.openSearch(undefined,false);
+  }}>← {nav.view.kind==="dense"?"Back":"Back to results"}</button>;
+  const searching = nav.view.kind==="search" || nav.view.kind==="free";
+  const title = { search:"Search map", free:"Unconnected items", path:"Find a path", roots:"Paths to start", dense:"Dense area" }[nav.view.kind];
 
   const arrangeDialog = useRef<HTMLDialogElement>(null);
   const requestedLayout = useRef<LayoutName>("grid");
@@ -1451,7 +1191,7 @@ useEffect(() => {
 
       currentLayoutRef.current = layoutName;
 
-      const positionedNodes = positionNodes(nodes, edges, layoutName);
+      const positionedNodes = positionNodes(rawNodes, rawEdges, layoutName);
 
       setNodes(positionedNodes);
 
@@ -1469,7 +1209,7 @@ useEffect(() => {
         });
       });
     },
-    [edges, nodes, setNodes, layout.isLocked, layout.blocked, layout.dirty, annotationMode, fitCamera],
+    [rawEdges, rawNodes, setNodes, layout.isLocked, layout.blocked, layout.dirty, annotationMode, fitCamera],
   );
 
   useLayoutEffect(() => registerWorkspace({
@@ -1492,7 +1232,9 @@ useEffect(() => {
       return layout.save();
     }, focusForm, arrange: name => runLayout(name), reset: () => {
       setManualGroup(null);
-      if (!session && panel.context) panel.close();
+      nav.highlight([]);
+      nav.setReturning(false);
+      if (!session && (panel.context || (exploring && nav.view.kind!=="search"))) panel.close();
       resetHighlighting();
     },
     fit: () => { void fitCamera({ padding: 0.1, duration: 300 }); },
@@ -1641,7 +1383,7 @@ useEffect(() => {
     if (restoredEdge !== null) ordinaryTarget.current = "e-" + restoredEdge;
     setEdges(restoredEdge === null ? elements.edges :
       elements.edges.map(edge => ({...edge, selected:edge.data?.originalId === restoredEdge})));
-    setTrace(null);
+
     setSelectedElement("None");
     const selected = elements.nodes.find(node=>node.data.originalId===reopen.current);
     reopen.current = undefined;
@@ -1650,8 +1392,7 @@ useEffect(() => {
       ordinaryTarget.current = selected.id;
       setNodes(previous=>previous.map(n=>({...n, selected:n.id===selected.id})));
     }
-    setSelectedNodeType("all");
-    setSelectedEdgeType("all");
+
 
     setMetrics({
       adapterMs,
@@ -1690,7 +1431,14 @@ return (
     {surface => <ApplicationShell bar={<ApplicationBar
       profileName={profileName} dirty={layout.dirty} moveLocked={moveLocked}
       toggleMove={() => setMoveLocked(value => !value)} paths={openPaths}
-      closePanel={closePanel} showUnconnected={() => { handleShowFreeNodes(); panel.openSearch(undefined, false); }}
+      closePanel={closePanel} showUnconnected={()=>explore({kind:"free"})}
+      search={button=>explore({kind:"search"},button)} filters={visibility} filter={nav.filterFromHeader} paused={paused}
+      summary={visibility.summary} dense={()=>{
+        const positions = new Map(nodes.map(n=>[n.data.originalId,n.position.y]));
+        const distance = (id:number)=>Math.abs((positions.get(id) ?? 0)-(positions.get(nav.dense[0]?.source) ?? 0));
+        const first = [...nav.dense].sort((a,b)=>distance(a.target)-distance(b.target))[0];
+        explore({kind:"dense",index:Math.max(0,nav.dense.indexOf(first))});
+      }}
       layoutName={layout.active?.name ?? "Unsaved initial layout"} status={surface.status}
       layoutItems={surface.items} save={commands.save} commands={commands}
       workspace={annotationWorkspace} modeLocked={annotationLocked}
@@ -1717,8 +1465,8 @@ return (
       <button onClick={()=>{arrangeDialog.current?.close(); runLayout(requestedLayout.current,true)}}>Replace arrangement</button>
     </dialog>
     <LayoutMessages layout={layout} onRefreshGraph={refreshGraphForLayout} />
-    {moveLocked && <button className="move-lock" onClick={() => setMoveLocked(false)}>🔒 Unlock movement</button>}
-    {!panel.open && <div className="map-count">{graphData.nodes.length} items　·　{graphData.edges.length} connections</div>}
+    {moveLocked && <button className="move-lock" onClick={() => setMoveLocked(false)}><Icon name="lock"/>Unlock movement</button>}
+    {!panel.open && <div className="map-count">{visibility.summary}</div>}
     <GraphDeleteDialog state={deleteState} onCancel={deletion.cancel}
       onReview={()=>{
         const target = deleteState.target;
@@ -1736,13 +1484,7 @@ return (
       inspector={session ? <></> : panel.context === "details" && connectionDetail ?
         <ConnectionDetails key={"edge-"+connectionDetail.id} graph={graphData} edge={connectionDetail}
           close={closePanel} edit={()=>editRecord(connectionDetail)}
-          select={id=>{
-            const node = nodes.find(n=>n.data.originalId===id);
-            if (node) {
-              handleNodeClick(node);
-              panel.openDetails(document.querySelector<HTMLElement>('.react-flow__node[data-id="n-'+id+'"]') ?? undefined);
-            }
-          }}
+          back={back} paths={()=>openPaths()} select={showItem}
           remove={()=>deletion.open({kind:"edge",id:connectionDetail.id})}/>
         : panel.context === "details" && item && <ItemDetails key={item.id} graph={graphData} item={item}
         hiddenEdges={new Set(edges.filter(e=>e.hidden).map(e=>e.data?.originalId))}
@@ -1752,9 +1494,12 @@ return (
 
           commands.createEdge.run();
         }}
-        selectEdge={id => openConnection("e-" + id)}
-        branch={() => { handleSelectBranch(); panel.openSearch(undefined, false); }}
-        paths={() => { handleHighlightPathsToStart(); panel.openSearch(undefined, false); }} />}
+        back={back} selectEdge={id => {
+          if (visibility.hiddenEdges.has(id)) nav.filter({item:"",connection:""});
+          showConnection(id);
+        }}
+        branch={() => { nav.change({kind:"search"}); nav.setReturning(false); handleSelectBranch(); panel.openSearch(undefined, false); }}
+        paths={() => explore({kind:"roots",target:item.id})} />}
       header={session && <GraphEditor key={String(session.connection) + "-" + (session.original?.id ?? "new")}
           session={session} ref={editor}
           graph={graphData} items={availableNodeTypes} connections={availableEdgeTypes}
@@ -1768,105 +1513,21 @@ return (
         annotations: <div className="react-flow-toolbar"><AnnotationControls annotations={annotations} workspace={annotationWorkspace} locked={annotationLocked}
           planCeiling={annotationCeiling} dragMode={annotationDragMode} onDragModeChange={setAnnotationDragMode} /></div>,
         "create-node": null, "create-edge": null,
-      search: <>
-      <div hidden={editing} className="react-flow-product-controls">
-        <fieldset className="graph-mode-controls" disabled={annotationMode}>
-          <GraphSearchPanel graph={graphData} onSelect={openResult} />
-        </fieldset>
-
-        <div className="react-flow-control-group">
-          <label htmlFor="react-flow-node-type">Item type</label>
-
-          <select
-            id="react-flow-node-type"
-            value={selectedNodeType}
-            onChange={(event) => {
-              handleNodeTypeFilter(event.target.value);
-            }}
-          >
-            <option value="all">All types</option>
-
-            {nodeTypes.map((nodeType) => (
-              <option key={nodeType} value={nodeType}>
-                {typeLabel(nodeType)}
-              </option>
-            ))}
-          </select>
+      search: <div className="inspector explore">
+        <div className="inspector-top"><Icon name={searching?"search":"route"}/>{title}
+          <button aria-label="Close" onClick={closePanel}><Icon name="close"/></button>
         </div>
-
-        <div className="react-flow-control-group">
-          <label htmlFor="react-flow-edge-type">Connection type</label>
-
-          <select
-            id="react-flow-edge-type"
-            value={selectedEdgeType}
-            onChange={(event) => {
-              handleEdgeTypeFilter(event.target.value);
-            }}
-          >
-            <option value="all">All types</option>
-
-            {edgeTypes.map((edgeType) => (
-              <option key={edgeType} value={edgeType}>
-                {typeLabel(edgeType)}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <fieldset className="graph-mode-controls" disabled={annotationMode}>
-        <div className="react-flow-control-group react-flow-path-controls">
-
-          <label>From</label>
-
-            <NodeSearchSelect
-              nodes={graphData.nodes}
-              value={pathStart}
-              placeholder="Start item"
-              onChange={setPathStart}
-            />
-
-          <label>To</label>
-
-            <NodeSearchSelect
-              nodes={graphData.nodes}
-              value={pathEnd}
-              placeholder="End item"
-              onChange={setPathEnd}
-            />
-
-          <button type="button" onClick={handleHighlightPath}>
-            Find path
-          </button>
-        </div>
-
-        <div className="react-flow-control-group">
-          <label>Navigation</label>
-
-          <button
-            type="button"
-            onClick={handleSelectBranch}
-            disabled={!selectedNodeForEdit || Boolean(activeManualGroup)}
-            title={
-              activeManualGroup
-                ? "Clear the manual group before selecting a branch"
-                : selectedNodeForEdit
-                  ? "Select this item and all its descendants"
-                  : "Select an item first"
-            }
-          >
-            Select branch
-          </button>
-
-          <span>
-            Manual group: Ctrl/Cmd + click to add or remove an item.
-            <br />
-            Shift + drag: replace; Ctrl/Cmd + Shift + drag: add.
-            {activeBranch && (
-              <> Clear branch selection before selecting manual members.</>
-            )}
-          </span>
-
+        <div className="inspector-body exploration-body" hidden={!searching}>
+          <GraphSearchPanel graph={graphData} highlight={nav.highlight} visibility={visibility} filter={nav.filter} fit={fitItems}
+            free={nav.view.kind==="free"?nav.free:undefined} showFree={free=>explore({kind:free?"free":"search"})}
+            restore={exploring && nav.returning && searching}
+            onSelect={result=>{
+              nav.setReturning(true);
+              setManualGroup(null);
+              if (result.kind==="node") showItem(result.id);
+              else showConnection(result.id);
+            }}/>
+          {actionMessage && <small role="status">{actionMessage}</small>}
           {activeManualGroup && (
             <>
               <button
@@ -1889,69 +1550,25 @@ return (
             </>
           )}
 
-          <button
-            type="button"
-            disabled={!activeBranch}
-            onClick={() => {
-              if (!activeBranch) {
-                return;
-              }
-
-              setManualGroup({
-                nodeIds: new Set(activeBranch.nodeIds),
-              });
-
+          {activeBranch && <>
+            <button onClick={() => {
+              setManualGroup({nodeIds:new Set(activeBranch.nodeIds)});
               setBranchSelection(null);
-            }}
-          >
-            Convert to manual group
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setBranchSelection(null)}
-            disabled={!activeBranch}
-          >
-            Cancel branch selection
-          </button>
-
-          {activeBranch && (
+            }}>Convert to manual group</button>
+            <button onClick={() => setBranchSelection(null)}>Cancel branch selection</button>
             <span>
               Selected branch: {activeBranch.nodeIds.size} of{" "}
-              {graphData.nodes.length} Nodes; {visibleBranchCount} visible,{" "}
+              {graphData.nodes.length} items, {visibleBranchCount} visible,{" "}
               {activeBranch.nodeIds.size - visibleBranchCount} hidden
               <br />
               Arrow keys: move 10; Shift + Arrow: move 50
             </span>
-          )}
-
-          <button
-            type="button"
-            onClick={handleHighlightPathsToStart}
-            disabled={!selectedNodeForEdit}
-            title={
-              selectedNodeForEdit
-                ? "Show every incoming path to this item"
-                : "Select an item first"
-            }
-          >
-            Paths to start
-          </button>
-
-          <button
-            type="button"
-            onClick={handleShowFreeNodes}
-            title="Show items without incoming or outgoing connections"
-          >
-            Show unconnected items
-          </button>
+          </>}
         </div>
-
-        </fieldset>
-      </div>
-      {actionMessage && <p role="status" className="react-flow-action-message">{actionMessage}</p>}
-
-      </>,
+        {!searching && exploring && <div className="inspector-body exploration-body graph-editor">
+          <PathPanel close={closePanel} nav={nav} item={id=>{nav.setReturning(nav.view.kind==="dense");showItem(id)}}/>
+        </div>}
+      </div>,
       }} />
 
     <div className="react-flow-workspace">
@@ -2197,7 +1814,7 @@ return (
           }}
           onEdgeClick={(event, edge) => openConnection(edge.id, event.currentTarget as HTMLElement)}
           onPaneClick={annotationMode || session ? undefined : () => {
-            if (!session && panel.context) panel.close();
+            if (!session && (panel.context || (exploring && nav.view.kind!=="search"))) panel.close();
             resetHighlighting();
           }}
           onInit={(instance) => {

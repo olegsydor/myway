@@ -1,12 +1,12 @@
 import { typeLabel } from '../shared/graphEditor.ts'
-import { Fragment, useLayoutEffect, useRef } from 'react'
+import { type ReactNode, Fragment, useLayoutEffect, useRef } from 'react'
 import type { GraphEdge, GraphNode, GraphResponse } from '../shared/types'
 import { Icon } from './Icon'
 
 import { typeColors } from '../react-flow/graphAppearance'
 
-export function ItemDetails({ item, graph, hiddenEdges, close, edit, connect, branch, paths, remove, selectEdge }: {
-  hiddenEdges?: Set<number | undefined>; item: GraphNode; graph: GraphResponse; close: () => void; edit: () => void
+export function ItemDetails({ back, item, graph, hiddenEdges, close, edit, connect, branch, paths, remove, selectEdge }: {
+  back?: ReactNode; hiddenEdges?: Set<number | undefined>; item: GraphNode; graph: GraphResponse; close: () => void; edit: () => void
   connect: () => void; branch: () => void; paths: () => void; remove: () => void
   selectEdge: (id: number) => void
 }) {
@@ -20,6 +20,7 @@ export function ItemDetails({ item, graph, hiddenEdges, close, edit, connect, br
       <button aria-label="Close" title="Close" onClick={close}><Icon name="close" /></button>
     </div>
     <div className="inspector-body">
+      {back}
       <h2>{item.label}</h2>
       {item.description && <p>{item.description}</p>}
       <div className="actions">
@@ -37,11 +38,13 @@ export function ItemDetails({ item, graph, hiddenEdges, close, edit, connect, br
         const other = byId.get(outgoing ? edge.target : edge.source)
         if (!other) return null
         const [background, color] = Object.hasOwn(typeColors, other.type) ? typeColors[other.type] : []
-        return <button className="connection" key={edge.id} onClick={() => selectEdge(edge.id)}>
+        return <div key={edge.id}><button className="connection" disabled={hiddenEdges?.has(edge.id)} onClick={() => selectEdge(edge.id)}>
           <span className="symbol" style={{ background, color }}><Icon name={other.type} /></span>
           <span><small>{outgoing ? '→ ' : '← '}{typeLabel(edge.type)}{hiddenEdges?.has(edge.id) && " · Hidden by filter"}</small>{other.label}</span>
           <Icon name="right" />
         </button>
+          {hiddenEdges?.has(edge.id) && <button onClick={()=>selectEdge(edge.id)}>Show all types</button>}
+        </div>
       })}
       <hr /><button className="remove" onClick={remove}>Delete item</button>
     </div>
@@ -59,8 +62,8 @@ function Attributes({ values }: { values: GraphNode['attributes'] }) {
   </>
 }
 
-export function ConnectionDetails({ edge, graph, close, edit, remove, select }: {
-  edge: GraphEdge; graph: GraphResponse; close: () => void; edit: () => void
+export function ConnectionDetails({ back, paths, edge, graph, close, edit, remove, select }: {
+  back?: ReactNode; paths:()=>void; edge: GraphEdge; graph: GraphResponse; close: () => void; edit: () => void
   remove: () => void; select: (id: number) => void
 }) {
   const inspector = useRef<HTMLDivElement>(null)
@@ -74,11 +77,13 @@ export function ConnectionDetails({ edge, graph, close, edit, remove, select }: 
       <button aria-label="Close" title="Close" onClick={close}><Icon name="close" /></button>
     </div>
     <div className="inspector-body">
+      {back}
       <h2 className="endpoints">{endpoint(edge.source)} → {endpoint(edge.target)}</h2>
       <div className="actions connection-actions">
         <span>{typeLabel(edge.type)}</span>
         <button onClick={edit}><Icon name="edit" />Edit</button>
       </div>
+      <button onClick={paths}><Icon name="route"/>Find path</button>
       {edge.description && <p>{edge.description}</p>}
       <Attributes values={edge.attributes} />
       <hr /><button className="remove" onClick={remove}>Delete connection</button>

@@ -1,4 +1,6 @@
-import { useContext, useState } from 'react'
+import { typeLabel } from '../shared/graphEditor'
+import type { Filters } from '../shared/mapFilters'
+import { useContext, useRef, useState } from 'react'
 import { AccountContext } from '../auth/accountContext'
 import logo from '../assets/my-way.svg'
 import { ApplicationMenu } from './ApplicationMenu'
@@ -14,12 +16,14 @@ import { isEditableTarget } from '../react-flow/graphShortcuts'
 
 export function ApplicationBar({ layoutName, status, layoutItems, save, commands, workspace,
   modeLocked, menuBlocked, exportDiagnostics, replaceForm, panel, dirty, profileName,
-  moveLocked, toggleMove, closePanel, paths, showUnconnected }: {
+  moveLocked, toggleMove, closePanel, paths, showUnconnected, search, dense, summary, filters, paused, filter }: {
   layoutName: string; status: string; layoutItems: MenuItem[]; save: Command; commands: ShellCommands
   workspace: AnnotationWorkspace; modeLocked: boolean; menuBlocked: boolean; replaceForm: (next: () => void) => void
   exportDiagnostics?: () => void; dirty: boolean; profileName?: string
   panel: ReturnType<typeof useWorkspacePanel>
   moveLocked: boolean; toggleMove: () => void; closePanel: () => void
+  search: (button:HTMLElement)=>void; dense:()=>void; summary:string
+  filters: Filters; paused:boolean; filter:(filters:Filters)=>void
   paths: (button: HTMLElement) => void; showUnconnected: () => void
 }) {
   const [helpInvoker, setHelpInvoker] = useState<HTMLElement | null>(null)
@@ -30,8 +34,19 @@ export function ApplicationBar({ layoutName, status, layoutItems, save, commands
   const menus = applicationMenus(layoutItems, commands, layoutName, [
     { id: 'lock', label: moveLocked ? 'Unlock movement' : 'Lock movement', run: toggleMove, disabled: annotations },
     { id: 'unconnected', label: 'Show unconnected items', run: () => replaceForm(showUnconnected), disabled: annotations },
+    { id: 'dense', label: 'Dense area', run: () => replaceForm(dense), disabled: annotations },
+    { id: 'totals', label: summary, kind:'header' },
     { id: 'close', label: 'Close side panel', run: closePanel, disabled: !panel.open },
   ], exportDiagnostics)
+  const launcher = useRef<HTMLButtonElement>(null)
+  const chips = useRef<HTMLDivElement>(null)
+  function removeFilter(key:keyof Filters) {
+    filter({item:filters.item, connection:filters.connection, [key]:''})
+    requestAnimationFrame(()=>{
+      const next = chips.current?.querySelector('button') ?? launcher.current
+      next?.focus({preventScroll:true})
+    })
+  }
   const name = profileName?.trim() || 'Account'
   const initials = name.split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase()
   const saving = status === 'Saving…'
@@ -46,12 +61,23 @@ export function ApplicationBar({ layoutName, status, layoutItems, save, commands
       {dirty && <button className="primary" disabled={!save.enabled || blocked} title="Save layout (Cmd/Ctrl+S)"
         onClick={save.run}>{status === 'Error' ? 'Retry save' : 'Save'}</button>}
     </div>
-    <button className="find" data-panel-launcher aria-controls={WORKSPACE_PANEL_ID}
+    <button ref={launcher} className="find" data-panel-launcher aria-controls={WORKSPACE_PANEL_ID}
       aria-expanded={panel.open && !panel.context && panel.view === (annotations ? 'annotations' : 'search')}
       disabled={blocked && !workspace.editor} onPointerDown={event => { if (workspace.editor) event.preventDefault() }}
-      onClick={({currentTarget}) => replaceForm(() => panel.launch(currentTarget))}>
-      <Icon name="search" />{annotations ? 'Annotations' : 'Search map'}<span>⌘ K</span>
+      onClick={({currentTarget}) => replaceForm(() => annotations ? panel.launch(currentTarget) : search(currentTarget))}>
+      <Icon name="search" />{annotations ? 'Annotations' : 'Search map'}<span className={paused?'paused':undefined}>{paused ? 'Filters paused' : '⌘ K'}</span>
     </button>
+    {!paused && (filters.item || filters.connection) &&
+      <div className="filter-chips" role="group" aria-label="Active map filters" ref={chips}>
+        {(['item','connection'] as const).map(key=>{
+          if (!filters[key]) return null
+          const label = typeLabel(filters[key])
+          return <button key={key} type="button" disabled={blocked || annotations}
+            aria-label={'Remove '+key+' type filter: '+label} title={label} onClick={()=>removeFilter(key)}>
+            <span>{label}</span><Icon name="close"/>
+          </button>
+        })}
+      </div>}
     <div className="history">
       <button disabled title="Undo is unavailable for layout changes in this version" aria-label="Undo">↶</button>
       <button disabled title="Redo is unavailable for layout changes in this version" aria-label="Redo">↷</button>

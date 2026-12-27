@@ -17,19 +17,20 @@ type Props = {
   change: (value: Endpoint) => void
   choose: (node: GraphNode) => void
   activate: () => void
-  create: () => void
+  create?: () => void
 }
 
 export function EditorPicker(props: Props) {
   const id = useId()
   const box = useRef<HTMLDivElement>(null)
+  const arrowSelection = useRef(false)
   const typed = useRef({time:0, text:''})
   const [index, point] = useState<number | null>(null)
   const open = index !== null
   const picker = 'end' in props
   const text = picker ? props.value.text : ''
   const results = picker && open ? matches(props.nodes, text) : []
-  const create = picker && text.trim() && !results.some(n => n.label.toLowerCase() === text.trim().toLowerCase())
+  const create = picker && props.create && text.trim() && !results.some(n => n.label.toLowerCase() === text.trim().toLowerCase())
   const count = picker ? results.length + (create ? 1 : 0) : props.codes.length
   const active = Math.min(index ?? -1, count - 1)
   const counts = new Map<string,number>()
@@ -53,10 +54,11 @@ export function EditorPicker(props: Props) {
     list.scrollIntoView({ block: 'nearest' })
   }, [open, id, active, text])
   function select(i: number) {
+    arrowSelection.current=false
     point(null)
     if (!picker) props.choose(props.codes[i]!)
     else if (results[i]) props.choose(results[i]!)
-    else if (create) props.create()
+    else if (create) props.create?.()
   }
   function key(event: KeyboardEvent) {
     if (event.nativeEvent.isComposing || event.metaKey || event.ctrlKey || event.altKey) return
@@ -68,10 +70,11 @@ export function EditorPicker(props: Props) {
       const found = props.codes.findIndex(code=>typeLabel(code).toLowerCase().startsWith(typed.current.text))
       if (found>=0) point(found)
     } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      arrowSelection.current = true
       const cursor = !picker && !open ? props.codes.indexOf(props.value) : active
       point(event.key === 'ArrowDown' ? Math.min(cursor + 1, count - 1) : cursor < 0 ? count - 1 : Math.max(0, cursor - 1))
-    } else if (open && event.key === 'Escape') point(null)
-    else if (open && (event.key === 'Enter' || (!picker && event.key===' '))) {
+    } else if (open && event.key === 'Escape') { arrowSelection.current=false; point(null) }
+    else if (open && (event.key === 'Enter' || ((!picker || arrowSelection.current) && event.key===' '))) {
       if (!event.repeat && count) select(Math.max(0, active))
     } else return
     event.preventDefault()
@@ -81,6 +84,7 @@ export function EditorPicker(props: Props) {
     id, role:'combobox', 'aria-expanded':open, 'aria-controls':id+'-list',
     'aria-activedescendant':open && active >= 0 ? id + '-' + active : undefined,
     onKeyDown:key, onBlur:() => {
+      arrowSelection.current=false
       if (!document.querySelector('dialog.help-dialog[open]')) point(null)
     },
   }
@@ -95,7 +99,7 @@ export function EditorPicker(props: Props) {
         placeholder={props.end === 'from' ? 'Choose a starting item' : 'Choose a destination'}
         aria-autocomplete="list" value={selected ? label(selected) : text}
         onFocus={e=>{props.activate(); e.target.select()}} onClick={()=>point(-1)}
-        onChange={e=>{ props.change({text:e.target.value}); point(0) }} />
+        onChange={e=>{ arrowSelection.current=false; props.change({text:e.target.value}); point(0) }} />
         : <button {...control} className="choice" type="button" onClick={()=>point(open ? null : props.codes.indexOf(props.value))}>
           {typeLabel(props.value)}</button>}
       {open && <div className="editor-list" id={id+'-list'} role="listbox" aria-label={props.label}

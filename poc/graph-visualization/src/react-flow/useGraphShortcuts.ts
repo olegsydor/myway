@@ -14,6 +14,7 @@ export function useGraphShortcuts(context: Omit<ShortcutContext, "canvas" | "cre
       if ((target?.closest('[role="menubar"], [role="menu"]') && !panelLauncher) ||
           document.querySelector('[role="menubar"] [role="menu"]')) return;
       if ((event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey && event.code === "KeyK" &&
+          latest.current.workspaceMode !== "annotation" && !latest.current.form && !isEditableTarget(target) &&
           !event.isComposing && !event.repeat && !document.querySelector('dialog[open], [aria-modal="true"]')) {
         event.preventDefault();
         document.querySelector<HTMLButtonElement>("[data-panel-launcher]")?.click();
