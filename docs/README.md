@@ -15,6 +15,8 @@
 
 26.12.2026 Product Owner прийняв CP4 разом з обома коригуваннями. [Чинні правила редагування](product/item-connection-editing.md) · [ТЗ CP4](stages/stage-26/cp4-item-connection-assignment.md) · [Amendment №01](stages/stage-26/cp4-amendment-01.md) · [Amendment №02](stages/stage-26/cp4-amendment-02.md) · [Фінальний звіт CP4](stages/stage-26/cp4-item-connection-report.md).
 
+27.12.2026 Product Owner прийняв CP5 разом з Amendment №01. [Пошук, фільтри та маршрути](product/search-paths.md) · [ТЗ CP5](stages/stage-26/cp5-search-paths-assignment.md) · [Amendment №01](stages/stage-26/cp5-amendment-01.md) · [Фінальний звіт CP5](stages/stage-26/cp5-search-paths-report.md).
+
 ## Stage 25 · Дизайн прийнято 24.12.2026
 
 | Документ | Роль |
