@@ -1,5 +1,6 @@
 export const SHORTCUT_HELP = [
   ['Cmd/Ctrl+S', 'Save layout'],
+  ['Cmd/Ctrl+Z / Cmd/Ctrl+Shift+Z', 'Undo / Redo the last three layout actions before saving'],
   ['Cmd/Ctrl+K', 'Open or close Search map or Annotations'],
   ['Enter on an item', 'Show Details, then press Enter to edit'],
   ['F2', 'Edit the selected item or connection'],

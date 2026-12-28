@@ -56,8 +56,8 @@ export function mapPresentation(nodes: ReactFlowNode[], edges: ReactFlowEdge[], 
   const cards = nodes.map(node => {
     const member = !annotating && group?.nodeIds.has(node.id)
     const badge = member ? group?.anchorId ? '↳' : '✓' : badges.get(node.id)
-    return { ...node, selected: !annotating && (group ? group.anchorId === node.id : node.selected),
-      draggable: locked || annotating ? false : group?.anchorId ? group.anchorId === node.id : node.draggable,
+    return { ...node, zIndex:member ? 3 : node.zIndex, selected: !annotating && (group ? group.anchorId === node.id : node.selected),
+      draggable: locked || annotating ? false : group ? !!member : node.draggable,
       data: { ...node.data, badge, member } }
   })
   return { cards, lines }

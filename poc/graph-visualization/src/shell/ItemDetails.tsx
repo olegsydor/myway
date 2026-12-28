@@ -1,3 +1,4 @@
+import { MoveCloser, type Closer } from "./MoveCloser"
 import { typeLabel } from '../shared/graphEditor.ts'
 import { type ReactNode, Fragment, useLayoutEffect, useRef } from 'react'
 import type { GraphEdge, GraphNode, GraphResponse } from '../shared/types'
@@ -30,7 +31,7 @@ export function ItemDetails({ back, item, graph, hiddenEdges, close, edit, conne
       <Attributes values={item.attributes} />
       <hr /><h3>Connections　<small>{links.length}</small></h3>
       {links.length > 0 && <div className="actions">
-        <button onClick={branch}><Icon name="route" />Select branch</button>
+        <button data-tip="Select this item and everything reachable by following its outgoing connections." onClick={branch}><Icon name="route" />Select branch</button>
         <button onClick={paths}>Paths to start</button>
       </div>}
       {links.map(edge => {
@@ -62,8 +63,8 @@ function Attributes({ values }: { values: GraphNode['attributes'] }) {
   </>
 }
 
-export function ConnectionDetails({ back, paths, edge, graph, close, edit, remove, select }: {
-  back?: ReactNode; paths:()=>void; edge: GraphEdge; graph: GraphResponse; close: () => void; edit: () => void
+export function ConnectionDetails({ move, back, paths, edge, graph, close, edit, remove, select }: {
+  move?: Closer; back?: ReactNode; paths:()=>void; edge: GraphEdge; graph: GraphResponse; close: () => void; edit: () => void
   remove: () => void; select: (id: number) => void
 }) {
   const inspector = useRef<HTMLDivElement>(null)
@@ -84,6 +85,7 @@ export function ConnectionDetails({ back, paths, edge, graph, close, edit, remov
         <button onClick={edit}><Icon name="edit" />Edit</button>
       </div>
       <button onClick={paths}><Icon name="route"/>Find path</button>
+      <MoveCloser graph={graph} move={move} source={edge.source} target={edge.target}/>
       {edge.description && <p>{edge.description}</p>}
       <Attributes values={edge.attributes} />
       <hr /><button className="remove" onClick={remove}>Delete connection</button>

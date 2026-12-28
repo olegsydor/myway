@@ -7,7 +7,7 @@ import type { MenuItem } from "../shell/menuModel";
 export function LayoutControls({ layout, saveCommand, children }: {
   layout: LayoutController;
   saveCommand: Command;
-  children: (surface: { items: MenuItem[]; status: string; dialogOpen: boolean }) => ReactNode;
+  children: (surface: { items: MenuItem[]; status: string; open: (dialog:LayoutDialog)=>void; dialogOpen: boolean }) => ReactNode;
 }) {
   const [dialog, setDialog] = useState<LayoutDialog | null>(null);
   const [name, setName] = useState("");
@@ -25,7 +25,7 @@ export function LayoutControls({ layout, saveCommand, children }: {
       if (dialog.kind === "new" || dialog.kind === "rename") {
         nameRef.current?.focus();
         nameRef.current?.select();
-      } else if (dialog.kind === "delete") {
+      } else {
         cancelDeleteRef.current?.focus();
       }
     } else if (!dialog && element?.open) {
@@ -60,7 +60,7 @@ export function LayoutControls({ layout, saveCommand, children }: {
   }
 
   return <>
-    {children({ items: layoutMenu(layout, saveCommand, open), status: layoutStatus(layout), dialogOpen: Boolean(dialog) })}
+    {children({ open, items: layoutMenu(layout, saveCommand, open), status: layoutStatus(layout), dialogOpen: Boolean(dialog) })}
       <dialog ref={dialogRef} className="layout-dialog" aria-labelledby="layout-dialog-title"
         onCancel={(event) => {
           event.preventDefault();
@@ -68,7 +68,8 @@ export function LayoutControls({ layout, saveCommand, children }: {
         }}>
         <h2 id="layout-dialog-title">
           {dialog?.kind === "new" ? "Save as new layout" : dialog?.kind === "rename" ? "Rename layout" :
-            dialog?.kind === "delete" ? "Delete layout" : "Unsaved changes"}
+            dialog?.kind === "delete" ? "Delete layout" : dialog?.kind === "discard" ? "Discard layout changes?" :
+            dialog?.kind === "reload" ? "Reload saved layout?" : "Unsaved changes"}
         </h2>
         {dialog && (dialog.kind === "new" || dialog.kind === "rename") ? (
           <form onSubmit={(event) => void submitName(event)}>
@@ -84,16 +85,25 @@ export function LayoutControls({ layout, saveCommand, children }: {
               <button type="button" disabled={layout.locked} onClick={() => setDialog(null)}>Cancel</button>
             </div>
           </form>
-        ) : dialog?.kind === "switch" ? <>
+        ) : dialog?.kind === "discard" || dialog?.kind === "reload" ? <>
+          <p>Positions and annotations will return to their saved state. Saved changes to items and connections will remain.</p>
+          {layout.error && <p role="alert">{layout.error}</p>}
+          <div className="layout-dialog-actions">
+            <button ref={cancelDeleteRef} disabled={layout.locked} onClick={()=>setDialog(null)}>Cancel</button>
+            <button className="mw-action-danger" disabled={layout.blocked} onClick={async ()=>{
+              if (await (dialog.kind==="reload" ? layout.reload() : layout.discard())) setDialog(null)
+            }}>{dialog.kind==="reload" ? "Discard and reload" : "Discard layout changes"}</button>
+          </div>
+        </> : dialog?.kind === "switch" ? <>
           <p>Open “{dialog.name}”? {layout.dirty ? "The current layout has unsaved changes." : "The current layout is saved."}</p>
           {layout.error && <p className="error" role="alert">{layout.error}</p>}
           <div className="layout-dialog-actions">
-            <button className="mw-action-primary" type="button" disabled={layout.blocked || !layout.dirty || layout.initialSaveBlocked} onClick={() => void finishSwitch("save")}>Save and switch</button>
-            <button type="button" disabled={layout.blocked} onClick={() => void finishSwitch("discard")}>{layout.dirty ? "Discard and switch" : "Open layout"}</button>
+            <button className="mw-action-primary" type="button" disabled={layout.blocked || !layout.dirty || layout.conflict || layout.initialSaveBlocked} onClick={() => void finishSwitch("save")}>{layout.saveFailed ? "Retry save and switch" : "Save and switch"}</button>
+            <button type="button" disabled={layout.blocked} onClick={() => void finishSwitch("discard")}>{layout.dirty ? "Discard and switch" : layout.loadRetry ? "Retry loading layout" : "Open layout"}</button>
             <button type="button" disabled={layout.locked} onClick={() => setDialog(null)}>Cancel</button>
           </div>
         </> : dialog?.kind === "delete" ? <>
-          <p>Delete “{layout.active?.name}”? Its saved arrangement will be removed. Graph nodes and edges will remain.</p>
+          <p>Delete “{layout.active?.name}”? Its positions and annotations will be removed. Items and connections will remain.</p>
           {layout.dirty && <p>Unsaved changes to this arrangement will also be discarded. Use Save as new layout first if you want to keep them.</p>}
           <p>The default layout will open after deletion.</p>
           {layout.error && <p className="error" role="alert">{layout.error}</p>}
@@ -110,15 +120,33 @@ export function LayoutControls({ layout, saveCommand, children }: {
 }
 
 /** Errors and recovery actions remain visible outside the compact menu surface. */
-export function LayoutMessages({ layout, onRefreshGraph }: {
-  layout: LayoutController; onRefreshGraph: () => Promise<void>;
+export function LayoutMessages({ layout, open, save, onRefreshGraph }: {
+  layout: LayoutController; open: (dialog:LayoutDialog)=>void; save:Command; onRefreshGraph: () => Promise<void>;
 }) {
-  if (!layout.error && !layout.notice && layout.phase !== "load-error") return null;
+  const { error, notice, recovered, cleanup, conflict, storageError, loadRetry } = layout
+  if (!layout.startupReady && layout.phase !== "load-error") return null
+  if (!error && !notice && !recovered && !cleanup && !storageError && !conflict) return null
   return <div className="layout-messages">
-    {layout.error && <p className="error" role="alert">{layout.error}</p>}
-    {layout.notice && <p role="status">{layout.notice}</p>}
-    {layout.phase === "load-error" && <button type="button" onClick={layout.retry}>Retry loading layout</button>}
-    {layout.error && layout.phase !== "load-error" && <button type="button" disabled={layout.blocked}
-      onClick={() => void onRefreshGraph()}>Refresh graph</button>}
-  </div>;
+    {conflict ? <>
+      <p role="alert">This layout changed in another tab. Your changes are still here.</p>
+      {!layout.layoutCreationBlocked && <button onClick={()=>open({kind:"new"})}>Save as new layout…</button>}
+      <button onClick={()=>open({kind:"reload"})}>Reload saved layout…</button>
+    </> : error ? <>
+      <p role="alert">{error}</p>
+      {layout.phase === "load-error" ? <button onClick={layout.retry}>Retry loading layout</button> :
+        loadRetry ? <button disabled={layout.blocked} onClick={()=>open({kind:"switch", id:loadRetry,
+          name:layout.layouts.find(l=>l.id===loadRetry)?.name ?? ""})}>Retry loading layout</button> :
+        !layout.saveFailed && <button disabled={layout.blocked} onClick={()=>void onRefreshGraph()}>Refresh graph</button>}
+    </> : recovered ? <>
+      <p role="status">Recovered unsaved changes</p>
+      <button disabled={!save.enabled} onClick={save.run}>Save</button>
+      <button disabled={!layout.canDiscard} onClick={()=>open({kind:"discard"})}>Discard</button>
+      <button aria-label="Dismiss recovery message" onClick={layout.dismissRecovery}>×</button>
+    </> : notice && <p role="status">{notice}</p>}
+    {storageError && <p role="alert">{storageError}</p>}
+    {cleanup && <><p role="alert">{!layout.dirty && "Layout saved. "}Local recovery couldn’t be cleared.</p>
+      <button disabled={layout.blocked} onClick={layout.retryCleanup}>Retry cleanup</button></>}
+    {!recovered && !conflict && layout.startupReady && (notice || storageError || error) &&
+      <button aria-label="Dismiss message" onClick={layout.dismissNotice}>×</button>}
+  </div>
 }

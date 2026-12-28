@@ -97,6 +97,10 @@ writeViewport(scope, 1, {
 })
 const json = (value: unknown, status = 200) => Response.json(value, { status })
 let rejectNextSave = new URLSearchParams(location.search).has('failSave')
+// In-memory layouts for the CP6 demo. Browser integration against PostgreSQL
+// uses the real application entry, never this fixture.
+const arrangements = new Map([[1,main]])
+let nextLayout = 2
 const nativeFetch = window.fetch.bind(window)
 window.fetch = async (input, init) => {
   const request = new Request(input, init)
@@ -108,15 +112,15 @@ window.fetch = async (input, init) => {
     if (path === '/node-types') return json(types.map((name, i) => ({ id: i + 1, code: name.toLowerCase(), name })))
     if (path === '/edge-types') return json(rels.map((name, i) => ({ id: i + 1, code: name.toLowerCase().replaceAll(' ', '_'), name })))
     if (path === '/graph') return json(graph)
-    if (path === '/layouts') return json([main])
-    if (path === '/layouts/1') return json(main)
+    if (path === '/layouts') return json([...arrangements.values()])
+
   }
   if (small && path==='/nodes' && request.method==='POST') {
     const data = await request.json()
     const id = Math.max(0,...graph.nodes.map(n=>n.id))+1
     const node = { id, label:data.display_name, description:data.description,
       attributes:data.properties, type:types[data.node_type_id-1]!.toLowerCase() }
-    main.positions.push({node_id:id,x:Math.max(-370,...main.positions.map(p=>p.x))+300,y:0})
+    for (const l of arrangements.values()) l.positions.push({node_id:id,x:Math.max(-370,...l.positions.map(p=>p.x))+300,y:0})
     graph = {...graph,nodes:[...graph.nodes,node],meta:{...graph.meta,nodes_count:graph.nodes.length+1}}
     return json({id,...data},201)
   }
@@ -125,16 +129,36 @@ window.fetch = async (input, init) => {
     if (graph.edges.some(e=>e.source===id || e.target===id)) return json({},409)
     const nodes = graph.nodes.filter(n=>n.id!==id)
     graph = {...graph,nodes,meta:{...graph.meta,nodes_count:nodes.length}}
-    main.positions = main.positions.filter(p=>p.node_id!==id)
+    for (const l of arrangements.values()) l.positions = l.positions.filter(p=>p.node_id!==id)
     return new Response(null,{status:204})
   }
-  if (request.method === 'PUT' && path === '/layouts/1/workspace') {
-    if (rejectNextSave) {
-      rejectNextSave = false
-      return json({ detail: 'Fixture save failure' }, 503)
+  if (path==='/layouts' && request.method==='POST') {
+    const data = await request.json()
+    if ([...arrangements.values()].some(l=>l.name===data.name)) return json({detail:'This name is taken.'},409)
+    const layout = {...data,id:nextLayout++,is_default:false,created_at:stamp,updated_at:stamp}
+    arrangements.set(layout.id,layout)
+    return json(layout,201)
+  }
+  const layout = path.startsWith('/layouts/') && arrangements.get(Number(path.split('/')[2]))
+  if (layout) {
+    if (request.method==='GET') return json(layout)
+    if (request.headers.get('X-Layout-Version')!==layout.updated_at) return json({detail:'Version changed'},412)
+    if (request.method==='DELETE' && !layout.is_default) {
+      arrangements.delete(layout.id)
+      return new Response(null,{status:204})
     }
-    Object.assign(main, await request.json())
-    return json(main)
+    if (request.method==='PATCH' || request.method==='PUT') {
+      if (request.method==='PUT' && rejectNextSave) {
+        rejectNextSave=false
+        return json({detail:'Fixture save failure'},503)
+      }
+      const data = await request.json()
+      if (data.is_default) for (const other of arrangements.values()) other.is_default=false
+      if (data.name && [...arrangements.values()].some(l=>l.id!==layout.id && l.name===data.name))
+        return json({detail:'This name is taken.'},409)
+      Object.assign(layout,data,{updated_at:new Date().toISOString()})
+      return json(layout)
+    }
   }
   return json({ detail: 'Unavailable in the isolated sample' }, 400)
 }

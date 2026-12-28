@@ -1,3 +1,5 @@
+import { ApiError } from "../auth/http.ts";
+import { useLayoutHistory } from "./useLayoutHistory.ts";
 import { layoutLimitMessage, planLimitMessage, useEntitlements } from "../auth/entitlements.ts";
 import { readActiveLayout, writeActiveLayout, removeActiveLayout, removeViewport } from "./workspacePreferences.ts";
 import { selectStartupLayout } from "./startupLayout.ts";
@@ -27,6 +29,7 @@ interface Options {
   setAnnotations: Dispatch<SetStateAction<Annotation[]>>;
   // Drawing, moving, resizing and uncommitted text editing block persistence.
   annotationBusy?: boolean;
+  metadataEditing?: boolean;
   nodeIds: number[];
   recoveryScope: string | null;
   setNodes: Dispatch<SetStateAction<ReactFlowNode[]>>;
@@ -57,6 +60,21 @@ export function usePersistentLayout(options: Options) {
     ? layoutLimitMessage(plan.limits.layouts) : "";
   const initialSaveBlocked = !active && Boolean(layoutCreationBlocked);
   const [saved, setSaved] = useState<WorkspaceSnapshot | null>(null);
+  const [epoch, setEpoch] = useState(0);
+  const [conflict, setConflict] = useState(false);
+  const [recovered, setRecovered] = useState(false);
+  const [storageError, setStorageError] = useState("");
+  const [cleanup, setCleanup] = useState<{id:number|null} | null>(null);
+  const [loadRetry, setLoadRetry] = useState<number | null>(null);
+  const [saveFailed, setSaveFailed] = useState(false);
+  const scheduled = useRef(false);
+  function resetHistory() {
+    setEpoch(value => value+1);
+    setConflict(false);
+    setRecovered(false);
+    setSaveFailed(false);
+    scheduled.current = false;
+  }
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [attempt, setAttempt] = useState(0);
@@ -73,8 +91,8 @@ export function usePersistentLayout(options: Options) {
   useEffect(() => {
   const controller = new LayoutRecoveryController({
     debounceMs: 500,
-    onError: (error) => {
-      console.warn("Layout recovery operation failed:", error);
+    onError: () => {
+      setStorageError("Local recovery couldn’t be written. Save to keep your changes.");
     },
   });
 
@@ -113,7 +131,12 @@ export function usePersistentLayout(options: Options) {
   return result;
 }, [options.nodes, options.annotations, saved, options.diagnostics]);
   const blocked = phase !== "ready" || options.graphBusy || dragging || Boolean(options.annotationBusy) || !ready;
-    useEffect(() => {
+  const history = useLayoutHistory(options.nodes, options.annotations, startupReady && !blocked && !options.metadataEditing, epoch,
+    (nodes, annotations) => {
+      options.setNodes(nodes);
+      options.setAnnotations(annotations);
+    });
+  useEffect(() => {
     const diagnostics = options.diagnostics;
 
     if (!diagnostics) return;
@@ -154,6 +177,7 @@ export function usePersistentLayout(options: Options) {
     });
   }, [
     phase,
+    options.nodes.length,
     options.graphBusy,
     options.annotationBusy,
     dragging,
@@ -216,25 +240,18 @@ useEffect(() => {
         latest.current.nodeIds,
         startup.layout?.positions ?? [],
         startup.layout?.annotations ?? [],
+        startup.layout?.updated_at,
       );
 
       if (result.status === "available") {
         offer = result.record;
-      } else if (
-        result.status === "unavailable" ||
-        result.status === "incompatible"
-      ) {
-        console.warn(
-          "Layout recovery could not be offered:",
-          result.status === "unavailable"
-            ? result.error
-            : result.reason,
-        );
-      }
-      if (result.status === "incompatible" && !cancelled) {
-        // Malformed/obsolete drafts must never block loading the server workspace.
-        try { await recoveryControllerRef.current?.clear(scope, layoutId); }
-        catch (cause) { console.warn("Could not remove incompatible recovery:", cause); }
+      } else if (!cancelled && result.status === "unavailable") {
+        setStorageError("Local recovery couldn’t be read. The saved layout is open.");
+      } else if (!cancelled && result.status === "incompatible" && result.reason !== "wrong-scope") {
+        setStorageError("Local changes don’t match this layout. The saved layout is open.");
+        if (result.reason === "invalid" || result.reason === "changed-annotations") {
+          await recoveryControllerRef.current?.clear(scope, layoutId).catch(()=>setCleanup({id:layoutId}));
+        }
       }
     }
 
@@ -307,21 +324,24 @@ useEffect(() => {
     }
 
     if (!dirty) {
-      void controller.clear(scope, active?.id ?? null).catch((cause) => {
-        console.warn("Could not clear clean workspace recovery:", cause);
-      });
+      if (scheduled.current) {
+        scheduled.current = false;
+        void controller.clear(scope, active?.id ?? null).catch(() => setCleanup({id:active?.id ?? null}));
+      }
       return;
     }
 
     try {
+      const ids = new Set(options.nodes.map(n=>n.data.originalId));
       const record = createRecoveryRecord(
         scope,
         active?.id ?? null,
         options.nodes,
-        saved?.positions ?? [],
+        saved?.positions.filter(p=>ids.has(p.node_id)) ?? [],
         new Date().toISOString(),
         options.annotations,
         saved?.annotations ?? [],
+        active?.updated_at,
       );
 
       const generation = controller.getGeneration(
@@ -329,6 +349,7 @@ useEffect(() => {
         active?.id ?? null,
       );
 
+      scheduled.current = true;
       controller.schedule(record, generation);
       return () => controller.cancelScheduled(scope, active?.id ?? null);
     } catch (cause) {
@@ -362,6 +383,7 @@ useEffect(() => {
 
   function acceptSnapshot(accepted: LayoutDetail) {
     if (accepted.id !== active?.id) setCameraTransition((previous) => ({ generation: previous.generation + 1, preserve: true }));
+    resetHistory();
     remember(accepted);
     setActive(accepted);
     writeActiveLayout(latest.current.recoveryScope, accepted.id);
@@ -387,12 +409,14 @@ useEffect(() => {
     inFlight.current = true;
     lockedRef.current = true;
     setPhase(nextPhase);
+    setLoadRetry(null);
     setError("");
     setNotice("");
     try {
       await action();
       return alive.current;
     } catch (cause) {
+      if (cause instanceof ApiError && cause.status === 412) setConflict(true);
       const limit = planLimitMessage(cause);
       if (limit) refreshPlan();
       if (alive.current) setError(limit ?? (cause instanceof Error ? cause.message : "Layout operation failed"));
@@ -414,12 +438,11 @@ useEffect(() => {
 
     try {
       await controller.clear(scope, layoutId);
-    } catch (cause) {
-      if (requireSuccess) throw cause;
-      console.warn(
-        "Failed to clear local layout recovery:",
-        cause,
-      );
+      setCleanup(old=>old?.id===layoutId ? null : old);
+      setStorageError("");
+    } catch {
+      setCleanup({id:layoutId});
+      if (requireSuccess) throw Error("Couldn’t clear local recovery. Your changes are still here.");
     }
   }
 
@@ -428,9 +451,15 @@ useEffect(() => {
     const { positions, annotations } = workspaceSnapshot(current.nodes, current.annotations);
     const previousLayoutId = active?.id ?? null;
 
-    const accepted = active
-      ? await saveLayout(active.id, positions, annotations)
-      : await createInitialLayout(positions, annotations);
+    let accepted: LayoutDetail;
+    try {
+      accepted = active
+        ? await saveLayout(active.id, positions, annotations, active.updated_at)
+        : await createInitialLayout(positions, annotations);
+    } catch (cause) {
+      setSaveFailed(!(cause instanceof ApiError && cause.status === 412));
+      throw cause;
+    }
 
     if (!active) refreshPlan();
 
@@ -441,7 +470,7 @@ useEffect(() => {
   }
 
   function save(): Promise<boolean> {
-    if (initialSaveBlocked) return Promise.resolve(false);
+    if (conflict || initialSaveBlocked) return Promise.resolve(false);
     return operate("saving", persistCurrent);
   }
 
@@ -468,7 +497,7 @@ useEffect(() => {
     id: number,
     choice: "save" | "discard" | "cancel",
   ): Promise<boolean> {
-    if (choice === "cancel" || (choice === "save" && initialSaveBlocked)) return Promise.resolve(false);
+    if (choice === "cancel" || (choice === "save" && (conflict || initialSaveBlocked))) return Promise.resolve(false);
     if (id === active?.id) return Promise.resolve(true);
 
     return operate("switching", async () => {
@@ -480,7 +509,9 @@ useEffect(() => {
 
       if (!alive.current) return;
 
-      const accepted = await fetchLayout(id);
+      let accepted: LayoutDetail;
+      try { accepted = await fetchLayout(id); }
+      catch (cause) { setLoadRetry(id); throw cause; }
 
       // Fetch success is required before discarding
       // the current unsaved canvas.
@@ -500,7 +531,7 @@ useEffect(() => {
   function rename(name: string): Promise<boolean> {
     if (!active) return Promise.resolve(false);
     return operate("managing", async () => {
-      const accepted = await updateLayout(active.id, { name: name.trim() });
+      const accepted = await updateLayout(active.id, { name: name.trim() }, active.updated_at);
       if (alive.current) {
         remember(accepted);
         setActive(accepted);
@@ -512,7 +543,7 @@ useEffect(() => {
   function setDefault(): Promise<boolean> {
     if (!active) return Promise.resolve(false);
     return operate("managing", async () => {
-      const accepted = await updateLayout(active.id, { is_default: true });
+      const accepted = await updateLayout(active.id, { is_default: true }, active.updated_at);
       if (alive.current) {
         remember(accepted);
         setActive(accepted);
@@ -533,7 +564,7 @@ useEffect(() => {
       if (!alive.current) return;
       const deletedLayoutId = active.id;
 
-      await deleteLayout(deletedLayoutId);
+      await deleteLayout(deletedLayoutId, active.updated_at);
       refreshPlan();
       await clearLocalRecovery(deletedLayoutId);
 
@@ -563,6 +594,7 @@ useEffect(() => {
       const fallback = latest.current.fallback();
 
       const restored = restoreWorkspace(latest.current.nodes, savedWorkspace, fallback);
+      resetHistory();
       latest.current.setNodes(restored.nodes);
       latest.current.setAnnotations(restored.annotations);
 
@@ -608,7 +640,9 @@ useEffect(() => {
   latest.current.setAnnotations(annotationSnapshot(recoveryOffer.annotations));
   setRecoveryOffer(null);
   setError("");
-  setNotice("Unsaved layout changes recovered. Save to keep them.");
+  resetHistory();
+  setRecovered(true);
+  setNotice("");
   setPhase("ready");
   setStartupReady(true);
 
@@ -644,6 +678,7 @@ async function discardRecovery(): Promise<void> {
 
     setRecoveryOffer(null);
     setNotice("Local recovery discarded");
+    setError("");
     setPhase("ready");
     setStartupReady(true);
   } catch (cause) {
@@ -671,8 +706,9 @@ async function discardRecovery(): Promise<void> {
       const controller = recoveryControllerRef.current;
       // Explicit account teardown can preserve an initial layout too; never overwrite a recovery offer.
       if (!controller || !current.recoveryScope || !dirty || phase !== "ready" || !ready || current.annotationBusy || current.graphBusy) return;
+      const ids = new Set(current.nodeIds);
       const record = createRecoveryRecord(current.recoveryScope, active?.id ?? null, current.nodes,
-        saved?.positions ?? [], new Date().toISOString(), current.annotations, saved?.annotations ?? []);
+        saved?.positions.filter(p=>ids.has(p.node_id)) ?? [], new Date().toISOString(), current.annotations, saved?.annotations ?? [], active?.updated_at);
       controller.schedule(record);
       await controller.flush(current.recoveryScope, active?.id ?? null);
     },
@@ -701,6 +737,20 @@ async function discardRecovery(): Promise<void> {
       return point;
     },
     active, layouts, dirty, phase, startupReady, cameraTransition,
+    history, conflict, saveFailed, loadRetry, recovered:recovered && dirty, storageError, cleanup,
+    dismissRecovery: () => setRecovered(false),
+    dismissNotice: () => { setNotice(""); setStorageError(""); setError(""); },
+    retryCleanup: async () => {
+      if (!cleanup) return;
+      await clearLocalRecovery(cleanup.id);
+      if (dirty && cleanup.id===active?.id) setSaved(base=>base && {...base});
+    },
+    reload: () => operate("switching", async () => {
+      if (!active) return;
+      const fresh = await fetchLayout(active.id);
+      await clearLocalRecovery(active.id, true);
+      if (alive.current) applyLayout(fresh);
+    }),
     savedAnnotationCount: saved?.annotations.length ?? 0,
     recoveryOffer,
     recoveryBusy,

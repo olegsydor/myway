@@ -1,3 +1,5 @@
+import { alignments, arrangeSelection, moveCloser, patterns, type Arrangement } from "./arrangement";
+import { SelectionPanel } from "./SelectionPanel";
 import { Icon } from "../shell/Icon";
 import { MapTooltip } from "./MapTooltip";
 import { usePanelCamera } from "./usePanelCamera";
@@ -100,7 +102,6 @@ interface ReactFlowGraphProps {
 }
 
 const NODE_WIDTH = 160;
-const NODE_HEIGHT = 60;
 
 type LayoutName = "grid" | "circle" | "dagre";
 
@@ -112,18 +113,20 @@ function positionNodes(
   if (layoutName === "grid") {
     const columns = Math.ceil(Math.sqrt(nodes.length));
 
+    const dx = Math.max(200,...nodes.map(n=>n.data.width+24));
+    const dy = Math.max(100,...nodes.map(n=>(n.height ?? 50)+24));
     return nodes.map((node, index) => ({
       ...node,
       position: {
-        x: (index % columns) * 200,
-        y: Math.floor(index / columns) * 100,
+        x: (index % columns) * dx,
+        y: Math.floor(index / columns) * dy,
       },
     }));
   }
 
   if (layoutName === "circle") {
     const nodeCount = Math.max(nodes.length, 1);
-    const radius = Math.max(250, nodeCount * 25);
+    const radius = nodeCount===1 ? 0 : Math.max(250, nodeCount * 25, ...nodes.map(n=>(n.data.width+24)/(2*Math.sin(Math.PI/nodeCount))));
 
     return nodes.map((node, index) => {
       const angle = (2 * Math.PI * index) / nodeCount;
@@ -154,8 +157,8 @@ function positionNodes(
 
   for (const node of nodes) {
     dagreGraph.setNode(node.id, {
-      width: NODE_WIDTH,
-      height: NODE_HEIGHT,
+      width: node.data.width,
+      height: node.height ?? 50,
     });
   }
 
@@ -171,8 +174,8 @@ function positionNodes(
     return {
       ...node,
       position: {
-        x: (dagreNode.x ?? 0) - NODE_WIDTH / 2,
-        y: (dagreNode.y ?? 0) - NODE_HEIGHT / 2,
+        x: (dagreNode.x ?? 0) - anchor.x,
+        y: (dagreNode.y ?? 0) - anchor.y,
       },
     };
   });
@@ -267,6 +270,7 @@ useEffect(() => {
   const [isDeletingEdge, setIsDeletingEdge] = useState(false);
   const [isRefreshingGraph, setIsRefreshingGraph] = useState(false);
   const [annotations, setAnnotations] = useState<Annotation[]>([]);
+  const [metadataEditing, setMetadataEditing] = useState(false);
   const [annotationBusy, setAnnotationBusy] = useState(false);
   const [flowReady, setFlowReady] = useState(false);
   const [writing, setWriting] = useState(false);
@@ -286,7 +290,7 @@ useEffect(() => {
     nodes:rawNodes,
     annotations,
     setAnnotations,
-    annotationBusy,
+    annotationBusy, metadataEditing,
     diagnostics: diagnosticsRef.current,
     recoveryScope,
     nodeIds: graphData.nodes.map((node) => node.id),
@@ -309,7 +313,7 @@ useEffect(() => {
 
   useWorkspaceTitle(layout.active?.name ?? null, layout.dirty,
     layout.startupReady && layout.phase !== "load-error");
-  const fitCamera = camera.fit;
+
 
   function exportDiagnostics() {
   const diagnostics = diagnosticsRef.current;
@@ -391,7 +395,10 @@ useEffect(() => {
   });
   const annotationMode = annotationWorkspace.mode === "annotation";
   const panel = useWorkspacePanel(annotationMode);
-  const exploring = panel.open && !panel.context && panel.view === "search" && !session;
+  const [showSelection, setShowSelection] = useState(false);
+  const group = activeBranch ?? activeManualGroup;
+  const selectionOpen = group && panel.open && showSelection && !session && !annotationMode && !panel.context;
+  const exploring = !selectionOpen && panel.open && !panel.context && panel.view === "search" && !session;
   const fitItems = useCallback((ids:number[]) => {
     requestAnimationFrame(() => {
       const flow = instanceRef.current;
@@ -606,6 +613,11 @@ useEffect(() => {
       }
     }
 
+    if (!session) {
+      event.currentTarget.focus({preventScroll:true});
+      setShowSelection(true);
+      panel.openSearch(undefined,false);
+    }
     setManualGroup((currentGroup) =>
       selectGroupMembers(currentGroup, capturedIds, gesture.additive),
     );
@@ -638,7 +650,7 @@ useEffect(() => {
     }
 
     const handleBranchKeyDown = (event: KeyboardEvent) => {
-      if (layout.isLocked()) return;
+      if (isLayoutLocked() || !nodes.some(n=>!n.hidden && memberIds.has(n.id))) return;
       if (
         event.defaultPrevented ||
         event.isComposing ||
@@ -652,36 +664,7 @@ useEffect(() => {
       const target = event.target;
       if (target instanceof Element && target.closest("dialog")) return;
 
-      if (activeManualGroup) {
-        if (!(target instanceof HTMLElement)) {
-          return;
-        }
-
-        // Manual-group shortcuts apply only within the canvas.
-        if (
-          !target.closest(".react-flow-container") ||
-          target.closest(
-            "button, a, input, textarea, select, [role='button'], " +
-            "[role='textbox'], [role='combobox'], [role='slider'], " +
-            "[role='spinbutton']",
-          ) ||
-          target.isContentEditable
-        ) {
-          return;
-        }
-
-        const focusedNodeElement =
-          target.closest<HTMLElement>(".react-flow__node");
-
-        const targetNodeId = focusedNodeElement
-          ? focusedNodeElement.dataset.id
-          : nodes.find((node) => node.selected && !node.hidden)?.id;
-
-        if (!targetNodeId || !memberIds.has(targetNodeId)) {
-          return;
-        }
-      }
-
+      if (target instanceof HTMLElement && target.closest("button, a, [role=slider]")) return;
       if (
         target instanceof HTMLElement &&
         (
@@ -719,6 +702,7 @@ useEffect(() => {
       event.preventDefault();
       event.stopPropagation();
 
+      layout.history.describe(activeBranch ? "move branch" : "move group");
       setNodes((currentNodes) =>
         currentNodes.map((node) => {
           if (!memberIds.has(node.id)) {
@@ -741,7 +725,7 @@ useEffect(() => {
     return () => {
       groupKeyHandler.current = () => {};
     };
-  }, [activeBranch, activeManualGroup, nodes, setNodes, layout.isLocked, annotationMode]);
+  }, [activeBranch, activeManualGroup, nodes, setNodes, isLayoutLocked, annotationMode, layout.history]);
 
   // React Flow can emit more positions (including mouseup) after Esc.
   // Ignore those until the drag ends, and roll back only this gesture.
@@ -800,7 +784,7 @@ useEffect(() => {
       });
     }
 
-    if (moveLocked || graphBusy || layout.isLocked()) {
+    if (moveLocked || graphBusy || isLayoutLocked()) {
       changes = changes.filter(
         (change) =>
           change.type === "select" ||
@@ -827,11 +811,7 @@ useEffect(() => {
           (change) =>
             change.type === "position" &&
             change.position !== undefined &&
-            (
-              activeBranch
-                ? change.id === activeBranch.anchorId
-                : memberIds.has(change.id)
-            ),
+            memberIds.has(change.id),
         );
 
         if (
@@ -879,7 +859,7 @@ useEffect(() => {
         }
       });
     },
-    [activeBranch, activeManualGroup, setNodes, layout.isLocked, annotationMode, moveLocked, graphBusy],
+    [activeBranch, activeManualGroup, setNodes, isLayoutLocked, annotationMode, moveLocked, graphBusy, nodes.length],
   );
 
   const visibleBranchCount = activeBranch
@@ -1095,7 +1075,8 @@ useEffect(() => {
 
   function closePanel() {
     if (session) { editor.current?.cancel(); return; }
-    if (panel.context) resetHighlighting();
+    if (panel.context || selectionOpen) resetHighlighting();
+    if (selectionOpen) setManualGroup(null);
     nav.setReturning(false);
     panel.close();
   }
@@ -1106,6 +1087,7 @@ useEffect(() => {
     const original = graphData.edges.find(e=>e.id===edge.data?.originalId);
     if (!original || (paused && visibility.hiddenEdges.has(original.id)) || (session?.connection && session.original?.id === original.id)) return;
     replaceForm(() => {
+      setManualGroup(null);
       handleEdgeClick(edge);
       setConnectionId(original.id);
       panel.openDetails(invoker);
@@ -1129,12 +1111,17 @@ useEffect(() => {
       return;
     }
     if (paused && visibility.hiddenNodes.has(node.data.originalId)) return;
-    if (event.ctrlKey || event.metaKey || activeBranch?.anchorId === node.id) {
-      handleNodeClick(node, event);
+    if (event.ctrlKey || event.metaKey || (!session && group?.nodeIds.has(node.id))) {
+      if (!session && !activeBranch && (event.ctrlKey || event.metaKey)) {
+        setShowSelection(true);
+        panel.openSearch(undefined,false);
+      }
+      if (event.ctrlKey || event.metaKey) handleNodeClick(node, event);
     } else if (session?.connection && pickEndpoint(node.data.originalId)) {
       return;
     } else if (session?.connection || session?.original?.id !== node.data.originalId) {
       replaceForm(() => {
+        setManualGroup(null);
         handleNodeClick(node);
         panel.openDetails(target);
       });
@@ -1142,8 +1129,11 @@ useEffect(() => {
   }
 
   function explore(view:typeof nav.view, button?:HTMLElement) {
-    resetHighlighting();
-    if (view.kind!=="search") setManualGroup(null);
+    setShowSelection(false);
+    if (view.kind!=="search" || !group) {
+      resetHighlighting();
+      setManualGroup(null);
+    }
     nav.change(view);
     nav.setReturning(false);
     panel.openSearch(button,view.kind==="search");
@@ -1175,42 +1165,53 @@ useEffect(() => {
   const searching = nav.view.kind==="search" || nav.view.kind==="free";
   const title = { search:"Search map", free:"Unconnected items", path:"Find a path", roots:"Paths to start", dense:"Dense area" }[nav.view.kind];
 
+  const visible = activeBranch ? visibleBranchCount : visibleManualCount;
+  const hidden = nodes.filter(n=>n.hidden).length;
+  const movementBlocked = moveLocked || layout.blocked || annotationMode;
+  function arrange(action:Arrangement) {
+    if (!group || !visible || movementBlocked || layout.isLocked()) return;
+    const result = arrangeSelection(rawNodes,group.nodeIds,action);
+    if (result.message) { setEditorStatus(result.message); return; }
+    if (result.nodes===rawNodes) return;
+    layout.history.describe(action.startsWith("Align") || action.startsWith("Distribute") ?
+      action.toLowerCase() : "arrange selection");
+    setNodes(result.nodes);
+    setEditorStatus("");
+  }
+  const move = movementBlocked ? undefined : (source:number,target:number) => {
+    if (layout.isLocked() || !graphData.edges.some(e=>e.source===source && e.target===target)) return;
+    const result = moveCloser(rawNodes,source,target);
+    if (result.message) { setEditorStatus(result.message); return; }
+    if (result.nodes===rawNodes) return;
+    layout.history.describe("move closer");
+    setNodes(result.nodes);
+    setEditorStatus("");
+  };
   const arrangeDialog = useRef<HTMLDialogElement>(null);
   const requestedLayout = useRef<LayoutName>("grid");
-  const runLayout = useCallback(
-    (layoutName: LayoutName, confirmed = false) => {
-      if (annotationMode || layout.isLocked() || layout.blocked) return;
-      if (layout.dirty && !confirmed) {
-        requestedLayout.current = layoutName;
-        arrangeDialog.current?.showModal();
-        return;
-      }
-      setBranchSelection(null);
+  const runLayout = useCallback((layoutName: LayoutName, confirmed = false) => {
+    if (movementBlocked || layout.isLocked() || !rawNodes.length) return;
+    if (!confirmed) {
+      requestedLayout.current = layoutName;
+      arrangeDialog.current?.showModal();
+      return;
+    }
+    layout.history.describe("arrange entire map");
+    const layoutStartedAt = performance.now();
 
-      const layoutStartedAt = performance.now();
+    currentLayoutRef.current = layoutName;
 
-      currentLayoutRef.current = layoutName;
+    const positionedNodes = positionNodes(rawNodes, rawEdges, layoutName);
 
-      const positionedNodes = positionNodes(rawNodes, rawEdges, layoutName);
+    setNodes(positionedNodes);
 
-      setNodes(positionedNodes);
+    setMetrics((current) => ({
+      ...current,
+      layoutMs: performance.now() - layoutStartedAt,
+    }));
 
-      setMetrics((current) => ({
-        ...current,
-        layoutMs: performance.now() - layoutStartedAt,
-      }));
-
-      requestAnimationFrame(() => {
-        requestAnimationFrame(() => {
-          void fitCamera({
-            padding: 0.1,
-            duration: 300,
-          });
-        });
-      });
-    },
-    [rawEdges, rawNodes, setNodes, layout.isLocked, layout.blocked, layout.dirty, annotationMode, fitCamera],
-  );
+    fitItems(nodes.filter(n=>!n.hidden).map(n=>n.data.originalId));
+  }, [movementBlocked, layout, rawNodes, rawEdges, setNodes, setMetrics, fitItems, nodes]);
 
   useLayoutEffect(() => registerWorkspace({
     dirty: layout.dirty,
@@ -1222,7 +1223,7 @@ useEffect(() => {
   }));
 
   const commands = useWorkspaceCommands({
-    annotationMode, nodeLimitReason: nodeLimitReached ? "Free node limit reached" : undefined, blocked: layout.blocked, locked: layout.locked, dirty: layout.dirty && !layout.initialSaveBlocked, saveProtected: Boolean(annotationWorkspace.editor), ready: flowReady && layout.startupReady,
+    annotationMode, nodeLimitReason: nodeLimitReached ? "Free node limit reached" : undefined, blocked: layout.blocked, locked: layout.locked, dirty: layout.dirty && !layout.initialSaveBlocked && !layout.conflict, saveProtected: Boolean(annotationWorkspace.editor), ready: flowReady && layout.startupReady,
   }, {
     save: () => {
       if (document.querySelector('dialog[open], [role="dialog"][aria-modal="true"]') ||
@@ -1237,7 +1238,7 @@ useEffect(() => {
       if (!session && (panel.context || (exploring && nav.view.kind!=="search"))) panel.close();
       resetHighlighting();
     },
-    fit: () => { void fitCamera({ padding: 0.1, duration: 300 }); },
+    fit: () => fitItems(nodes.filter(n=>!n.hidden).map(n=>n.data.originalId)),
   });
 
   useGraphShortcuts({
@@ -1429,6 +1430,14 @@ useEffect(() => {
 return (
   <LayoutControls layout={layout} saveCommand={commands.save}>
     {surface => <ApplicationShell bar={<ApplicationBar
+      layout={layout} selectionMenu={group ? [
+        {id:"selection",kind:"header",label:"Arrange selection · "+group.nodeIds.size+" items"},
+        ...patterns.map(name=>({id:"local-"+name,label:name,disabled:movementBlocked || !visible || group.nodeIds.size<2,run:()=>arrange(name)})),
+        ...alignments.map(([label,tip])=>({
+          id:"local-"+label, label, tip, icon:<Icon name={label}/>,
+          disabled:movementBlocked || !visible || group.nodeIds.size<2, run:()=>arrange(label),
+        })),
+      ] : []}
       profileName={profileName} dirty={layout.dirty} moveLocked={moveLocked}
       toggleMove={() => setMoveLocked(value => !value)} paths={openPaths}
       closePanel={closePanel} showUnconnected={()=>explore({kind:"free"})}
@@ -1440,7 +1449,11 @@ return (
         explore({kind:"dense",index:Math.max(0,nav.dense.indexOf(first))});
       }}
       layoutName={layout.active?.name ?? "Unsaved initial layout"} status={surface.status}
-      layoutItems={surface.items} save={commands.save} commands={commands}
+      layoutItems={surface.items} save={commands.save} commands={{...commands,
+        ...((movementBlocked || !nodes.length) ? {
+          grid:{...commands.grid,enabled:false}, circle:{...commands.circle,enabled:false}, dagre:{...commands.dagre,enabled:false},
+        } : {}), fit:{...commands.fit,enabled:commands.fit.enabled && hidden<nodes.length},
+      }}
       workspace={annotationWorkspace} modeLocked={annotationLocked}
       menuBlocked={graphBusy || surface.dialogOpen || Boolean(deleteState.target) || Boolean(annotationWorkspace.deleteTarget) ||
         Boolean(annotationWorkspace.editor) || annotationWorkspace.gestureActive || Boolean(selectionRectangle) ||
@@ -1459,12 +1472,19 @@ return (
       editSelection();
     }
   }}>
-    <dialog className="layout-dialog" ref={arrangeDialog} aria-label="Replace arrangement">
-      <p>Replace the current unsaved item arrangement?</p>
-      <button onClick={()=>arrangeDialog.current?.close()}>Cancel</button>
-      <button onClick={()=>{arrangeDialog.current?.close(); runLayout(requestedLayout.current,true)}}>Replace arrangement</button>
+    <dialog className="layout-dialog" ref={arrangeDialog} aria-labelledby="arrange-all">
+      <h2 id="arrange-all">Arrange all {nodes.length} {nodes.length===1 ? "item" : "items"} in this layout?</h2>
+      <p>This will move all items{hidden ? ", including "+hidden+" hidden by filters" : ""}.
+        The result may differ from your current arrangement. You can undo it within three steps before saving or arrange smaller groups instead.</p>
+      <div className="layout-dialog-actions">
+        <button onClick={()=>arrangeDialog.current?.close()}>Cancel</button>
+        <button className="mw-action-primary" onClick={()=>{arrangeDialog.current?.close(); runLayout(requestedLayout.current,true)}}>Arrange entire map</button>
+      </div>
     </dialog>
-    <LayoutMessages layout={layout} onRefreshGraph={refreshGraphForLayout} />
+    <LayoutMessages layout={layout} open={surface.open} save={commands.save} onRefreshGraph={refreshGraphForLayout} />
+    {group && !selectionOpen && !annotationMode && <button className="selection-return" onClick={()=>replaceForm(()=>{
+      setShowSelection(true); panel.openSearch(undefined,false);
+    })}>{group.nodeIds.size} selected · {visible} visible · {group.nodeIds.size-visible} hidden</button>}
     {moveLocked && <button className="move-lock" onClick={() => setMoveLocked(false)}><Icon name="lock"/>Unlock movement</button>}
     {!panel.open && <div className="map-count">{visibility.summary}</div>}
     <GraphDeleteDialog state={deleteState} onCancel={deletion.cancel}
@@ -1481,8 +1501,16 @@ return (
     <AnnotationDeleteDialog workspace={annotationWorkspace} locked={annotationLocked} />
     {editorStatus && <div role="status" className="editor-status">{editorStatus}</div>}
     <WorkspacePanel open={panel.open} mode={panel.mode} view={panel.view} onClose={closePanel} editing={editing}
-      inspector={session ? <></> : panel.context === "details" && connectionDetail ?
-        <ConnectionDetails key={"edge-"+connectionDetail.id} graph={graphData} edge={connectionDetail}
+      inspector={session ? <></> : selectionOpen ? <SelectionPanel
+        items={graphData.nodes.filter(n=>group.nodeIds.has("n-"+n.id) && !visibility.hiddenNodes.has(n.id))}
+        focus={id=>fitItems([id])} count={group.nodeIds.size} visible={visible}
+        blocked={movementBlocked || !visible} clear={closePanel} arrange={arrange}
+        fit={()=>fitItems(nodes.filter(n=>!n.hidden && group.nodeIds.has(n.id)).map(n=>n.data.originalId))}
+        showAll={()=>nav.filter({item:"",connection:""})} convert={activeBranch ? ()=>{
+          setManualGroup({nodeIds:new Set(activeBranch.nodeIds)});
+          setBranchSelection(null);
+        } : undefined}/> : panel.context === "details" && connectionDetail ?
+        <ConnectionDetails move={move} key={"edge-"+connectionDetail.id} graph={graphData} edge={connectionDetail}
           close={closePanel} edit={()=>editRecord(connectionDetail)}
           back={back} paths={()=>openPaths()} select={showItem}
           remove={()=>deletion.open({kind:"edge",id:connectionDetail.id})}/>
@@ -1498,9 +1526,9 @@ return (
           if (visibility.hiddenEdges.has(id)) nav.filter({item:"",connection:""});
           showConnection(id);
         }}
-        branch={() => { nav.change({kind:"search"}); nav.setReturning(false); handleSelectBranch(); panel.openSearch(undefined, false); }}
+        branch={() => { nav.change({kind:"search"}); nav.setReturning(false); handleSelectBranch(); setShowSelection(true); panel.openSearch(undefined, false); }}
         paths={() => explore({kind:"roots",target:item.id})} />}
-      header={session && <GraphEditor key={String(session.connection) + "-" + (session.original?.id ?? "new")}
+      header={session && <GraphEditor move={move} key={String(session.connection) + "-" + (session.original?.id ?? "new")}
           session={session} ref={editor}
           graph={graphData} items={availableNodeTypes} connections={availableEdgeTypes}
           reloadTypes={()=>setReloadTypes(n=>n+1)} limit={nodeLimitReached}
@@ -1510,7 +1538,9 @@ return (
           finish={finishEditor}/>}
 
       bodies={{
-        annotations: <div className="react-flow-toolbar"><AnnotationControls annotations={annotations} workspace={annotationWorkspace} locked={annotationLocked}
+        annotations: <div className="react-flow-toolbar"
+          onFocusCapture={e=>setMetadataEditing(!!e.target.closest("[data-annotation-metadata]"))}
+          onBlurCapture={()=>setMetadataEditing(false)}><AnnotationControls annotations={annotations} workspace={annotationWorkspace} locked={annotationLocked}
           planCeiling={annotationCeiling} dragMode={annotationDragMode} onDragModeChange={setAnnotationDragMode} /></div>,
         "create-node": null, "create-edge": null,
       search: <div className="inspector explore">
@@ -1528,42 +1558,6 @@ return (
               else showConnection(result.id);
             }}/>
           {actionMessage && <small role="status">{actionMessage}</small>}
-          {activeManualGroup && (
-            <>
-              <button
-                type="button"
-                onClick={() => setManualGroup(null)}
-              >
-                Clear group
-              </button>
-
-              <span>
-                Manual group: {activeManualGroup.nodeIds.size} selected;{" "}
-                {visibleManualCount} visible,{" "}
-                {activeManualGroup.nodeIds.size - visibleManualCount} hidden
-                <br />
-                Drag any member to move the group.
-                <br />
-                Focus a member: Arrow keys move 10;
-                Shift + Arrow moves 50.
-              </span>
-            </>
-          )}
-
-          {activeBranch && <>
-            <button onClick={() => {
-              setManualGroup({nodeIds:new Set(activeBranch.nodeIds)});
-              setBranchSelection(null);
-            }}>Convert to manual group</button>
-            <button onClick={() => setBranchSelection(null)}>Cancel branch selection</button>
-            <span>
-              Selected branch: {activeBranch.nodeIds.size} of{" "}
-              {graphData.nodes.length} items, {visibleBranchCount} visible,{" "}
-              {activeBranch.nodeIds.size - visibleBranchCount} hidden
-              <br />
-              Arrow keys: move 10; Shift + Arrow: move 50
-            </span>
-          </>}
         </div>
         {!searching && exploring && <div className="inspector-body exploration-body graph-editor">
           <PathPanel close={closePanel} nav={nav} item={id=>{nav.setReturning(nav.view.kind==="dense");showItem(id)}}/>
@@ -1613,18 +1607,11 @@ return (
           }}
         >
         {layout.phase === "recovery" && layout.recoveryOffer ? (
-          <div style={{ textAlign: "center", padding: 24 }}>
+          <div className="recovery-offer">
             <h3>Unsaved layout recovery found</h3>
 
-            <p>
-              My Way found unsaved layout changes from a
-              previous session.
-            </p>
-
-            <p>
-              Restore them, or discard the recovery and continue
-              with the server layout.
-            </p>
+            <p>{layout.active?.name ?? "Initial layout"} · {new Date(layout.recoveryOffer.savedAt).toLocaleString()}</p>
+            <p>Restore positions and annotations or keep the saved layout.</p>
 
             <div
               style={{
@@ -1796,7 +1783,10 @@ return (
             drag.current = { cancelled: false, start: new Map(nodes.filter(item => ids.has(item.id))
               .map(item => [item.id, item.position])) };
           }}
-          onNodeDragStop={() => { drag.current = null; }}
+          onNodeDragStop={() => {
+            if (!drag.current?.cancelled) layout.history.describe(activeBranch ? "move branch" : activeManualGroup ? "move group" : "move item");
+            drag.current = null;
+          }}
           onNodesChange={handleNodesChange}
           autoPanOnNodeDrag
           onEdgesChange={(changes) => {
@@ -1814,6 +1804,7 @@ return (
           }}
           onEdgeClick={(event, edge) => openConnection(edge.id, event.currentTarget as HTMLElement)}
           onPaneClick={annotationMode || session ? undefined : () => {
+            if (activeBranch) return;
             if (!session && (panel.context || (exploring && nav.view.kind!=="search"))) panel.close();
             resetHighlighting();
           }}

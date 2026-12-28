@@ -65,11 +65,12 @@ export function ApplicationMenu({ menus, trigger, blocked = false, altAllowed = 
         const focused = next.every((value, i) => state.path[i] === value);
         return <div key={item.id} className="application-menu__item">
           <button role="menuitem" type="button" disabled={item.disabled} tabIndex={-1}
+            aria-label={item.tip ? item.label : undefined} aria-description={item.tip} data-tip={item.tip}
             data-menu-focus={[state.menu, ...next].join('-')}
             aria-haspopup={item.children ? 'menu' : undefined}
             aria-expanded={item.children ? focused && state.path.length > next.length : undefined}
             onFocus={() => model.focusItem(next)} onClick={() => model.activate(next)}>
-            <span>{item.label}</span>{item.shortcut && <small>{item.shortcut}</small>}
+            <span>{item.icon}{item.label}{item.hint && <small className="menu-hint">{item.hint}</small>}</span>{item.shortcut && <small>{item.shortcut}</small>}
           </button>
           {item.children && focused && state.path.length > next.length ? surface(item.children, next) : null}
         </div>;

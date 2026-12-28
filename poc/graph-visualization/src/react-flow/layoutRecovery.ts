@@ -17,6 +17,7 @@ export interface LegacyLayoutRecoveryRecord {
 
 export interface LayoutRecoveryRecord extends Omit<LegacyLayoutRecoveryRecord, "version"> {
   version: 2;
+  serverVersion?: string;
   baseAnnotationFingerprint: string;
   annotationFingerprint: string;
   annotations: Annotation[];
@@ -103,6 +104,7 @@ export function createRecoveryRecord(
   savedAt = new Date().toISOString(),
   annotations: readonly Annotation[] = [],
   baseAnnotations: readonly Annotation[] = [],
+  serverVersion?: string,
 ): LayoutRecoveryRecord {
   if (!scope.trim()) {
     throw new Error("Recovery scope is required");
@@ -126,6 +128,7 @@ export function createRecoveryRecord(
 
   return {
     version: 2,
+    serverVersion,
     annotations: annotationSnapshot(annotations),
     annotationFingerprint: annotationFingerprint(annotations),
     baseAnnotationFingerprint: annotationFingerprint(baseAnnotations),
@@ -147,6 +150,7 @@ export function checkRecoveryCompatibility(
   nodeIds: readonly number[],
   basePositions: readonly LayoutPosition[],
   baseAnnotations: readonly Annotation[] = [],
+  serverVersion?: string,
 ): RecoveryCompatibility {
   if (
     typeof candidate !== "object" ||
@@ -186,6 +190,8 @@ export function checkRecoveryCompatibility(
   }
 
   try {
+    // Pre-CP6 records have only the exact position and annotation fingerprints below.
+    if (record.serverVersion !== undefined && record.serverVersion !== serverVersion) return "changed-base";
     const baseAnnotationsFingerprint = annotationFingerprint(baseAnnotations);
     if (record.version === 1) {
       // A v1 draft cannot prove a saved annotation baseline. Never drop v2 data.

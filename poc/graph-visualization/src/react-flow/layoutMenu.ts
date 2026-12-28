@@ -3,9 +3,9 @@ import type { Command } from "./workspaceCommands.ts";
 import type { MenuItem } from "../shell/menuModel.ts";
 
 export type LayoutController = ReturnType<typeof usePersistentLayout>;
-export type LayoutDialog = { kind: "new" | "rename" | "delete" } | { kind: "switch"; id: number; name: string };
+export type LayoutDialog = { kind: "new" | "rename" | "delete" | "discard" | "reload" } | { kind: "switch"; id: number; name: string };
 export function layoutStatus(layout: Pick<LayoutController, "phase" | "dirty" | "error">): string {
-  if (layout.error || layout.phase === "load-error") return "Error";
+  if (layout.phase === "load-error" || (layout.error && layout.dirty)) return "Error";
   if (layout.phase === "loading" || layout.phase === "recovery") return "Loading…";
   if (layout.phase === "saving") return "Saving…";
   if (layout.phase === "switching") return "Opening…";
@@ -17,16 +17,16 @@ export function layoutMenu(layout: LayoutController, save: Command, open: (dialo
   const guarded = (action: () => unknown) => () => { if (!layout.blocked && !layout.isLocked()) void action(); };
   return [
     { id: "current", kind: "header", label: `${layout.active?.name ?? "Unsaved initial layout"} — ${layoutStatus(layout)}` },
-    { id: "switch", label: "Switch layout", disabled: blocked || layout.layouts.length === 0,
-      children: layout.layouts.map(item => ({ id: String(item.id), label: item.name + (item.is_default ? " (default)" : ""),
+    { id: "switch", label: "Switch layout", hint:"Change the arrangement. Items and connections are shared.", disabled: blocked || layout.layouts.length === 0,
+      children: layout.layouts.map(item => ({ id: String(item.id), label: (item.id===layout.active?.id ? "✓ " : "") + item.name + (item.is_default ? " (default)" : ""),
         disabled: blocked || item.id === layout.active?.id,
         run: guarded(() => { if (layout.dirty) open({ kind: "switch", id: item.id, name: item.name });
           else void layout.switchTo(item.id, "discard"); }),
       })) },
     { id: "save", label: "Save", shortcut: "Cmd/Ctrl+S", disabled: !save.enabled, run: save.run },
-    { id: "discard", label: "Discard changes", disabled: !layout.canDiscard,
-      run: guarded(() => { if (layout.canDiscard) layout.discard(); }) },
-    { id: "new", label: layout.layoutCreationBlocked ? "Save as new layout… (limit reached)" : "Save as new layout…",
+    { id: "discard", label: "Discard layout changes", disabled: !layout.canDiscard,
+      run: guarded(() => { if (layout.canDiscard) open({kind:"discard"}); }) },
+    { id: "new", hint:"Save this arrangement as a separate layout.", label: layout.layoutCreationBlocked ? "Save as new layout… (limit reached)" : "Save as new layout…",
       disabled: blocked || Boolean(layout.layoutCreationBlocked),
       run: guarded(() => { if (!layout.layoutCreationBlocked) open({ kind: "new" }); }) },
     { id: "separator", kind: "separator", label: "" },

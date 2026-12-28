@@ -20,6 +20,13 @@ export function useGraphShortcuts(context: Omit<ShortcutContext, "canvas" | "cre
         document.querySelector<HTMLButtonElement>("[data-panel-launcher]")?.click();
         return;
       }
+      if ((event.metaKey || event.ctrlKey) && !event.altKey && event.code === "KeyZ" &&
+          !isEditableTarget(target) && !event.isComposing && !document.querySelector('dialog[open], [aria-modal="true"]')) {
+        event.preventDefault();
+        if (!event.repeat) document.querySelector<HTMLButtonElement>(
+          event.shiftKey ? '.history [aria-label="Redo"]' : '.history [aria-label="Undo"]')?.click();
+        return;
+      }
       if (panelLauncher && !["createNode", "createEdge", "saveLayout"].includes(resolveShortcut(event) ?? "")) return;
       const modal = Boolean(document.querySelector('dialog[open], [role="dialog"][aria-modal="true"]'));
       const canvas = Boolean(target?.closest(".react-flow-container")) ||

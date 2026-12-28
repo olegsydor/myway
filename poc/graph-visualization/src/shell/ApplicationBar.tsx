@@ -14,10 +14,12 @@ import { WORKSPACE_PANEL_ID } from './workspacePanelState'
 import type { useWorkspacePanel } from './useWorkspacePanel'
 import { isEditableTarget } from '../react-flow/graphShortcuts'
 
-export function ApplicationBar({ layoutName, status, layoutItems, save, commands, workspace,
+import type { LayoutController } from "../react-flow/layoutMenu"
+
+export function ApplicationBar({ layout, selectionMenu, layoutName, status, layoutItems, save, commands, workspace,
   modeLocked, menuBlocked, exportDiagnostics, replaceForm, panel, dirty, profileName,
   moveLocked, toggleMove, closePanel, paths, showUnconnected, search, dense, summary, filters, paused, filter }: {
-  layoutName: string; status: string; layoutItems: MenuItem[]; save: Command; commands: ShellCommands
+  layout: LayoutController; selectionMenu: MenuItem[]; layoutName: string; status: string; layoutItems: MenuItem[]; save: Command; commands: ShellCommands
   workspace: AnnotationWorkspace; modeLocked: boolean; menuBlocked: boolean; replaceForm: (next: () => void) => void
   exportDiagnostics?: () => void; dirty: boolean; profileName?: string
   panel: ReturnType<typeof useWorkspacePanel>
@@ -37,7 +39,7 @@ export function ApplicationBar({ layoutName, status, layoutItems, save, commands
     { id: 'dense', label: 'Dense area', run: () => replaceForm(dense), disabled: annotations },
     { id: 'totals', label: summary, kind:'header' },
     { id: 'close', label: 'Close side panel', run: closePanel, disabled: !panel.open },
-  ], exportDiagnostics)
+  ], exportDiagnostics, selectionMenu)
   const launcher = useRef<HTMLButtonElement>(null)
   const chips = useRef<HTMLDivElement>(null)
   function removeFilter(key:keyof Filters) {
@@ -59,7 +61,7 @@ export function ApplicationBar({ layoutName, status, layoutItems, save, commands
     <div className="layout-status" role="status">
       {dirty && !saving ? 'Layout unsaved' : status === 'Saved' ? '✓　Saved' : status}
       {dirty && <button className="primary" disabled={!save.enabled || blocked} title="Save layout (Cmd/Ctrl+S)"
-        onClick={save.run}>{status === 'Error' ? 'Retry save' : 'Save'}</button>}
+        onClick={save.run}>{layout.saveFailed ? 'Retry save' : 'Save'}</button>}
     </div>
     <button ref={launcher} className="find" data-panel-launcher aria-controls={WORKSPACE_PANEL_ID}
       aria-expanded={panel.open && !panel.context && panel.view === (annotations ? 'annotations' : 'search')}
@@ -79,8 +81,12 @@ export function ApplicationBar({ layoutName, status, layoutItems, save, commands
         })}
       </div>}
     <div className="history">
-      <button disabled title="Undo is unavailable for layout changes in this version" aria-label="Undo">↶</button>
-      <button disabled title="Redo is unavailable for layout changes in this version" aria-label="Redo">↷</button>
+      {(["undo","redo"] as const).map(key=>{
+        const action = layout.history[key]
+        const label = key==="undo" ? "Undo" : "Redo"
+        return <button key={key} disabled={blocked || layout.blocked || !action.name}
+          data-tip={label+" "+action.name} aria-label={label} onClick={action.run}>{key==="undo"?"↶":"↷"}</button>
+      })}
     </div>
     <i />
     <button aria-label="Help" title="Help" disabled={blocked} onMouseDown={event=>event.preventDefault()}

@@ -2,10 +2,13 @@ import { request as authenticatedFetch } from "../auth/http.ts";
 import { annotationSnapshot, type Annotation } from "./annotations.ts";
 import type { LayoutDetail, LayoutPosition, SavedLayout } from "./persistentLayouts";
 
-async function request<T>(path: string, method = "GET", body?: unknown, signal?: AbortSignal): Promise<T> {
+async function request<T>(path: string, method = "GET", body?: unknown, signal?: AbortSignal, version?: string): Promise<T> {
+  if (["PATCH","PUT","DELETE"].includes(method) && !version) {
+    throw new Error("Missing layout version. Reload the saved layout before writing.")
+  }
   const response = await authenticatedFetch(`/api/layouts${path}`, {
     method, signal,
-    headers: { Accept: "application/json", ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
+    headers: { ...(version ? { "X-Layout-Version":version } : {}), Accept: "application/json", ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
   if (!response.ok) {
@@ -44,14 +47,14 @@ export async function createInitialLayout(positions: LayoutPosition[], annotatio
   }));
 }
 
-export async function saveLayout(id: number, positions: LayoutPosition[], annotations: readonly Annotation[]): Promise<LayoutDetail> {
-  return acceptedDetail(await request<LayoutDetail>(`/${id}/workspace`, "PUT", { positions, annotations: annotationSnapshot(annotations) }));
+export async function saveLayout(id: number, positions: LayoutPosition[], annotations: readonly Annotation[], version: string): Promise<LayoutDetail> {
+  return acceptedDetail(await request<LayoutDetail>(`/${id}/workspace`, "PUT", { positions, annotations: annotationSnapshot(annotations) }, undefined, version));
 }
 
-export function updateLayout(id: number, data: { name?: string; is_default?: true }): Promise<SavedLayout> {
-  return request(`/${id}`, "PATCH", data);
+export function updateLayout(id: number, data: { name?: string; is_default?: true }, version: string): Promise<SavedLayout> {
+  return request(`/${id}`, "PATCH", data, undefined, version);
 }
 
-export async function deleteLayout(id: number): Promise<void> {
-  await request(`/${id}`, "DELETE");
+export async function deleteLayout(id: number, version: string): Promise<void> {
+  await request(`/${id}`, "DELETE", undefined, undefined, version);
 }

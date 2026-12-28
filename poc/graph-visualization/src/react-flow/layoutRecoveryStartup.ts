@@ -22,6 +22,7 @@ export async function checkStartupRecovery(
   nodeIds: readonly number[],
   basePositions: readonly LayoutPosition[],
   baseAnnotations: readonly Annotation[] = [],
+  serverVersion?: string,
 ): Promise<StartupRecoveryResult> {
   let candidate: unknown;
 
@@ -42,6 +43,7 @@ export async function checkStartupRecovery(
     nodeIds,
     basePositions,
     baseAnnotations,
+    serverVersion,
   );
 
   if (compatibility !== "compatible") {

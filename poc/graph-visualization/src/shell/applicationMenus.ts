@@ -6,7 +6,7 @@ export interface ShellCommands {
 }
 
 export function applicationMenus(layout: MenuItem[], commands: ShellCommands, name: string,
-  viewActions: MenuItem[], exportDiagnostics?: () => void): MenuDefinition[] {
+  viewActions: MenuItem[], exportDiagnostics?: () => void, selection: MenuItem[] = []): MenuDefinition[] {
   const item = (id: keyof ShellCommands, label: string): MenuItem => ({
     id, label, disabled: !commands[id].enabled, run: commands[id].run,
   })
@@ -19,7 +19,10 @@ export function applicationMenus(layout: MenuItem[], commands: ShellCommands, na
       ] },
     ] },
     { id: 'arrange', label: 'Arrange', items: [
-      item('grid', 'Grid'), item('circle', 'Circle'), item('dagre', 'Dagre'),
+      ...selection,
+      {id:'entire',kind:'header',label:'Arrange entire map'},
+      item('grid', 'Grid'), item('circle', 'Circle'), item('dagre', 'Hierarchical'),
+      item('fit','Fit map'),
     ] },
   ]
 }

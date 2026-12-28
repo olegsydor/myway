@@ -631,3 +631,80 @@ test("initial unsaved workspace survives account teardown under its own recovery
   assert.equal(current.active?.name, "Main");
   assert.equal(await readLayoutRecovery(scope, null), null);
 });
+
+test("three completed moves survive failed Save, undo and redo, successful Save clears both stacks", async () => {
+  for (const x of [20,30,40,50]) await run(()=>current.move(x));
+  failSave = true;
+  assert.equal(await run(()=>current.save()),false);
+  for (const x of [40,30,20]) {
+    await run(current.history.undo.run);
+    assert.equal(state().x,x);
+  }
+  assert.equal(current.history.undo.name,undefined);
+  for (const x of [30,40,50]) {
+    await run(current.history.redo.run);
+    assert.equal(state().x,x);
+  }
+  failSave = false;
+  assert.equal(await run(()=>current.save()),true);
+  assert.equal(current.history.undo.name,undefined);
+  assert.equal(current.history.redo.name,undefined);
+});
+
+test("return to saved keeps redo, no-op preserves it, a new action branches, discard clears history", async () => {
+  await run(()=>current.move(15));
+  await run(current.history.undo.run);
+  assert.deepEqual(state(),clean());
+  await run(()=>current.move(10));
+  assert.ok(current.history.redo.name);
+  await run(()=>current.move(22));
+  assert.equal(current.history.redo.name,undefined);
+  await run(()=>current.discard());
+  assert.equal(current.history.undo.name,undefined);
+  assert.deepEqual(state(),clean());
+});
+
+test("annotation undo and redo retain order, IDs, text, style, geometry and deletion", async () => {
+  const style = {...rectangle, x:65,width:80, name:"Коло",description:"Згадка",color:"green" as const};
+  const states = [[text],[rectangle,text],[style,text],[text]];
+  for (const list of states.slice(1)) await run(()=>current.editAnnotations(list));
+  for (const list of states.slice(0,3).reverse()) {
+    await run(current.history.undo.run);
+    assert.deepEqual(current.annotations,list);
+  }
+  for (const list of states.slice(1)) {
+    await run(current.history.redo.run);
+    assert.deepEqual(current.annotations,list);
+  }
+  await run(()=>current.switchTo(2,"discard"));
+  assert.equal(current.history.undo.name,undefined);
+});
+
+test("same coordinates with a stale server version do not offer recovery", async () => {
+  await act(async () => root.unmount());
+  await writeLayoutRecovery(createRecoveryRecord(scope,1,initialNodes,layouts.get(1)!.positions,
+    undefined,[rectangle],[text],"2026-10-26T01:00:00Z"));
+  await mount();
+  assert.equal(current.phase,"ready");
+  assert.deepEqual(state(),clean());
+  assert.match(current.storageError,/don’t match/);
+});
+
+test("storage failures distinguish read, write and cleanup after server success", async () => {
+  await act(async () => root.unmount());
+  const db=globalThis.indexedDB;
+  Object.assign(globalThis,{indexedDB:{open(){throw Error("Storage unavailable")}}});
+  try {
+    await mount();
+    assert.match(current.storageError,/read/);
+    await run(()=>current.move(90));
+    await run(()=>delay(550));
+    assert.match(current.storageError,/written/);
+    assert.equal(await run(()=>current.save()),true);
+    assert.equal(current.dirty,false);
+    assert.ok(current.cleanup);
+  } finally { globalThis.indexedDB=db; }
+  await run(()=>current.retryCleanup());
+  assert.equal(current.cleanup,null);
+  assert.equal(calls.filter(c=>c.method==="PUT").length,1);
+});

@@ -342,3 +342,69 @@
 .application-shell .inspector .endpoints button:hover { text-decoration: underline; }
 .application-shell .inspector .connection-actions button { border: 1px solid #c6d0d0; }
 .connection-actions { justify-content: space-between; }
+
+/* Layout commands share the inspector and the compact menu surface. */
+.application-shell .application-menu__surface .menu-hint {
+  display:block; white-space:normal; margin-top:3px; font-size:13px; line-height:1.3;
+}
+.application-shell .selection-panel button.primary {
+  background:var(--blue); color:white; width:100%;
+}
+.application-shell .selection-panel button.primary:hover { background:#203f58; }
+.application-shell .selection-panel button:disabled { opacity:.42; cursor:default; }
+.application-shell .selection-panel .line-action { justify-content:start; width:100%; min-height:32px; }
+.selection-panel small { display:block; margin-top:7px; }
+.selection-panel .actions { font-size:14px; }
+.application-shell .selection-panel .actions button { padding-inline:9px; }
+.selection-count, .closer, .application-shell button.selection-return {
+  color:var(--blue); background:#e9f1ef; padding:10px 12px; border-radius:13px;
+  font:15px/1.45 "Helvetica Neue",Arial,sans-serif; overflow-wrap:anywhere;
+}
+.application-shell .selection-count button { display:inline; padding:0 6px; min-height:26px; text-decoration:underline; }
+.application-shell button.selection-return {
+  position:absolute; left:18px; bottom:95px; z-index:5; border:1px solid #c6d0d0; cursor:pointer;
+}
+.closer { margin:12px 0; }
+.application-shell .closer button { margin-top:7px; border:1px solid #bdcbc9; }
+.application-shell .react-flow-panel > .layout-messages { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
+.application-shell .layout-messages button {
+  color:var(--blue); background:transparent; border:none; padding:5px; cursor:pointer; font:500 14px "Helvetica Neue",Arial,sans-serif;
+}
+.layout-messages button:hover { text-decoration:underline; }
+.application-shell [data-tip] { position:relative; }
+.application-shell [data-tip]:enabled:is(:hover,:focus-visible)::after {
+  content:attr(data-tip); position:absolute; left:0; bottom:100%; z-index:10;
+  pointer-events:none; white-space:normal; width:200px; text-align:left;
+  padding:8px 12px; border-radius:10px; color:white; background:#284e69;
+  font:14px/1.4 "Helvetica Neue",Arial,sans-serif;
+}
+.application-shell .dock .application-menu__surface [data-tip] span {
+  display:flex; align-items:center; gap:12px;
+}
+.application-shell .dock [data-tip]:enabled:is(:hover,:focus-visible)::after {
+  left:auto; right:100%; bottom:0;
+}
+.application-shell .history [data-tip]:enabled:is(:hover,:focus-visible)::after {
+  bottom:auto; top:100%; right:0; left:auto; width:max-content;
+}
+.application-shell .actions button:last-child[data-tip]:enabled:is(:hover,:focus-visible)::after {
+  left:auto; right:0;
+}
+.application-shell .layout-dialog {
+  padding:26px 30px; border:1px solid #d1d9d6; border-radius:20px; background:var(--paper);
+  color:var(--ink); font:16px/1.5 "Helvetica Neue",Arial,sans-serif; overflow-wrap:anywhere;
+}
+.application-shell .layout-dialog h2 { font:25px/1.2 Georgia,serif; margin:0 0 16px; }
+.application-shell .layout-dialog button { border-radius:22px; padding:9px 15px; font-size:15px; }
+.application-shell .layout-dialog button.mw-action-primary { color:white; background:var(--blue); }
+.application-shell .selection-panel h2 { font-size:31px; }
+.application-shell .selection-panel .actions { gap:4px; }
+.application-shell .selection-panel .actions button { padding-inline:7px; }
+.application-shell .selection-panel .line-action { gap:14px; }
+.recovery-offer {
+  padding:24px 32px; border-radius:20px; background:var(--paper); text-align:center;
+  max-width:460px; border:1px solid #d1d9d6; overflow-wrap:anywhere;
+}
+.recovery-offer h3 { font:25px Georgia,serif; margin:0 0 12px; }
+.application-shell .recovery-offer button { border-radius:22px; padding:9px 16px; cursor:pointer; }
+.application-shell .recovery-offer button.mw-action-primary { background:var(--blue); color:white; }

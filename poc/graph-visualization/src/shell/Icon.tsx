@@ -1,5 +1,11 @@
 // Approved Revision 03 paths, shared by the shell and the inspector.
 const paths: Record<string, string> = {
+  "Align horizontally": "M2 12H22M6 4H9V20H6ZM15 8H18V16H15Z",
+  "Align vertically": "M12 2V22M4 6H20V9H4ZM8 15H16V18H8Z",
+  "Align left": "M3 2V22M7 6H21V9H7ZM7 15H15V18H7Z",
+  "Align right": "M21 2V22M17 6H3V9H17ZM17 15H9V18H17Z",
+  "Distribute horizontally": "M3 4V20M21 4V20M10 6H14V18H10Z",
+  "Distribute vertically": "M4 3H20M4 21H20M6 10H18V14H6Z",
   "plus": "M12 4V20M4 12H20",
   "minus": "M4 12H20",
   "link": "M10 14L14 10M8 11L5 14A4 4 0 0 0 11 20L14 17M10 7L13 4A4 4 0 0 1 19 10L16 13",

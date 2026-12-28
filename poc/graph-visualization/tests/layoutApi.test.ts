@@ -33,16 +33,17 @@ test("save-as-new sends the working snapshot with POST and receives the new iden
 });
 test("save replaces the specified layout snapshot with PUT", async () => {
   await mockedFetch(() => json({ ...metadata, positions, annotations: [] }), async (calls) => {
-    await saveLayout(7, positions, []);
+    await saveLayout(7, positions, [], metadata.updated_at);
     assert.equal(calls[0].url, "/api/layouts/7/workspace");
     assert.equal(calls[0].options?.method, "PUT");
+    assert.equal(new Headers(calls[0].options?.headers).get("X-Layout-Version"), metadata.updated_at);
     assert.deepEqual(JSON.parse(calls[0].options?.body as string), { positions, annotations: [] });
   });
 });
 test("rename and default PATCH never send coordinates", async () => {
   await mockedFetch(() => json(metadata), async (calls) => {
-    await updateLayout(7, { name: "Work" });
-    await updateLayout(7, { is_default: true });
+    await updateLayout(7, { name: "Work" }, metadata.updated_at);
+    await updateLayout(7, { is_default: true }, metadata.updated_at);
     assert.equal(calls[0].options?.method, "PATCH");
     assert.deepEqual(JSON.parse(calls[0].options?.body as string), { name: "Work" });
     assert.deepEqual(JSON.parse(calls[1].options?.body as string), { is_default: true });
@@ -50,14 +51,14 @@ test("rename and default PATCH never send coordinates", async () => {
 });
 test("successful DELETE handles empty 204 response", async () => {
   await mockedFetch(() => new Response(null, { status: 204 }), async (calls) => {
-    assert.equal(await deleteLayout(7), undefined);
+    assert.equal(await deleteLayout(7, metadata.updated_at), undefined);
     assert.equal(calls[0].url, "/api/layouts/7");
     assert.equal(calls[0].options?.method, "DELETE");
   });
 });
 test("server validation and conflict messages reach the user", async () => {
   await mockedFetch(() => json({ detail: "A layout with this name already exists" }, 409), async () => {
-    await assert.rejects(updateLayout(7, { name: "Main" }), /already exists/);
+    await assert.rejects(updateLayout(7, { name: "Main" }, metadata.updated_at), /already exists/);
   });
   await mockedFetch(() => json({ detail: [{ msg: "Invalid name" }] }, 422), async () => {
     await assert.rejects(createLayout("", positions), /Invalid name/);
@@ -85,7 +86,7 @@ test("create and save send annotations as part of the same workspace snapshot", 
   const annotations = [rectangle, text];
   await mockedFetch(() => json({ ...metadata, positions, annotations }), async (calls) => {
     assert.deepEqual((await createLayout("Annotated", positions, annotations)).annotations, annotations);
-    assert.deepEqual((await saveLayout(7, positions, annotations)).annotations, annotations);
+    assert.deepEqual((await saveLayout(7, positions, annotations, metadata.updated_at)).annotations, annotations);
     assert.deepEqual(JSON.parse(calls[0].options?.body as string), { name: "Annotated", positions, annotations });
     assert.deepEqual(JSON.parse(calls[1].options?.body as string), { positions, annotations });
     assert.equal(calls[1].url, "/api/layouts/7/workspace");
@@ -95,7 +96,7 @@ test("create and save send annotations as part of the same workspace snapshot", 
 test("invalid outgoing annotations never send a partial workspace", async () => {
   const { rectangle } = await import("./annotationFixtures.ts");
   await mockedFetch(() => json({ ...metadata, positions, annotations: [] }), async (calls) => {
-    await assert.rejects(saveLayout(7, positions, [{ ...rectangle, x: Infinity }]), /Invalid/);
+    await assert.rejects(saveLayout(7, positions, [{ ...rectangle, x: Infinity }], metadata.updated_at), /Invalid/);
     await assert.rejects(createLayout("Bad", positions, [rectangle, rectangle]), /Duplicate/);
     assert.equal(calls.length, 0);
   });

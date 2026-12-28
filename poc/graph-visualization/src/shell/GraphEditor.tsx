@@ -1,3 +1,4 @@
+import { MoveCloser, type Closer } from "./MoveCloser"
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from 'react'
 import { createEdge, createNode, updateEdge, updateNode } from '../shared/api'
 import type { GraphNode, GraphResponse, NodeCreate, NodeType } from '../shared/types'
@@ -13,6 +14,7 @@ export type Session = { connection: boolean; original?: RecordData; from?: Graph
 export type EditorActions = { guard: (done: () => void, keep?: () => void) => void; focus: () => void; cancel: () => void; pick: (node: GraphNode) => boolean }
 type Props = {
   ref: Ref<EditorActions>
+  move?: Closer
   session: Session
   graph: GraphResponse
   items: NodeType[]
@@ -39,7 +41,7 @@ function validateName(value: string) {
 }
 
 export function GraphEditor({ ref, session, graph, items, connections, reloadTypes, placement,
-  limit, busy, setBusy, refresh, finish }: Props) {
+  limit, busy, setBusy, refresh, finish, move }: Props) {
   const { original, connection } = session
   const [base, setBase] = useState(() => {
     const value = draft(graph, connection, original, session.from)
@@ -51,6 +53,7 @@ export function GraphEditor({ ref, session, graph, items, connections, reloadTyp
   const [help, setHelp] = useState<HTMLElement | null>(null)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+  const [pair, setPair] = useState<Draft>()
   const [last, setLast] = useState<number>()
   const [retry, setRetry] = useState<(() => Promise<void>) | null>(null)
   const pending = useRef(false)
@@ -149,6 +152,7 @@ export function GraphEditor({ ref, session, graph, items, connections, reloadTyp
     setBusy(true)
     setError('')
     setNotice('')
+    if (!nested) setPair(undefined)
     setLast(undefined)
     try {
       const input = nested ? { ...draft(graph,false), name:nested.name, type:nested.type } : data
@@ -184,6 +188,7 @@ export function GraphEditor({ ref, session, graph, items, connections, reloadTyp
             end.current = 'to'
             setBase(next)
             setData(next)
+            if (connection) setPair(data)
             setLast(created)
             setNotice((created ? 'Item added · ' + data.name.trim() + '. ' : '') + 'Saved across all layouts')
             root.current?.querySelector('.editor-body')?.scrollTo(0,0)
@@ -241,6 +246,11 @@ export function GraphEditor({ ref, session, graph, items, connections, reloadTyp
             {picker('from')}{picker('to')}
             {data.from.id && data.from.id===data.to.id && <div role="alert">An item can’t connect to itself.</div>}
           </>}
+          {connection && (original || !pair) && <MoveCloser graph={graph} move={move} editing={!!original}
+            source={data.from.id} target={data.to.id}
+            pending={!original || data.from.id!==base.from.id || data.to.id!==base.to.id}/>}
+          {connection && !original && pair && <MoveCloser graph={graph} move={move}
+            source={pair.from.id} target={pair.to.id}/>}
           {connection ? <EditorPicker label="Connection type" value={data.type} codes={codes} choose={(type: string)=>change({type})}/>
             : <ItemType value={data.type} codes={codes} change={type=>change({type})}/>}
           {!dictionary.length && noTypes}

@@ -1,4 +1,4 @@
-export interface MenuItem { id: string; label: string; disabled?: boolean; kind?: "header" | "separator"; shortcut?: string; run?: () => void; children?: readonly MenuItem[] }
+export interface MenuItem { icon?: import('react').ReactNode; tip?: string; hint?: string; id: string; label: string; disabled?: boolean; kind?: "header" | "separator"; shortcut?: string; run?: () => void; children?: readonly MenuItem[] }
 export interface MenuAction {
   controls: string;
   expanded: boolean;

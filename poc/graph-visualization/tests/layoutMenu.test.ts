@@ -29,7 +29,7 @@ test('Layout menu delegates Save, Discard and existing dialog commands with defa
   const { menu, calls, save } = fixture();
   assert.equal(menu.find(item => item.id === 'save')!.run, save.run);
   for (const id of ['save', 'discard', 'new', 'rename', 'delete', 'default']) menu.find(item => item.id === id)!.run!();
-  assert.deepEqual(calls, ['save', 'discard', { kind: 'new' }, { kind: 'rename' }]);
+  assert.deepEqual(calls, ['save', { kind: 'discard' }, { kind: 'new' }, { kind: 'rename' }]);
   assert.equal(menu.find(item => item.id === 'delete')!.disabled, true);
   assert.equal(menu.find(item => item.id === 'default')!.disabled, true);
 });
@@ -71,7 +71,7 @@ test('Save is unavailable during protected forms/editors; Help lists only delive
   assert.equal(commands.save.enabled, false); commands.save.run();
   const help = JSON.stringify(SHORTCUT_HELP);
   assert.match(help, /F2/);
-  assert.doesNotMatch(help, /Undo|Redo/);
+  assert.match(help, /Undo|Redo/);
   assert.match(help, /Cmd\/Ctrl\+S/); assert.match(help, /Shift-drag/);
 });
 
