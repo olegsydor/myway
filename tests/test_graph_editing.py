@@ -138,3 +138,23 @@ async def test_historical_dictionary_export_and_parallel_writes(monkeypatch):
             results = await asyncio.gather(connect(ids[2], ids[3], links[0]),
                                            connect(ids[3], ids[2], links[0]))
             assert sorted(r.status_code for r in results) == [201, 409]
+
+
+@pytest.mark.asyncio
+async def test_layout_version_serializes_writers_and_preserves_tenant_boundary(monkeypatch):
+    async with migrated_database('head') as engine:
+        async with real_clients(engine, monkeypatch) as (a, b, _, delivered):
+            await signup(a, 'tabs@example.com', delivered)
+            await signup(b, 'other@example.com', delivered)
+            layout = (await a.post('/layouts', json={'name': 'Main', 'positions': []})).json()
+            url = f"/layouts/{layout['id']}"
+            headers = {'X-Layout-Version': layout['updated_at']}
+            data = {'positions': [], 'annotations': []}
+            assert (await b.put(url + '/workspace', headers=headers, json=data)).status_code == 404
+            writes = await asyncio.gather(*(
+                a.put(url + '/workspace', headers=headers, json=data) for _ in range(2)
+            ))
+            assert sorted(r.status_code for r in writes) == [200, 412]
+            assert (await a.patch(url, headers=headers, json={'name': 'Old'})).status_code == 412
+            assert (await a.put(url + '/workspace', headers=headers, json=data)).status_code == 412
+            assert (await a.get(url)).json() == next(r.json() for r in writes if r.status_code == 200)

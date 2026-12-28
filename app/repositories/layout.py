@@ -1,3 +1,4 @@
+from datetime import datetime
 from collections.abc import Iterable
 
 from sqlalchemy import delete, func, insert, select, update
@@ -125,9 +126,22 @@ async def create_layout(session: AsyncSession, user_id: int, data: LayoutCreate)
     return result
 
 
-async def replace_positions(session: AsyncSession, user_id: int, layout_id: int, data: PositionSnapshot) -> LayoutDetail:
-    await lock_owner(session, user_id)
+async def checked_layout(
+    session: AsyncSession, user_id: int, layout_id: int, expected: datetime | None,
+) -> Layout:
+    # The caller holds the same owner lock through commit. Older API clients
+    # omit the header. The map supplies it on every existing-layout mutation.
     layout = await get_layout(session, user_id, layout_id)
+    if expected is not None and layout.updated_at != expected:
+        raise LayoutError(412, "This layout changed in another tab.")
+    return layout
+
+
+async def replace_positions(session: AsyncSession, user_id: int, layout_id: int, data: PositionSnapshot,
+    expected: datetime | None = None,
+) -> LayoutDetail:
+    await lock_owner(session, user_id)
+    layout = await checked_layout(session, user_id, layout_id, expected)
     await validate_snapshot(session, user_id, data)
     await write_positions(session, user_id, layout_id, data)
     layout.updated_at = func.clock_timestamp()
@@ -138,9 +152,11 @@ async def replace_positions(session: AsyncSession, user_id: int, layout_id: int,
     return result
 
 
-async def replace_workspace(session: AsyncSession, user_id: int, layout_id: int, data: WorkspaceSnapshot) -> LayoutDetail:
+async def replace_workspace(session: AsyncSession, user_id: int, layout_id: int, data: WorkspaceSnapshot,
+    expected: datetime | None = None,
+) -> LayoutDetail:
     await lock_owner(session, user_id)
-    layout = await get_layout(session, user_id, layout_id)
+    layout = await checked_layout(session, user_id, layout_id, expected)
     await check_annotation_growth(session, user_id, len(data.annotations), layout_id)
     await validate_snapshot(session, user_id, data)
     await write_positions(session, user_id, layout_id, data)
@@ -153,9 +169,11 @@ async def replace_workspace(session: AsyncSession, user_id: int, layout_id: int,
     return result
 
 
-async def update_layout(session: AsyncSession, user_id: int, layout_id: int, data: LayoutUpdate) -> LayoutRead:
+async def update_layout(session: AsyncSession, user_id: int, layout_id: int, data: LayoutUpdate,
+    expected: datetime | None = None,
+) -> LayoutRead:
     await lock_owner(session, user_id)
-    layout = await get_layout(session, user_id, layout_id)
+    layout = await checked_layout(session, user_id, layout_id, expected)
     if data.name is not None:
         if layout.name != data.name:
             layout.is_initial = False
@@ -170,9 +188,11 @@ async def update_layout(session: AsyncSession, user_id: int, layout_id: int, dat
     return result
 
 
-async def delete_layout(session: AsyncSession, user_id: int, layout_id: int) -> None:
+async def delete_layout(session: AsyncSession, user_id: int, layout_id: int,
+    expected: datetime | None = None,
+) -> None:
     await lock_owner(session, user_id)
-    layout = await get_layout(session, user_id, layout_id)
+    layout = await checked_layout(session, user_id, layout_id, expected)
     if layout.is_default:
         raise LayoutError(409, "Default layout cannot be deleted; set another default first")
     if len(await list_layouts(session, user_id)) == 1:

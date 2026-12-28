@@ -1,8 +1,9 @@
+from datetime import datetime
 from collections.abc import Awaitable
 import math
 from typing import TypeVar
 
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, Header, HTTPException, Response
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.routing import APIRoute
@@ -87,35 +88,39 @@ async def create_layout(
 @router.patch("/{layout_id}", response_model=LayoutRead)
 async def update_layout(
     layout_id: int, data: LayoutUpdate,
+    expected: datetime | None = Header(None, alias="X-Layout-Version"),
     session: AsyncSession = Depends(get_db_session),
     current_user: User = Depends(get_current_user),
 ):
-    return await run(session, repository.update_layout(session, current_user.id, layout_id, data))
+    return await run(session, repository.update_layout(session, current_user.id, layout_id, data, expected))
 
 
 @router.put("/{layout_id}/positions", response_model=LayoutDetail)
 async def replace_positions(
     layout_id: int, data: PositionSnapshot,
+    expected: datetime | None = Header(None, alias="X-Layout-Version"),
     session: AsyncSession = Depends(get_db_session),
     current_user: User = Depends(get_current_user),
 ):
-    return await run(session, repository.replace_positions(session, current_user.id, layout_id, data))
+    return await run(session, repository.replace_positions(session, current_user.id, layout_id, data, expected))
 
 
 @router.put("/{layout_id}/workspace", response_model=LayoutDetail)
 async def replace_workspace(
     layout_id: int, data: WorkspaceSnapshot,
+    expected: datetime | None = Header(None, alias="X-Layout-Version"),
     session: AsyncSession = Depends(get_db_session),
     current_user: User = Depends(get_current_user),
 ):
-    return await run(session, repository.replace_workspace(session, current_user.id, layout_id, data))
+    return await run(session, repository.replace_workspace(session, current_user.id, layout_id, data, expected))
 
 
 @router.delete("/{layout_id}", status_code=204)
 async def delete_layout(
     layout_id: int,
+    expected: datetime | None = Header(None, alias="X-Layout-Version"),
     session: AsyncSession = Depends(get_db_session),
     current_user: User = Depends(get_current_user),
 ):
-    await run(session, repository.delete_layout(session, current_user.id, layout_id))
+    await run(session, repository.delete_layout(session, current_user.id, layout_id, expected))
     return Response(status_code=204)
