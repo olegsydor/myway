@@ -11,7 +11,9 @@ async function verify(p,width) {
   const load=async(query='')=>{
     await p.goto(new URL('/tests/browser/stage26.html'+query,origin).href)
     await p.waitForSelector('.layout-status:has-text("Saved")')
-    await p.waitForTimeout(260)
+    // Saved can precede viewport restoration. React Flow overrides visibility on
+    // individual nodes, so wait for the container that follows camera.ready.
+    await p.locator('.react-flow-container').waitFor({state:'visible'})
   }
   const key=k=>p.keyboard.press(k)
   const hit=name=>p.getByRole('button',{name,exact:true}).last().click()
@@ -232,12 +234,19 @@ async function verify(p,width) {
   await hit('Close')
   assert.deepEqual(await coords(),saved)
   await load()
-  const card=await p.locator('[data-id=n-1]').boundingBox()
+  const item=p.locator('[data-id=n-1].draggable')
+  await item.hover({position:{x:40,y:20},trial:true})
+  const position=()=>item.evaluate(node=>node.style.transform)
+  const beforeDrag=await position()
+  const beforeCamera=await camera()
+  const card=await item.boundingBox()
   await p.mouse.move(card.x+40,card.y+20)
   await p.mouse.down()
   await p.mouse.move(card.x+80,card.y+46,{steps:8})
   await p.mouse.up()
   await p.waitForSelector('.layout-status:has-text("Layout unsaved")')
+  assert.notEqual(await position(),beforeDrag,'Item 1 must move in layout coordinates')
+  assert.equal(await camera(),beforeCamera,'Dragging Item 1 must not pan the map')
   const dirty=await coords('Layout unsaved')
   assert.notDeepEqual(dirty,saved)
   await search('Виставка у дворі')
