@@ -17,6 +17,8 @@
 
 27.12.2026 Product Owner прийняв CP5 разом з Amendment №01. [Пошук, фільтри та маршрути](product/search-paths.md) · [ТЗ CP5](stages/stage-26/cp5-search-paths-assignment.md) · [Amendment №01](stages/stage-26/cp5-amendment-01.md) · [Фінальний звіт CP5](stages/stage-26/cp5-search-paths-report.md).
 
+28.12.2026 Product Owner прийняв і закрив CP6 разом з Amendment №01. [Layout та впорядкування](product/layout-arrangement.md) · [ТЗ CP6](stages/stage-26/cp6-layout-arrangement-assignment.md) · [Edge Alignment](stages/stage-26/cp6-amendment-01.md) · [Фінальний звіт CP6](stages/stage-26/cp6-layout-arrangement-report.md).
+
 ## Stage 25 · Дизайн прийнято 24.12.2026
 
 | Документ | Роль |
