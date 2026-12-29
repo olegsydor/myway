@@ -119,3 +119,39 @@
 .workspace-annotation[data-annotation-pan="true"] :is(.react-flow__pane, .annotation-rectangle-hit, .annotation-text-hit) {
   cursor: grab;
 }
+
+.workspace-panel:has([data-panel-view=annotations]:not([hidden])) .workspace-panel__header { display:none; }
+[data-panel-view=annotations], .annotation-panel { height:100%; }
+.application-shell .annotation-controls { gap:0; }
+.application-shell .annotation-controls .note-row { display:flex; align-items:start; gap:8px; }
+.note-row > * { flex:1; min-width:0; }
+.application-shell .annotation-controls button { padding:8px 10px; font-size:15px; }
+.application-shell .annotation-controls :is(input,textarea,button.choice) { padding:8px; }
+.application-shell .annotation-controls textarea { height:73px; }
+.application-shell .annotation-controls label { margin:9px 0 4px; }
+.annotation-controls label > span { display:flex; justify-content:space-between; }
+.annotation-controls label small { font-size:12px; }
+.annotation-controls .editor-list { position:absolute; z-index:3; width:100%; }
+.annotation-controls .editor-list [role=option] { font-size:14px; min-height:35px; }
+.annotation-controls .editor-picker:after { top:12px; }
+.annotation-controls .editor-picker:has([aria-expanded=true]):after { top:16px; }
+.annotation-controls .note-colors { margin:14px 0; display:flex; align-items:center; gap:12px; color:#567078; font-size:14px; }
+.application-shell .annotation-controls .note-colors button { border-radius:50%; width:25px; height:25px; min-height:0; padding:0; }
+.note-colors [aria-pressed=true] { outline:2px solid #284e69; outline-offset:2px; }
+.note-move, .note-intro { margin:12px 0; display:grid; gap:5px; }
+.note-intro { padding:12px; border-radius:12px; background:#eef1eb; line-height:1.5; gap:10px; }
+.note-edit { margin-top:12px; }
+.application-shell .annotation-controls .note-entry { display:flex; width:100%; text-align:left; justify-content:start; white-space:normal; line-height:1.4; gap:10px; }
+.note-entry span { min-width:0; overflow-wrap:anywhere; }
+.annotation-controls .note-entry[aria-pressed=true] { background:#e6eeef; }
+.note-entry i { flex:none; width:20px; height:16px; border-radius:4px; text-align:center; font:italic 14px Georgia,serif; }
+.note-entry i.ellipse { border-radius:50%; }
+.annotation-controls [role=alert], .application-shell .annotation-controls .danger { color:#a13f36; }
+.workspace-annotation .react-flow__node.area-member { outline:3px solid #284e69; outline-offset:3px; border-radius:16px; }
+.annotation-text-visual, .annotation-text-selection, .annotation-text-editor { font-family:Georgia,serif; font-style:italic; }
+.application-shell .annotation-controls .inspector-top { padding-top:31px; padding-bottom:20px; }
+.application-shell .annotation-controls .note-row > button { flex:none; font-size:14px; }
+.annotation-controls .note-row:has(.editor-picker) { margin-bottom:4px; }
+.annotation-selection, .annotation-text-selection { outline-color:#284e69; }
+.annotation-resize-handle { border-color:#284e69; background:#fffefa; border-radius:3px; }
+.workspace-annotation .annotation-rectangle-hit[data-moving] { cursor:move; }

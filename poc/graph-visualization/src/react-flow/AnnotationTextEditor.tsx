@@ -23,7 +23,7 @@ export function AnnotationTextEditor({ workspace, zoom }: { workspace: Annotatio
         onChange={(event) => workspace.updateText(event.target.value)}
         onCompositionStart={() => workspace.setComposing(true)}
         onCompositionEnd={(event) => { workspace.updateText(event.currentTarget.value); workspace.setComposing(false); }}
-        onBlur={() => workspace.commitText()} />
+        onBlur={() => { if (!workspace.commitText()) requestAnimationFrame(() => ref.current?.focus()); }} />
     </div>
     <small id="annotation-text-hint">Click outside to finish · Esc to cancel</small>
     {workspace.error && <p className="annotation-text-error" role="alert">{workspace.error}</p>}

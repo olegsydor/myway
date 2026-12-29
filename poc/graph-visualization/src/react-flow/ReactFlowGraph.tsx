@@ -21,9 +21,11 @@ import { useWorkspacePanel } from "../shell/useWorkspacePanel";
 import { ApplicationShell } from "../shell/ApplicationShell";
 import { ApplicationBar } from "../shell/ApplicationBar";
 import { useWorkspaceCommands } from "./workspaceCommands";
+import { areaMembers, translateAreaItems } from "./annotationMove";
 import { AnnotationControls, AnnotationDeleteDialog, type AnnotationDragMode } from "./AnnotationControls";
 import { AnnotationTooltip } from "./AnnotationTooltip";
 import { AnnotationLayer } from "./AnnotationLayer";
+import { isEditableTarget } from "./graphShortcuts";
 import { useAnnotationWorkspace } from "./useAnnotationWorkspace";
 import { clearNodeHighlights, clearEdgeHighlights, type ResizeHandle } from "./annotationInteraction";
 import type { Annotation } from "../shared/annotations";
@@ -384,10 +386,15 @@ useEffect(() => {
   const annotationCeiling = annotationLimit === null ? null : Math.max(annotationLimit, layout.savedAnnotationCount);
   const annotationLocked = layout.locked || !layout.startupReady || graphBusy ||
     rawNodes.some((node) => node.dragging) || Boolean(deleteState.target);
+  const [moveLocked, setMoveLocked] = useState(false);
   const annotationWorkspace = useAnnotationWorkspace({
     annotations, setAnnotations, locked: annotationLocked, creationLimit: annotationCeiling ?? undefined,
     toGraph: (point) => instanceRef.current?.screenToFlowPosition(point, { snapToGrid: false }) ?? point,
     onBusy: setAnnotationBusy,
+    moveItems: moveLocked ? undefined : (origins, dx, dy, group) => {
+      layout.history.describe("move with items", group);
+      setNodes(current => translateAreaItems(current, origins, dx, dy));
+    },
     onEnterAnnotation: () => {
       rectangleGestureRef.current = null;
       setSelectionRectangle(null);
@@ -427,6 +434,37 @@ useEffect(() => {
   const nodes = useMemo(()=>paused || !visibility.hiddenNodes.size ? rawNodes :
     rawNodes.map(n=>({...n,hidden:visibility.hiddenNodes.has(n.data.originalId)})),
     [rawNodes,paused,visibility]);
+  const { selected: area, moving, preview, armed } = annotationWorkspace;
+  const members = useMemo(() => moving ?? (area && area.kind !== "text"
+    ? areaMembers(area, rawNodes) : new Map()), [area, rawNodes, moving]);
+  const hiddenMembers = nodes.filter(n => n.hidden && members.has(n.id)).length;
+  const canMoveArea = !moveLocked && members.size > hiddenMembers;
+  useLayoutEffect(() => {
+    if (armed && (!canMoveArea || annotationLocked || !panel.open)) annotationWorkspace.arm(null);
+  }, [armed, canMoveArea, annotationLocked, panel.open, annotationWorkspace]);
+  // Only React Flow sees preview positions. History and recovery read rawNodes.
+  const displayedNodes = useMemo(() => {
+    if (!moving && (!armed || !canMoveArea)) return nodes;
+    const projected = moving && preview && area
+      ? translateAreaItems(nodes, moving, preview.x-area.x, preview.y-area.y) : nodes;
+    return projected.map(n => members.has(n.id) ? {...n, className:"area-member"} : n);
+  }, [nodes, members, moving, armed, canMoveArea, preview, area]);
+
+  function focusAnnotation(item: Annotation) {
+    const flow = instanceRef.current;
+    if (!flow) return;
+    const frame = document.querySelector(".react-flow-container")!.getBoundingClientRect();
+    const panelLeft = document.querySelector(".workspace-panel")!.getBoundingClientRect().left;
+    const top = document.querySelector(".application-shell__bar")!.getBoundingClientRect().bottom-frame.top;
+    const bottom = document.querySelector(".dock")!.getBoundingClientRect().top-frame.top;
+    const w = panelLeft-frame.left, h = bottom-top;
+    const visual = document.querySelector<HTMLElement>(`[data-annotation-visual="${item.id}"]`);
+    const width = item.kind === "text" ? visual?.offsetWidth || 1 : item.width;
+    const height = item.kind === "text" ? visual?.offsetHeight || 1 : item.height;
+    const zoom = Math.max(.05,Math.min(1,(w-80)/width,(h-64)/height));
+    void flow.setViewport({zoom,x:w/2-(item.x+width/2)*zoom,y:top+h/2-(item.y+height/2)*zoom});
+    document.querySelector<HTMLElement>(".react-flow-container")?.focus({preventScroll:true});
+  }
   const edges = useMemo(()=>paused || !visibility.hiddenEdges.size ? rawEdges :
     rawEdges.map(e=>({...e,hidden:visibility.hiddenEdges.has(e.data!.originalId)})),
     [rawEdges,paused,visibility]);
@@ -454,6 +492,9 @@ useEffect(() => {
         'input, textarea, select, button, a, [contenteditable], [role="textbox"], [role="dialog"], dialog',
       )) return;
       event.preventDefault();
+      if (event.target === document.body && document.querySelector(".annotation-selection")) {
+        document.querySelector<HTMLElement>(".react-flow-container")?.focus({preventScroll:true});
+      }
       setAnnotationSpace(true);
     }
     function clear() { setAnnotationSpace(false); }
@@ -638,7 +679,7 @@ useEffect(() => {
     }
   }
 
-  const [moveLocked, setMoveLocked] = useState(false);
+
   const groupKeyHandler = useRef<(event: KeyboardEvent) => void>(() => {});
   useEffect(() => {
     const memberIds =
@@ -869,9 +910,9 @@ useEffect(() => {
     : 0;
 
   const { cards, lines } = useMemo(() => mapPresentation(
-    nodes, edges, trace, activeBranch ?? activeManualGroup,
+    displayedNodes, edges, trace, activeBranch ?? activeManualGroup,
     graphBusy || moveLocked || layout.locked || !!deleteState.target, annotationMode,
-  ), [nodes, edges, trace, activeBranch, activeManualGroup, graphBusy, moveLocked, layout.locked, deleteState.target, annotationMode]);
+  ), [displayedNodes, edges, trace, activeBranch, activeManualGroup, graphBusy, moveLocked, layout.locked, deleteState.target, annotationMode]);
 
   function handleSelectBranch() {
     if (annotationMode) return;
@@ -1071,9 +1112,12 @@ useEffect(() => {
   }
 
   const onCameraMoveEnd = usePanelCamera(instanceRef, camera.ready,
-    panel.open && panel.context && item ? selectedNodeForEdit.id : null, camera.moved);
+    panel.open && panel.context && item ? selectedNodeForEdit.id : null, camera.moved,
+    panel.open && annotationSelect ? area?.id ?? null : null,
+    annotationMode && (annotationWorkspace.gestureActive || !!annotationWorkspace.editor || annotationLocked));
 
   function closePanel() {
+    if (annotationMode && !annotationWorkspace.editor) annotationWorkspace.cancel();
     if (session) { editor.current?.cancel(); return; }
     if (panel.context || selectionOpen) resetHighlighting();
     if (selectionOpen) setManualGroup(null);
@@ -1255,7 +1299,7 @@ useEffect(() => {
       } else if (action === "createNode" || action === "createEdge") {
         commands[action].run();
       } else if (action === "cancelAnnotation") {
-        annotationWorkspace.cancel();
+        annotationWorkspace.escape();
       } else if (action === "editElement") {
         editSelection();
       } else if (action === "deleteElement" && annotationMode) {
@@ -1463,6 +1507,16 @@ return (
   <section className="react-flow-panel" onKeyDown={event => {
     if (event.defaultPrevented || event.nativeEvent.isComposing || event.target instanceof Element &&
         event.target.closest('dialog, [role="dialog"], [aria-expanded="true"]')) return;
+    if (annotationSelect && !layout.blocked && (event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey &&
+        (event.code === "KeyC" || event.code === "KeyV") && !isEditableTarget(event.target) &&
+        event.target instanceof Element && event.target.closest(".workspace-annotation, .annotation-controls") &&
+        !document.querySelector('dialog[open], [aria-modal="true"]') && !window.getSelection()?.toString()) {
+      if (event.repeat || annotationWorkspace.clipboardCommand(event.code === "KeyC" ? "copy" : "paste")) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+      return;
+    }
     if (event.key === "Escape" && panel.open && !annotationMode) {
       event.preventDefault();
       closePanel();
@@ -1538,9 +1592,11 @@ return (
           finish={finishEditor}/>}
 
       bodies={{
-        annotations: <div className="react-flow-toolbar"
+        annotations: <div className="annotation-panel"
           onFocusCapture={e=>setMetadataEditing(!!e.target.closest("[data-annotation-metadata]"))}
           onBlurCapture={()=>setMetadataEditing(false)}><AnnotationControls annotations={annotations} workspace={annotationWorkspace} locked={annotationLocked}
+          focus={focusAnnotation} close={closePanel} count={members.size} hidden={hiddenMembers}
+          moveLocked={moveLocked} showAll={()=>nav.filter({item:"",connection:""})}
           planCeiling={annotationCeiling} dragMode={annotationDragMode} onDragModeChange={setAnnotationDragMode} /></div>,
         "create-node": null, "create-edge": null,
       search: <div className="inspector explore">
@@ -1673,10 +1729,17 @@ return (
         onKeyDown={(event) => {
           if (event.target !== event.currentTarget || event.altKey || event.ctrlKey || event.metaKey ||
               document.querySelector('dialog[open], [role="dialog"][aria-modal="true"]')) return;
+          if (event.nativeEvent.isComposing) return;
+          if (event.key === "Enter" && armed) {
+            annotationWorkspace.arm(null);
+            event.preventDefault();
+            event.stopPropagation();
+            return;
+          }
           const step = event.shiftKey ? 50 : 10;
           const direction = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
           const delta = direction[event.key as keyof typeof direction];
-          if (delta && annotationWorkspace.moveSelectedShape(delta[0] * step, delta[1] * step)) {
+          if (delta && annotationWorkspace.moveSelectedShape(delta[0] * step, delta[1] * step, armed && canMoveArea ? members : undefined)) {
             event.preventDefault();
             event.stopPropagation();
           }
@@ -1702,6 +1765,16 @@ return (
             const hit = target?.closest<HTMLElement>("[data-annotation-id]");
             const handle = hit?.dataset.annotationResize as ResizeHandle | undefined;
             if (annotationSelect && event.button === 0 && event.isPrimary !== false) {
+              if (event.altKey) {
+                event.preventDefault(); event.stopPropagation();
+                annotationWorkspace.selectAt(hit?.dataset.annotationId, annotationHits(event.clientX,event.clientY));
+                return;
+              }
+              if (armed && !handle && !annotationSpace && hit?.dataset.annotationId === area?.id && canMoveArea) {
+                annotationWorkspace.begin(event, area?.id, undefined, undefined, members);
+                return;
+              }
+              if (armed) annotationWorkspace.arm(null);
               if (annotationDragMode === "move" && annotationSpace) return;
               if (annotationDragMode === "pan" && !annotationSpace && (!handle || event.altKey)) {
                 selectClick.current = true;

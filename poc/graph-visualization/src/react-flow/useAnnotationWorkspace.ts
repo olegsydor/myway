@@ -1,8 +1,11 @@
 import { useLayoutEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
-import { ANNOTATION_LIMIT, annotationSnapshot, annotationTextHasContent, type Annotation, type ShapeAnnotation, type TextAnnotation } from "../shared/annotations.ts";
+import { ANNOTATION_LIMIT, annotationSnapshot, type Annotation, type ShapeAnnotation, type TextAnnotation } from "../shared/annotations.ts";
 import { finishRectangle, rectanglePreview, textMovePreview, type AnnotationTool, type Point, type RectangleGesture, type ResizeHandle, type WorkspaceMode } from "./annotationInteraction.ts";
 
+import type { Origins } from "./annotationMove.ts";
+
 interface Options {
+  moveItems?: (origins: Origins, dx: number, dy: number, group?: symbol) => void;
   annotations: Annotation[];
   setAnnotations: Dispatch<SetStateAction<Annotation[]>>;
   locked: boolean;
@@ -21,10 +24,12 @@ export interface AnnotationPointer {
   altKey?: boolean;
   currentTarget: Capture; preventDefault(): void; stopPropagation(): void;
 }
-type ActiveGesture = (RectangleGesture | { kind: "move-text"; start: Point; original: TextAnnotation }) & { pointerId: number; capture: Capture };
+type ActiveGesture = (RectangleGesture | { kind: "move-text"; start: Point; original: TextAnnotation }) & { origins?: Origins; pointerId: number; capture: Capture };
 export interface TextEdit { annotation: TextAnnotation; isNew: boolean }
 
 export function useAnnotationWorkspace(options: Options) {
+  const [armed, setArmed] = useState<string | null>(null);
+  const [moving, setMoving] = useState<Origins | null>(null);
   const [mode, setMode] = useState<WorkspaceMode>("graph");
   const [tool, setTool] = useState<AnnotationTool>("select");
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -32,6 +37,7 @@ export function useAnnotationWorkspace(options: Options) {
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [editor, setEditor] = useState<TextEdit | null>(null);
+  const clipboard = useRef<{ source: Annotation; offset: number } | null>(null);
   const editorRef = useRef<TextEdit | null>(null);
   const composing = useRef(false);
   const latest = useRef(options);
@@ -39,15 +45,24 @@ export function useAnnotationWorkspace(options: Options) {
   const toolRef = useRef(tool);
   const selectedRef = useRef(selectedId);
   const deleteRef = useRef(deleteId);
+  const keyboardMove = useRef<{ group: symbol; original: ShapeAnnotation; origins: Origins; dx: number; dy: number } | null>(null);
   const gesture = useRef<ActiveGesture | null>(null);
   useLayoutEffect(() => { latest.current = options; });
 
   const selected = options.annotations.find((annotation) => annotation.id === selectedId) ?? null;
   const deleteTarget = options.annotations.find((annotation) => annotation.id === deleteId) ?? null;
-  function select(id: string | null) { selectedRef.current = id; setSelectedId(id); }
+  function arm(id: string | null) {
+    if (keyboardMove.current) {
+      keyboardMove.current = null;
+      setMoving(null);
+    }
+    setArmed(id);
+  }
+  function select(id: string | null) { arm(null); selectedRef.current = id; setSelectedId(id); }
   function chooseTool(next: AnnotationTool) { toolRef.current = next; setTool(next); }
   function release() {
     const active = gesture.current;
+    arm(null); setMoving(null);
     gesture.current = null;
     setPreview(null);
     latest.current.onBusy(false);
@@ -59,6 +74,7 @@ export function useAnnotationWorkspace(options: Options) {
   }
   function cancel() { release(); closeEditor(); setError(""); }
   function reset() {
+    clipboard.current = null;
     cancel(); select(null); deleteRef.current = null; setDeleteId(null); setError("");
   }
   function switchMode(next: WorkspaceMode) {
@@ -71,6 +87,32 @@ export function useAnnotationWorkspace(options: Options) {
   }
   function creationLimit() {
     return Math.min(ANNOTATION_LIMIT, latest.current.creationLimit ?? ANNOTATION_LIMIT);
+  }
+  // The snapshot stays in this Annotate session and never enters the OS clipboard.
+  function clipboardCommand(command: "copy" | "paste"): boolean {
+    const current = latest.current;
+    if (current.locked || gesture.current || editorRef.current || deleteRef.current ||
+        modeRef.current !== "annotation" || toolRef.current !== "select") return false;
+    if (command === "copy") {
+      const source = current.annotations.find(item => item.id === selectedRef.current);
+      if (!source) return false;
+      clipboard.current = { source: { ...source }, offset: 0 };
+      return true;
+    }
+    const buffer = clipboard.current;
+    if (!buffer) return false;
+    if (current.annotations.length >= creationLimit()) {
+      setError(`This layout has reached its limit of ${creationLimit()} annotations.`);
+      return true;
+    }
+    const { source } = buffer;
+    buffer.offset += 100;
+    const copy = { ...source, id: crypto.randomUUID(),
+      x: source.x + buffer.offset, y: source.y + buffer.offset };
+    current.setAnnotations(items => annotationSnapshot([...items, copy]));
+    select(copy.id);
+    setError("");
+    return true;
   }
   function setActiveTool(next: AnnotationTool) {
     if (latest.current.locked || deleteRef.current || modeRef.current !== "annotation") return;
@@ -108,10 +150,6 @@ export function useAnnotationWorkspace(options: Options) {
     try {
       annotationSnapshot([draft.annotation]);
     } catch {
-      // New empty editors are previews, never annotations. Existing text requires explicit deletion.
-      if (draft.isNew && !annotationTextHasContent(draft.annotation.text)) {
-        closeEditor(); setError(""); return true;
-      }
       setError("Enter non-empty text up to 2,000 characters. Press Escape to cancel editing.");
       return false;
     }
@@ -134,7 +172,7 @@ export function useAnnotationWorkspace(options: Options) {
         modeRef.current !== "annotation" || toolRef.current !== "select") return;
     select((hitIds ? cycleHit(targetId, hitIds) : targetId) ?? null);
   }
-  function begin(event: AnnotationPointer, targetId?: string, handle?: ResizeHandle, hitIds?: readonly string[]): boolean {
+  function begin(event: AnnotationPointer, targetId?: string, handle?: ResizeHandle, hitIds?: readonly string[], origins?: Origins): boolean {
     const current = latest.current;
     if (modeRef.current !== "annotation" || current.locked || deleteRef.current || gesture.current ||
         event.button !== 0 || event.isPrimary === false) return false;
@@ -174,6 +212,10 @@ export function useAnnotationWorkspace(options: Options) {
     gesture.current = original.kind === "text"
       ? { kind: "move-text", original, start, pointerId: event.pointerId, capture: event.currentTarget }
       : { kind, original, start, handle, pointerId: event.pointerId, capture: event.currentTarget };
+    if (origins && kind === "move" && original.kind !== "text" && armed === original.id) {
+      gesture.current.origins = origins;
+      setMoving(origins);
+    }
     event.currentTarget.setPointerCapture(event.pointerId);
     current.onBusy(true);
     setPreview(kind === "draw" ? null : original);
@@ -200,6 +242,11 @@ export function useAnnotationWorkspace(options: Options) {
       return true;
     }
     if (accepted && !latest.current.locked) {
+      if (active.origins) {
+        const dx = accepted.x-active.original.x, dy = accepted.y-active.original.y;
+        if (!latest.current.moveItems || (!dx && !dy)) return true;
+        latest.current.moveItems(active.origins, dx, dy);
+      }
       latest.current.setAnnotations((annotations) => active.kind === "draw"
         ? annotationSnapshot([...annotations, accepted])
         : annotationSnapshot(annotations.map((annotation) => annotation.id === accepted.id ? accepted : annotation)));
@@ -212,6 +259,7 @@ export function useAnnotationWorkspace(options: Options) {
   }
   function updateShape(patch: Partial<Pick<ShapeAnnotation, "color" | "fill" | "border" | "name" | "description" | "x" | "y">>) {
     if (latest.current.locked || gesture.current || editorRef.current || deleteRef.current || modeRef.current !== "annotation") return;
+    arm(null);
     latest.current.setAnnotations((annotations) => annotationSnapshot(annotations.map((annotation) =>
       annotation.id === selectedRef.current && annotation.kind !== "text" ? { ...annotation, ...patch } : annotation)));
   }
@@ -222,11 +270,37 @@ export function useAnnotationWorkspace(options: Options) {
       select(id || null);
     }
   }
-  function moveSelectedShape(dx: number, dy: number): boolean {
+  function applyKeyboardMove(active: NonNullable<typeof keyboardMove.current>) {
+    const { original, origins, dx, dy, group } = active;
+    const current = latest.current;
+    if (!current.moveItems || current.locked) return;
+    current.moveItems(origins, dx, dy, group);
+    current.setAnnotations(items => annotationSnapshot(items.map(item => item.id === original.id
+      ? { ...item, x: original.x + dx, y: original.y + dy } : item)));
+  }
+  function escape() {
+    const active = keyboardMove.current;
+    if (active) applyKeyboardMove({ ...active, dx: 0, dy: 0 });
+    cancel();
+  }
+  function moveSelectedShape(dx: number, dy: number, origins?: Origins): boolean {
     if (latest.current.locked || gesture.current || editorRef.current || deleteRef.current ||
         modeRef.current !== "annotation" || toolRef.current !== "select") return false;
     const shape = latest.current.annotations.find(annotation => annotation.id === selectedRef.current);
     if (!shape || shape.kind === "text") return false;
+    if (armed === shape.id) {
+      if (!origins?.size || !latest.current.moveItems) return false;
+      // Freeze membership and work from the initial coordinates until Enter or Esc.
+      const active = keyboardMove.current ?? { group: Symbol(), original: shape, origins, dx: 0, dy: 0 };
+      if (!keyboardMove.current) {
+        keyboardMove.current = active;
+        setMoving(origins);
+      }
+      active.dx += dx;
+      active.dy += dy;
+      applyKeyboardMove(active);
+      return true;
+    }
     const x = shape.x + dx, y = shape.y + dy;
     if (!Number.isFinite(x) || !Number.isFinite(y)) return false;
     updateShape({ x, y });
@@ -234,6 +308,7 @@ export function useAnnotationWorkspace(options: Options) {
   }
   function setTextStyle(patch: Partial<Pick<TextAnnotation, "color" | "size">>) {
     if (latest.current.locked || gesture.current || editorRef.current || deleteRef.current || modeRef.current !== "annotation") return;
+    arm(null);
     latest.current.setAnnotations((annotations) => annotationSnapshot(annotations.map((annotation) =>
       annotation.id === selectedRef.current && annotation.kind === "text" ? { ...annotation, ...patch } : annotation)));
   }
@@ -241,7 +316,7 @@ export function useAnnotationWorkspace(options: Options) {
     if (latest.current.locked || gesture.current || editorRef.current || deleteRef.current || modeRef.current !== "annotation") return;
     const annotation = latest.current.annotations.find((item) => item.id === selectedRef.current);
     if (!annotation) return;
-    deleteRef.current = annotation.id; setDeleteId(annotation.id);
+    arm(null); deleteRef.current = annotation.id; setDeleteId(annotation.id);
   }
   function cancelDelete() { deleteRef.current = null; setDeleteId(null); }
   function confirmDelete() {
@@ -251,10 +326,10 @@ export function useAnnotationWorkspace(options: Options) {
     latest.current.setAnnotations((annotations) => annotations.filter((annotation) => annotation.id !== id));
     select(null);
   }
-  return { mode, tool, selected, selectedId, preview, deleteTarget, error, editor,
+  return { armed: selected && armed === selected.id, arm, moving, mode, tool, selected, selectedId, preview, deleteTarget, error, editor,
     editText, updateText, commitText, setComposing, setTextStyle,
-    switchMode, setActiveTool, begin, move, end, cancelPointer, cancel, reset,
-    updateShape, selectShape, selectAt, moveSelectedShape, requestDelete, cancelDelete, confirmDelete,
+    clipboardCommand, switchMode, setActiveTool, begin, move, end, cancelPointer, cancel, reset,
+    updateShape, selectShape, selectAt, moveSelectedShape, escape, requestDelete, cancelDelete, confirmDelete,
     get gestureActive() { return gesture.current !== null; },
   };
 }

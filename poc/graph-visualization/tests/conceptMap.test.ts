@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { anchor, cardBox, cardOrigin, connectionPath, layoutPoint, panelShift, shellScale } from '../src/react-flow/mapGeometry.ts'
+import { annotationPanelShift, anchor, cardBox, cardOrigin, connectionPath, layoutPoint, panelShift, shellScale } from '../src/react-flow/mapGeometry.ts'
 import { mapPresentation } from '../src/react-flow/mapPresentation.ts'
 import { toReactFlowElements } from '../src/react-flow/adapter.ts'
 
@@ -72,4 +72,13 @@ test('direct neighbours, endpoints, groups, paths and reset leave context visibl
   const reset = mapPresentation(graph.nodes, graph.edges, null, null, false, false)
   assert.ok(reset.cards.every(n => !n.data.badge && !n.style?.opacity))
   assert.ok(reset.lines.every(e => !e.data?.tone))
+})
+
+test('annotations shift only for panel overlap when the entire area fits', () => {
+  const shift = (right:number, width:number, height:number) => annotationPanelShift(right,width,height,0,1080,720)
+  assert.equal(shift(1080,500,200),0)
+  assert.equal(shift(1150,500,200),-94)
+  assert.equal(shift(1150,1080,200),-70)
+  assert.equal(shift(1150,1081,200),0)
+  assert.equal(shift(1150,500,721),0)
 })

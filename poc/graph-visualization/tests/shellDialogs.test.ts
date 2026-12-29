@@ -100,9 +100,9 @@ test('extracted mode switch delegates to Stage 15; annotation tools/properties r
     const buttons = root!.root.findAllByType('button');
     await act(async () => buttons.find(button => button.children.includes('Graph'))!.props.onClick());
     await act(async () => buttons.find(button => button.children.includes('Rectangle'))!.props.onClick());
-    await act(async () => root.root.findByProps({ 'aria-label': 'Text size' }).props.onChange({ target: { value: 'large' } }));
+    await act(async () => root.root.findByProps({ label: 'Size' }).props.choose('large'));
     await act(async () => buttons.find(button => button.children.includes('Edit text'))!.props.onClick());
-    await act(async () => buttons.find(button => button.children.includes('Delete text'))!.props.onClick());
+    await act(async () => buttons.find(button => button.props['aria-label'] === 'Delete text')!.props.onClick());
     assert.deepEqual(calls, ['graph', 'rectangle', { size: 'large' }, 't', 'delete']);
     assert.equal(root!.root.findAllByProps({ 'aria-label': 'Workspace mode' }).length, 1);
   } finally { await act(async () => root?.unmount()); }

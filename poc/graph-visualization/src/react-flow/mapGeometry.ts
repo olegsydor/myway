@@ -69,6 +69,13 @@ export function panelShift(right: number, panelLeft: number) {
   return Math.min(0, panelLeft - 24 - right)
 }
 
+export function annotationPanelShift(right: number, width: number, height: number,
+  left: number, panelLeft: number, availableHeight: number) {
+  if (right <= panelLeft || width > panelLeft - left || height > availableHeight) return 0
+  // Keep the usual panel gap only where it fits without clipping the opposite edge.
+  return Math.max(left + width - right, panelShift(right, panelLeft))
+}
+
 type End = { x: number; y: number; width: number; height: number }
 export function connectionPath(a: End, b: End, port: number, parallel: boolean, dense: boolean) {
   const vertical = Math.abs(a.x-b.x) < (a.width+b.width)*.51

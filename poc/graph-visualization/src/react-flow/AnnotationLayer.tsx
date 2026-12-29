@@ -51,7 +51,8 @@ export function AnnotationLayer({ annotations, workspace, locked, panThrough }: 
     </div>
     <div className="annotation-hit-targets" aria-hidden={!interactive}>
       {interactive && displayed.map((rectangle) => <div key={rectangle.id}
-        className={`annotation-rectangle-hit annotation-shape--${rectangle.kind} nodrag${panClass}`} data-annotation-id={rectangle.id}
+        data-moving={workspace.armed && workspace.selectedId===rectangle.id || undefined}
+        className={`annotation-rectangle-hit annotation-shape--${rectangle.kind} nodrag${workspace.armed && workspace.selectedId===rectangle.id ? " nopan" : panClass}`} data-annotation-id={rectangle.id}
         style={{ left: rectangle.x, top: rectangle.y, width: rectangle.width, height: rectangle.height }} />)}
     </div>
     {workspace.mode === "annotation" && selectedText && !workspace.editor && <div

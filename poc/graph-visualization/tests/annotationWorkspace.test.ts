@@ -300,12 +300,14 @@ test("Text placement creates a focused-editor draft at graph coordinates without
   assert.equal(busy, false);
 });
 
-test("empty new Text editors and whitespace-only content are discarded", async () => {
+test("empty new Text editors and whitespace-only content remain editable", async () => {
   for (const value of ["", " \n\t\u0085\u00a0\u2003\u3000"]) {
     await startText();
     await run(() => current.updateText(value));
-    assert.equal(await run(() => current.commitText()), true);
+    assert.equal(await run(() => current.commitText()), false);
     assert.deepEqual(annotations, baseline.annotations);
+    assert.equal(current.editor?.annotation.text, value);
+    await run(() => current.cancel());
     assert.equal(current.editor, null);
     assert.equal(current.tool, "select");
     assert.equal(busy, false);
@@ -359,7 +361,7 @@ test("Text edits respect the Unicode code-point limit without truncating or muta
   assert.equal(annotations[2].kind === "text" && [...annotations[2].text].length, 2000);
 });
 
-test("mode exit commits valid Text, discards a new empty editor and clears annotation selection", async () => {
+test("mode exit commits valid Text, protects a new empty editor and clears annotation selection", async () => {
   await startText();
   await run(() => current.updateText("Keep before mode exit"));
   await run(() => current.switchMode("graph"));
@@ -370,7 +372,9 @@ test("mode exit commits valid Text, discards a new empty editor and clears annot
   await startText();
   await run(() => current.switchMode("graph"));
   assert.equal(annotations.length, 3);
-  assert.equal(current.editor, null);
+  assert.equal(current.mode, "annotation");
+  assert.ok(current.editor);
+  await run(() => current.cancel());
   assert.equal(busy, false);
 });
 
@@ -464,4 +468,39 @@ test("Ellipse shares shape creation, metadata, keyboard movement, resize and del
   assert.equal(current.deleteTarget?.id, shape.id);
   await run(() => current.confirmDelete());
   assert.deepEqual(annotations, baseline.annotations);
+});
+
+test("annotation paste offsets independent snapshots and clears them on workspace reset", async () => {
+  await run(() => current.switchMode("annotation"));
+  await selectRectangle();
+  await run(() => current.updateShape({ name: "Айкідо", description: "Опис", fill: "none" }));
+  const original = annotations[0];
+  assert.equal(await run(() => current.clipboardCommand("copy")), true);
+  await run(() => current.updateShape({ name: "Інша назва" }));
+  for (const offset of [100, 200]) {
+    await run(() => current.clipboardCommand("paste"));
+    const copy = annotations.at(-1)!;
+    assert.equal(current.selectedId, copy.id);
+    assert.deepEqual(copy, { ...original, id: copy.id, x: original.x + offset, y: original.y + offset });
+  }
+  assert.equal(new Set(annotations.map(a => a.id)).size, 4);
+  await run(() => current.reset());
+  assert.equal(await run(() => current.clipboardCommand("paste")), false);
+});
+
+test("text clipboard preserves Unicode and ignores editors, locks and mode changes", async () => {
+  await run(() => current.switchMode("annotation"));
+  await run(() => current.selectAt(text.id));
+  await run(() => current.clipboardCommand("copy"));
+  await run(() => current.editText(text.id));
+  assert.equal(await run(() => current.clipboardCommand("paste")), false);
+  await run(() => current.cancel());
+  await run(() => updateLocked(true));
+  assert.equal(await run(() => current.clipboardCommand("paste")), false);
+  await run(() => updateLocked(false));
+  await run(() => current.clipboardCommand("paste"));
+  assert.deepEqual(annotations[2], { ...text, id: current.selectedId, x: text.x + 100, y: text.y + 100 });
+  await run(() => current.switchMode("graph"));
+  await run(() => current.switchMode("annotation"));
+  assert.equal(await run(() => current.clipboardCommand("paste")), false);
 });

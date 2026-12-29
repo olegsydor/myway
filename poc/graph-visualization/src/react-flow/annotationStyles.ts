@@ -2,7 +2,7 @@ import type { ShapeAnnotation } from "../shared/annotations";
 export const ANNOTATION_COLORS = {
   gray: "#53657b", blue: "#346dcb", green: "#39785b", yellow: "#8b681d", red: "#a94753", purple: "#8051aa",
 } as const;
-export const ANNOTATION_TEXT_SIZE = { small: 14, medium: 20, large: 28 } as const;
+export const ANNOTATION_TEXT_SIZE = { small: 14, medium: 18, large: 24 } as const;
 // Light surface inks keep underlying lines legible. Text and outlines retain
 // the higher contrast palette, including unfilled boundaries.
 export const SHAPE_INKS = {

@@ -85,7 +85,12 @@ export function ApplicationBar({ layout, selectionMenu, layoutName, status, layo
         const action = layout.history[key]
         const label = key==="undo" ? "Undo" : "Redo"
         return <button key={key} disabled={blocked || layout.blocked || !action.name}
-          data-tip={label+" "+action.name} aria-label={label} onClick={action.run}>{key==="undo"?"↶":"↷"}</button>
+          data-tip={label+" "+action.name} aria-label={label} onClick={()=>{
+            if (workspace.armed) workspace.arm(null)
+            action.run()
+            if (annotations && workspace.selected && workspace.selected.kind!=="text")
+              document.querySelector<HTMLElement>(".react-flow-container")?.focus({preventScroll:true})
+          }}>{key==="undo"?"↶":"↷"}</button>
       })}
     </div>
     <i />

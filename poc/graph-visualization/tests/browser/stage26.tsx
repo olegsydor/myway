@@ -88,10 +88,26 @@ if (small) {
   main.annotations = []
   graph.meta = {nodes_count:graph.nodes.length,edges_count:graph.edges.length}
 }
+if (sample.has("aikido")) {
+  graph.nodes = ["Тренування","Семінар","Подорож","Зустріч"].map((label,i)=>({
+    id:i+1,label,type:["event","place","person","event"][i]!,description:null,attributes:{},
+  }))
+  graph.edges = [{id:1,source:1,target:2,type:"met",description:null,attributes:{}}]
+  graph.meta = {nodes_count:4,edges_count:1}
+  main.positions = [[240,310],[490,310],[635,395],[795,250]].map(([x,y],i)=>({node_id:i+1,...layoutPoint(x!,y!)}))
+  main.annotations = ["Айкідо","Спільні заняття","Спільні заняття",undefined,
+    "Дуже довга українська назва області для перевірки перенесення слів та читабельності на невеликому екрані"].map((name,i)=>({
+    id:"00000000-0000-4000-8000-00000000000"+(i+1),kind:i===1?"ellipse":"rectangle",
+    x:i?130+(i-1)*230:110,y:i?530:185,width:i?200:520,height:i?110:270,
+    color:i===1?"yellow":"green",fill:"medium",border:"thin",name,
+  }))
+  main.annotations.push({id:"00000000-0000-4000-8000-000000000006",kind:"text",x:160,y:380,
+    text:"Зал № 2",color:"gray",size:"medium"})
+}
 const scope = 'myway:stage26:revision03'
 const scale = innerWidth / 1440
 const height = innerHeight / scale
-const zoom = Math.min(1, (height - 205) / 665)
+const zoom = sample.has("aikido") && sample.has("overview") ? .08 : Math.min(1, (height - 205) / 665)
 writeViewport(scope, 1, {
   x: scale * (720 - 715 * zoom), y: scale * ((height - 12) / 2 - 440 * zoom), zoom: scale * zoom,
 })
@@ -101,6 +117,7 @@ let rejectNextSave = new URLSearchParams(location.search).has('failSave')
 // uses the real application entry, never this fixture.
 const arrangements = new Map([[1,main]])
 let nextLayout = 2
+let partialTypes = small && sample.has("partialTypes")
 const nativeFetch = window.fetch.bind(window)
 window.fetch = async (input, init) => {
   const request = new Request(input, init)
@@ -110,6 +127,10 @@ window.fetch = async (input, init) => {
   const path = pathname.slice(4)
   if (request.method === 'GET') {
     if (path === '/node-types') return json(types.map((name, i) => ({ id: i + 1, code: name.toLowerCase(), name })))
+    if (path === '/edge-types' && partialTypes) {
+      partialTypes = false
+      return json([{id:2,code:'family',name:'Family'},{id:14,code:'located_in',name:'Located in'}])
+    }
     if (path === '/edge-types') return json(rels.map((name, i) => ({ id: i + 1, code: name.toLowerCase().replaceAll(' ', '_'), name })))
     if (path === '/graph') return json(graph)
     if (path === '/layouts') return json([...arrangements.values()])
