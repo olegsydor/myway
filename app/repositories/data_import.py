@@ -56,12 +56,13 @@ async def restore_data(session: AsyncSession, user_id: int, data: DataImport) ->
     if initial is not None:
         await session.delete(initial)
         await session.flush()
-    await insert_workspace(session, user_id, data, node_types, edge_types)
+    await insert_workspace(session, user_id, data, node_types, edge_types, preserve_annotation_ids=True)
 
 
 async def insert_workspace(
     session: AsyncSession, user_id: int, data: DataImport,
     node_types: dict[str, int], edge_types: dict[str, int],
+    *, preserve_annotation_ids: bool = False,
 ) -> None:
     nodes = {
         record.id: Node(
@@ -95,7 +96,10 @@ async def insert_workspace(
                 position.model_copy(update={"node_id": nodes[position.node_id].id})
                 for position in record.positions
             ],
-            annotations=[annotation.model_copy(update={"id": uuid4()}) for annotation in record.annotations],
+            # UUIDs are scoped to the new layout. Replace retains its fresh-ID policy.
+            annotations=record.annotations if preserve_annotation_ids else [
+                annotation.model_copy(update={"id": uuid4()}) for annotation in record.annotations
+            ],
         )
         await write_positions(session, user_id, layout.id, snapshot)
         await write_annotations(session, user_id, layout.id, snapshot)

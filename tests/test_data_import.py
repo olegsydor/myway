@@ -68,7 +68,7 @@ async def assert_initial_only(client, layout):
 
 
 @pytest.mark.asyncio
-async def test_export_import_export_preserves_contents_with_new_ids(test_engine, monkeypatch):
+async def test_export_import_export_preserves_annotation_ids_and_remaps_graph_and_layout_ids(test_engine, monkeypatch):
     async with real_clients(test_engine, monkeypatch) as (source, target, factory, delivered):
         assert (await target.post("/import", json={})).status_code == 401
         source_id = await signup(source, "source@example.com", delivered)
@@ -107,14 +107,9 @@ async def test_export_import_export_preserves_contents_with_new_ids(test_engine,
                         {**position, "node_id": mapping[position["node_id"]]}
                         for position in before["positions"]
                     ]
-                    for annotation, restored_annotation in zip(
-                        expected["annotations"], after["annotations"], strict=True,
-                    ):
-                        assert annotation["id"] != restored_annotation["id"]
-                    expected["annotations"] = [
-                        {**annotation, "id": restored_annotation["id"]}
-                        for annotation, restored_annotation in zip(before["annotations"], after["annotations"])
-                    ]
+                    assert after["annotations"] == before["annotations"]
+                    assert (await source.get(f"/layouts/{after['id']}")).status_code == 404
+                    assert (await target.get(f"/layouts/{before['id']}")).status_code == 404
                 assert after == expected
 
         for client, expected in ((source, original), (target, restored)):
