@@ -213,12 +213,60 @@ async function verify(page) {
   assert.deepEqual(writes,[])
 }
 
+async function verifyTypes(page) {
+  await page.route('**/api/**', route => route.abort())
+  await page.goto(new URL('/tests/browser/stage26.html?size=4&aikido&partialTypes',origin).href)
+  await page.waitForSelector('[data-id=n-1]')
+  await page.click('[data-create=node]')
+  await page.fill('[data-end=name]', 'Новий запис')
+  await page.press('[data-end=name]', 'Enter')
+  await page.getByRole('button',{name:'View item'}).click()
+  await page.locator('aside').getByRole('button',{name:'Add connection',exact:true}).click()
+  for (const [field,label] of [['from','Семінар'],['to','Новий запис']]) {
+    await page.fill('[data-end='+field+']',label)
+    await page.getByRole('option',{name:label,exact:true}).click()
+  }
+  const type = page.getByRole('combobox',{name:'Connection type'})
+  await type.click()
+  assert.equal(await page.getByRole('option').count(),2)
+  await page.getByRole('option',{name:'Located in'}).click()
+  assert.equal(await page.locator('.detail-pair').count(),0)
+  await page.getByText('Retry loading types').click()
+  await page.getByText('Retry loading types').waitFor({state:'hidden'})
+  await type.click()
+  assert.equal(await page.getByRole('option').count(),15)
+  await page.getByRole('option',{name:'Connected to'}).click()
+  await page.getByText('+ Add detail').click()
+  const submit = page.locator('.graph-editor .primary').first()
+  await page.fill('[aria-label=Value]','Test')
+  await submit.click()
+  await page.getByText('Enter a key for each detail that has a value.').waitFor()
+  await page.fill('[aria-label=Value]','')
+  await page.evaluate(()=>{
+    const original = window.fetch
+    window.fetch = async (input,init)=>{
+      const req = new Request(input,init)
+      if (new URL(req.url).pathname==='/api/edges' && req.method==='POST') {
+        window.sent = await req.json()
+        return Response.json({id:2},{status:201})
+      }
+      return original(input,init)
+    }
+  })
+  await submit.click()
+  await page.waitForFunction(()=>window.sent)
+  assert.deepEqual(await page.evaluate(()=>window.sent),{
+    source_node_id:2,target_node_id:5,edge_type_id:1,description:null,properties:{},
+  })
+}
+
 ;(async()=>{
   const browser = await chromium.launch({channel:'chrome'})
   try {
     for (const viewport of [{width:1440,height:900},{width:1280,height:720}]) {
       const page = await browser.newPage({viewport,deviceScaleFactor:1})
       page.setDefaultTimeout(8000)
+      await verifyTypes(page)
       await verify(page)
       await page.close()
       console.log('CP4 verified',viewport)

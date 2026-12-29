@@ -69,6 +69,7 @@ export function GraphEditor({ ref, session, graph, items, connections, reloadTyp
   const dictionary = connection ? connections : items
   const allowed = connection ? connectionCodes : itemCodes
   const codes = allowed.filter(code=>dictionary.some(t=>t.code===code))
+  const incomplete = codes.length < allowed.length
   if (original && !codes.includes(original.type)) codes.unshift(original.type)
   const itemTypes = itemCodes.filter(code=>items.some(t=>t.code===code))
   const title = connection ? original ? 'Edit connection' : 'Add a connection'
@@ -158,7 +159,11 @@ export function GraphEditor({ ref, session, graph, items, connections, reloadTyp
       const input = nested ? { ...draft(graph,false), name:nested.name, type:nested.type } : data
       const edge = !nested && connection
       const record = nested ? undefined : original
-      const { patch, properties, typeId } = fields(input, edge ? connections : items, record)
+      const rows = input.rows.filter(row => row.original !== undefined || row.key.trim() || row.value !== '')
+      if (rows.some(row => row.original === undefined && !row.key.trim())) {
+        throw Error('Enter a key for each detail that has a value.')
+      }
+      const { patch, properties, typeId } = fields({...input, rows}, edge ? connections : items, record)
       const description = input.description || null
       let created: number | undefined
       if (edge) {
@@ -253,7 +258,9 @@ export function GraphEditor({ ref, session, graph, items, connections, reloadTyp
             source={pair.from.id} target={pair.to.id}/>}
           {connection ? <EditorPicker label="Connection type" value={data.type} codes={codes} choose={(type: string)=>change({type})}/>
             : <ItemType value={data.type} codes={codes} change={type=>change({type})}/>}
-          {!dictionary.length && noTypes}
+          {incomplete && <div role="status">
+            <small>Some types are unavailable. </small>{noTypes}
+          </div>}
           {original && !allowed.includes(original.type) && <small>Original type · {original.type}</small>}
           {!connection && <><label>Name<input data-end="name" value={data.name} onChange={e=>change({name:e.target.value})}/></label>
             {!original && limit && <small>Item limit reached.</small>}</>}
