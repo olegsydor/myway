@@ -14,19 +14,37 @@ let generation = 0;
 let csrf: string | null = null;
 let account: number | null = null;
 let onInvalid: ((error: ApiError) => void) | null = null;
+let interrupted = false;
+let onNetwork: ((lost: boolean) => void) | null = null;
+export function onNetworkChange(handler: typeof onNetwork) { onNetwork = handler; }
+export function networkState(lost: boolean) {
+  interrupted = lost;
+  onNetwork?.(lost);
+}
 const pending = new Set<AbortController>();
 export function identityGeneration() { return generation; }
 export function currentAccount() { return account; }
+export function invalidateWorkspace() { setIdentity(account, csrf); }
 export function setIdentity(id: number | null, token: string | null) {
   generation++;
   for (const controller of pending) controller.abort();
   pending.clear();
+  interrupted = false;
   account = id; csrf = token;
 }
 export function setCsrf(token: string) { csrf = token; }
 export function onAuthInvalid(handler: ((error: ApiError) => void) | null) { onInvalid = handler; }
 export async function request(path: string, init: RequestInit = {}, authFlow = false): Promise<Response> {
   const started = generation;
+  if (interrupted && account !== null && !["GET", "HEAD"].includes(init.method ?? "GET")) {
+    const session = await authRequest<{ user: { id: number }; csrf_token: string }>("/me");
+    if (generation !== started) throw new StaleRequest();
+    if (session.user.id !== account || session.csrf_token !== csrf) {
+      onInvalid?.(new ApiError(403, "csrf_failed"));
+      throw new StaleRequest();
+    }
+    networkState(false);
+  }
   const controller = new AbortController();
   const abort = () => controller.abort();
   if (init.signal?.aborted) controller.abort();
@@ -48,7 +66,7 @@ export async function request(path: string, init: RequestInit = {}, authFlow = f
       const code = typeof body?.detail?.code === "string" ? body.detail.code : detail;
       if (generation !== started) throw new StaleRequest();
       const error = new ApiError(response.status, code, body?.detail);
-      if (!authFlow && (response.status === 401 || (response.status === 403 && ["account_blocked", "account_pending_deletion", "email_verification_required", "csrf_failed"].includes(code)))) {
+      if ((!authFlow || account !== null) && (response.status === 401 || (response.status === 403 && ["account_blocked", "account_pending_deletion", "email_verification_required", "csrf_failed"].includes(code)))) {
         onInvalid?.(error);
       }
       throw error;
@@ -57,12 +75,20 @@ export async function request(path: string, init: RequestInit = {}, authFlow = f
     const buffer = await response.arrayBuffer();
     if (generation !== started) throw new StaleRequest();
     return new Response(response.status === 204 ? null : buffer, { status: response.status, statusText: response.statusText, headers: response.headers });
+  } catch (error) {
+    if (generation !== started) throw new StaleRequest();
+    if (account !== null && !controller.signal.aborted && (!(error instanceof ApiError) || error.status >= 500))
+      networkState(true);
+    throw error;
   } finally {
     pending.delete(controller);
     init.signal?.removeEventListener("abort", abort);
   }
 }
 export async function authRequest<T>(path: string, body?: unknown): Promise<T> {
+  const started = generation;
   const response = await request(`/api/auth${path}`, body === undefined ? {} : { method: "POST", body: JSON.stringify(body) }, true);
-  return response.status === 204 ? undefined as T : response.json() as Promise<T>;
+  const result = response.status === 204 ? undefined : await response.json();
+  if (generation !== started) throw new StaleRequest();
+  return result as T;
 }

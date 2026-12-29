@@ -401,7 +401,7 @@ useEffect(() => {
     },
   });
   const annotationMode = annotationWorkspace.mode === "annotation";
-  const panel = useWorkspacePanel(annotationMode);
+  const panel = useWorkspacePanel(annotationMode, recoveryScope);
   const [showSelection, setShowSelection] = useState(false);
   const group = activeBranch ?? activeManualGroup;
   const selectionOpen = group && panel.open && showSelection && !session && !annotationMode && !panel.context;
@@ -1259,6 +1259,8 @@ useEffect(() => {
 
   useLayoutEffect(() => registerWorkspace({
     dirty: layout.dirty,
+    annotationCount: annotations.length,
+    layoutName: layout.active?.name ?? "current layout",
     leaveEditor: session ? replaceForm : undefined,
     busy: layout.blocked || layout.locked || Boolean(annotationWorkspace.editor) || annotationWorkspace.gestureActive,
     save: () => layout.save(),
@@ -1267,7 +1269,7 @@ useEffect(() => {
   }));
 
   const commands = useWorkspaceCommands({
-    annotationMode, nodeLimitReason: nodeLimitReached ? "Free node limit reached" : undefined, blocked: layout.blocked, locked: layout.locked, dirty: layout.dirty && !layout.initialSaveBlocked && !layout.conflict, saveProtected: Boolean(annotationWorkspace.editor), ready: flowReady && layout.startupReady,
+    annotationMode, nodeLimitReason: nodeLimitReached ? `Free allows up to ${nodeLimit} items.` : undefined, blocked: layout.blocked, locked: layout.locked, dirty: layout.dirty && !layout.initialSaveBlocked && !layout.conflict, saveProtected: Boolean(annotationWorkspace.editor), ready: flowReady && layout.startupReady,
   }, {
     save: () => {
       if (document.querySelector('dialog[open], [role="dialog"][aria-modal="true"]') ||
@@ -1492,7 +1494,7 @@ return (
         const first = [...nav.dense].sort((a,b)=>distance(a.target)-distance(b.target))[0];
         explore({kind:"dense",index:Math.max(0,nav.dense.indexOf(first))});
       }}
-      layoutName={layout.active?.name ?? "Unsaved initial layout"} status={surface.status}
+      layoutName={layout.active?.name ?? (layout.dirty ? "Unsaved initial layout" : "Main")} status={surface.status}
       layoutItems={surface.items} save={commands.save} commands={{...commands,
         ...((movementBlocked || !nodes.length) ? {
           grid:{...commands.grid,enabled:false}, circle:{...commands.circle,enabled:false}, dagre:{...commands.dagre,enabled:false},
@@ -1622,9 +1624,12 @@ return (
       }} />
 
     <div className="react-flow-workspace">
-      {layout.startupReady && !graphData.nodes.length && !annotationMode && !panel.open && <div className="first-run-hint">
+      {layout.startupReady && !graphData.nodes.length && !annotations.length && !annotationMode && !panel.open && <div className="first-run-hint">
         <h2>Start with a person, a place or a moment.</h2>
         <p>You can add connections later.</p>
+        <button disabled={!commands.createNode.enabled} onClick={e=>focusForm("createNode",e.currentTarget)}>
+          <Icon name="plus"/>Add your first item
+        </button><br/>
         {["person","place","event"].map(type=><button key={type} disabled={!commands.createNode.enabled}
           onClick={e=>focusForm("createNode",e.currentTarget,type)}><Icon name={type}/>Add {type==="event"?"an":"a"} {type}</button>)}
       </div>}

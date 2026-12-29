@@ -13,19 +13,23 @@ export type GraphPanelView = Exclude<PanelView, 'annotations'>;
 export type PanelPreference = { open: boolean; graphView: GraphPanelView };
 export type PanelStorage = Pick<Storage, 'getItem' | 'setItem'>;
 
-export function initialPanelPreference(_width: number, storage: PanelStorage | null): {
+function preferenceKey(scope?: string | null) {
+  return scope ? WORKSPACE_PANEL_PREFERENCE + ":" + encodeURIComponent(scope) : WORKSPACE_PANEL_PREFERENCE;
+}
+
+export function initialPanelPreference(_width: number, storage: PanelStorage | null, scope?: string | null): {
   preference: PanelPreference; migrated: boolean;
 } {
   const fallback: PanelPreference = { open: false, graphView: 'search' };
   try {
-    const raw = storage?.getItem(WORKSPACE_PANEL_PREFERENCE);
+    const raw = storage?.getItem(preferenceKey(scope));
     if (raw != null) {
       const saved = JSON.parse(raw);
       const view = saved?.graphView;
       if (typeof saved?.open === 'boolean' && (view === 'search' || view === 'create-node' || view === 'create-edge')) {
         return { preference: { open: saved.open, graphView: view }, migrated: false };
       }
-    } else {
+    } else if (!scope) {
       const legacy = storage?.getItem(LEGACY_PANEL_PREFERENCE);
       if (legacy === 'open' || legacy === 'closed') {
         return { preference: { open: legacy === 'open', graphView: 'search' }, migrated: true };
@@ -35,8 +39,8 @@ export function initialPanelPreference(_width: number, storage: PanelStorage | n
   return { preference: fallback, migrated: false };
 }
 
-export function rememberPanelPreference(preference: PanelPreference, storage: PanelStorage | null): void {
-  try { storage?.setItem(WORKSPACE_PANEL_PREFERENCE, JSON.stringify(preference)); }
+export function rememberPanelPreference(preference: PanelPreference, storage: PanelStorage | null, scope?: string | null): void {
+  try { storage?.setItem(preferenceKey(scope), JSON.stringify(preference)); }
   catch { /* The panel remains usable without storage. */ }
 }
 

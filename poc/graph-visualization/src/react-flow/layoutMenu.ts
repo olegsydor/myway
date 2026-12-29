@@ -26,7 +26,7 @@ export function layoutMenu(layout: LayoutController, save: Command, open: (dialo
     { id: "save", label: "Save", shortcut: "Cmd/Ctrl+S", disabled: !save.enabled, run: save.run },
     { id: "discard", label: "Discard layout changes", disabled: !layout.canDiscard,
       run: guarded(() => { if (layout.canDiscard) open({kind:"discard"}); }) },
-    { id: "new", hint:"Save this arrangement as a separate layout.", label: layout.layoutCreationBlocked ? "Save as new layout… (limit reached)" : "Save as new layout…",
+    { id: "new", hint:layout.layoutCreationBlocked || "Save this arrangement as a separate layout.", label: layout.layoutCreationBlocked ? "Save as new layout… (limit reached)" : "Save as new layout…",
       disabled: blocked || Boolean(layout.layoutCreationBlocked),
       run: guarded(() => { if (!layout.layoutCreationBlocked) open({ kind: "new" }); }) },
     { id: "separator", kind: "separator", label: "" },

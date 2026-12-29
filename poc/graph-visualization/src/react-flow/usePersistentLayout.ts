@@ -57,7 +57,9 @@ export function usePersistentLayout(options: Options) {
   const [active, setActive] = useState<SavedLayout | null>(null);
   const { plan, refresh: refreshPlan } = useEntitlements();
   const layoutCreationBlocked = plan && plan.usage.layouts >= plan.limits.layouts
-    ? layoutLimitMessage(plan.limits.layouts) : "";
+    ? layoutLimitMessage(plan.limits.layouts)
+    : plan?.limits.annotations_per_layout != null && options.annotations.length > plan.limits.annotations_per_layout
+      ? `New layouts allow up to ${plan.limits.annotations_per_layout} annotations.` : "";
   const initialSaveBlocked = !active && Boolean(layoutCreationBlocked);
   const [saved, setSaved] = useState<WorkspaceSnapshot | null>(null);
   const [epoch, setEpoch] = useState(0);
@@ -705,7 +707,9 @@ async function discardRecovery(): Promise<void> {
       const current = latest.current;
       const controller = recoveryControllerRef.current;
       // Explicit account teardown can preserve an initial layout too; never overwrite a recovery offer.
-      if (!controller || !current.recoveryScope || !dirty || phase !== "ready" || !ready || current.annotationBusy || current.graphBusy) return;
+      if (!dirty) return;
+      if (!controller || !current.recoveryScope || phase !== "ready" || !ready || current.annotationBusy || current.graphBusy)
+        throw new Error("Local recovery unavailable");
       const ids = new Set(current.nodeIds);
       const record = createRecoveryRecord(current.recoveryScope, active?.id ?? null, current.nodes,
         saved?.positions.filter(p=>ids.has(p.node_id)) ?? [], new Date().toISOString(), current.annotations, saved?.annotations ?? [], active?.updated_at);

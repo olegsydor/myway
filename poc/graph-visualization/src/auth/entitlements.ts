@@ -32,7 +32,7 @@ export function useEntitlements() {
 }
 
 export function nodeLimitMessage(limit: number) {
-  return `Your Free plan allows ${limit} nodes. Delete a node to make room for another.`;
+  return `Your Free plan allows ${limit} items. Delete an item to make room for another.`;
 }
 
 export function layoutLimitMessage(limit: number) {
@@ -47,7 +47,7 @@ export function formatPlanViolation(violation: PlanViolation, file = false): str
   }
   if (violation.resource === "nodes") {
     return file
-      ? `This file contains ${violation.attempted} nodes. Your Free plan allows ${violation.limit}.`
+      ? `This file contains ${violation.attempted} items. Your Free plan allows ${violation.limit}.`
       : nodeLimitMessage(violation.limit);
   }
   const layout = violation.layout_name ? `Layout “${violation.layout_name}”` : "This layout";

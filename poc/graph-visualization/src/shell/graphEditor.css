@@ -100,3 +100,8 @@
 .graph-editor dialog[aria-labelledby="discard-title"] .editor-buttons { flex-wrap:wrap; }
 
 .application-shell .graph-editor textarea.connection-description:not([data-filled]) { height: 66px; }
+.application-shell .first-run-hint { border:0; width:max-content; max-width:90%; }
+.first-run-hint h2 { margin:0 0 18px; font-size:clamp(26px,2.5vw,36px); }
+.application-shell .first-run-hint p { margin:0 0 16px; }
+.application-shell .first-run-hint button:first-of-type { padding-inline:22px; margin-bottom:12px; }
+.application-shell:has(.first-run-hint) .dock [data-create=node] { background:transparent; color:var(--blue); }

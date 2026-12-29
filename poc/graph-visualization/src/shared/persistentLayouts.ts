@@ -78,7 +78,8 @@ export function workspaceIsDirty(
   nodes: readonly PositionedNode[], annotations: readonly Annotation[],
   saved: WorkspaceSnapshot | null,
 ): boolean {
-  return saved === null || layoutIsDirty(nodes, saved.positions) || !annotationsEqual(annotations, saved.annotations);
+  if (saved === null) return nodes.length > 0 || annotations.length > 0;
+  return layoutIsDirty(nodes, saved.positions) || !annotationsEqual(annotations, saved.annotations);
 }
 
 export function restoreWorkspace<T extends PositionedNode>(

@@ -1,3 +1,4 @@
+import { profileLabel } from '../auth/profile'
 import { typeLabel } from '../shared/graphEditor'
 import type { Filters } from '../shared/mapFilters'
 import { useContext, useRef, useState } from 'react'
@@ -49,8 +50,7 @@ export function ApplicationBar({ layout, selectionMenu, layoutName, status, layo
       next?.focus({preventScroll:true})
     })
   }
-  const name = profileName?.trim() || 'Account'
-  const initials = name.split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase()
+  const { name, initials } = profileLabel(profileName)
   const saving = status === 'Saving…'
   return <>
     <img className="brand" src={logo} alt="My Way" />
@@ -98,8 +98,8 @@ export function ApplicationBar({ layout, selectionMenu, layoutName, status, layo
       onClick={event => setHelpInvoker(document.activeElement instanceof HTMLElement && document.activeElement.closest(".graph-editor") ? document.activeElement : event.currentTarget)}>
       <Icon name="help" />
     </button>
-    <button className="profile" aria-label="Account" title={name} disabled={blocked || !profileName} onClick={openAccount}>
-      <span>{name.split(/\s+/)[0]}　</span><b>{initials}</b>
+    <button className="profile" aria-label="Account" title={name} disabled={blocked || profileName === undefined} onClick={openAccount}>
+      <span>{name}　</span><b>{initials}</b>
     </button>
     <div className="dock" role="group" aria-label="Map tools" onKeyDown={e=>{
       if (!(e.target instanceof HTMLElement) || !e.target.matches("[data-create]")) return

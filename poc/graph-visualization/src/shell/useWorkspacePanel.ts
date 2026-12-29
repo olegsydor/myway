@@ -17,10 +17,10 @@ function firstControl(view: GraphPanelView) {
   return view === 'search' ? '#react-flow-graph-search' : '#create-edge-source';
 }
 
-export function useWorkspacePanel(annotationMode: boolean) {
+export function useWorkspacePanel(annotationMode: boolean, scope?: string | null) {
   const [context, setContext] = useState<"details" | "edit" | null>(null);
   const [graph, setGraph] = useState(() => {
-    const initial = initialPanelPreference(window.innerWidth, storage());
+    const initial = initialPanelPreference(window.innerWidth, storage(), scope);
     // A panel preference cannot restore an editor.
     const preference = initial.preference.graphView === "search" ? initial.preference : {...initial.preference, open:false};
     return { preference, persist: initial.migrated };
@@ -42,8 +42,8 @@ export function useWorkspacePanel(annotationMode: boolean) {
   useLayoutEffect(() => { session.current = { open, view }; }, [open, view]);
 
   useEffect(() => {
-    if (graph.persist) rememberPanelPreference(graph.preference, storage());
-  }, [graph]);
+    if (graph.persist) rememberPanelPreference(graph.preference, storage(), scope);
+  }, [graph, scope]);
 
   useLayoutEffect(() => {
     if (!annotationMode) annotationInvoker.current = null;

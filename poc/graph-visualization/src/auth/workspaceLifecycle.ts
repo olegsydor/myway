@@ -1,5 +1,7 @@
 export interface WorkspaceExit {
   dirty: boolean;
+  annotationCount: number;
+  layoutName: string;
   leaveEditor?: (proceed: () => void, keep: () => void) => void;
   busy: boolean;
   save: () => Promise<boolean>;
