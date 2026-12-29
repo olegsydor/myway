@@ -1,5 +1,7 @@
 import { layoutLimitMessage, useEntitlements } from "./entitlements.ts";
-import { useRef, type FormEvent, type KeyboardEvent } from "react";
+import { profileLabel } from "./profile.ts";
+import { workspaceExit } from "./workspaceLifecycle.ts";
+import { useEffect, useRef, type FormEvent, type KeyboardEvent } from "react";
 
 export type AccountSection = "profile" | "data" | "danger";
 
@@ -16,6 +18,9 @@ interface AccountSettingsProps {
   error: string;
   notice: string;
   busy: boolean;
+  progress?: string;
+  onFileChange?: () => void;
+  passwordError?: string;
   onExport: () => void;
   onImport: (event: FormEvent<HTMLFormElement>) => void;
   onRestorePreview: (event: FormEvent<HTMLFormElement>) => void;
@@ -38,10 +43,16 @@ const sectionIds: Record<AccountSection, { tab: string; panel: string }> = {
 
 export function AccountSettings(props: AccountSettingsProps) {
   const { plan } = useEntitlements();
-  const fileLimits = plan && (plan.plan === "free"
-    ? `Free allows up to ${plan.limits.layouts} layouts, ${plan.limits.nodes} nodes and ${plan.limits.annotations_per_layout} annotations per layout.`
-    : `Pro allows up to ${plan.limits.layouts} layouts per workspace.`);
+  const { name, initials } = profileLabel(props.displayName);
+  const workspace = workspaceExit();
+  const fileLimits = plan && `Up to ${plan.limits.layouts} layouts` +
+    (plan.plan === "free" ? `, ${plan.limits.nodes} items and ${plan.limits.annotations_per_layout} annotations per layout.` : ".");
   const tabs = useRef<Array<HTMLButtonElement | null>>([]);
+
+  const feedback = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (props.error || props.notice) feedback.current?.scrollIntoView?.({ block:"nearest" });
+  }, [props.error, props.notice]);
 
   function moveTab(event: KeyboardEvent<HTMLButtonElement>, current: AccountSection) {
     const index = sections.findIndex(item => item.id === current);
@@ -60,11 +71,17 @@ export function AccountSettings(props: AccountSettingsProps) {
   return <div className="account-settings">
     <header className="account-settings__header">
       <h1 id="account-dialog-title">Account Settings</h1>
-      <div className="account-settings__identity" aria-label="Account details">
-        <span>{props.displayName}</span>
+      <button type="button" aria-label="Close settings" disabled={props.busy} onClick={props.onBackToWorkspace}>×</button>
+    </header>
+    <div className="account-settings__identity" aria-label="Account details">
+      <b>{initials}</b>
+      <div>
+        {name.length > 35 ? <details>
+          <summary title={name}><strong>{name}</strong></summary>
+        </details> : <strong>{name}</strong>}
         <span>{props.email}</span>
       </div>
-    </header>
+    </div>
 
     <div className="account-settings__tabs" role="tablist" aria-label="Account settings sections">
       {sections.map((item, index) => <button
@@ -82,8 +99,9 @@ export function AccountSettings(props: AccountSettingsProps) {
       >{item.label}</button>)}
     </div>
 
-    <div className="account-settings__feedback" aria-live="off">
+    <div ref={feedback} className="account-settings__feedback" aria-live="off">
       {props.error && <p role="alert" className="error">{props.error}</p>}
+      {props.progress && <p role="status">{props.progress}</p>}
       {props.notice && <p role="status">{props.notice}</p>}
     </div>
 
@@ -94,10 +112,10 @@ export function AccountSettings(props: AccountSettingsProps) {
           <strong>{plan.plan === "pro"
             ? plan.source === "early_tester" && !plan.expires_at ? "Pro · Early tester access" : "Pro"
             : "Free"}</strong>
-          <p>Nodes: {plan.limits.nodes === null ? "Unlimited" : `${plan.usage.nodes} of ${plan.limits.nodes}`}</p>
-          <p>Layouts: {plan.usage.layouts} of {plan.limits.layouts}</p>
-          <p>{plan.limits.annotations_per_layout === null ? "Annotations per layout: Unlimited"
-            : `Up to ${plan.limits.annotations_per_layout} annotations per layout`}</p>
+          <span> · Layouts: {plan.usage.layouts} of {plan.limits.layouts}</span>
+          <p>Items: {plan.usage.nodes}{plan.limits.nodes === null ? " (no plan limit)" : ` of ${plan.limits.nodes}`}
+            {" · "}Annotations: {workspace?.annotationCount ?? "–"}{plan.limits.annotations_per_layout === null ? " (no plan limit)"
+              : ` of ${plan.limits.annotations_per_layout}`} in {workspace?.layoutName ?? "current layout"}</p>
           {plan.usage.layouts > plan.limits.layouts && <p>Existing layouts remain available. {layoutLimitMessage(plan.limits.layouts)}</p>}
           {plan.expires_at && <p>Access ends {new Intl.DateTimeFormat(undefined, {
             dateStyle: "medium", timeStyle: "short",
@@ -106,19 +124,23 @@ export function AccountSettings(props: AccountSettingsProps) {
       </div>
       <div className="account-settings__card">
         <h2>Password</h2>
-        <form onSubmit={props.onPasswordSubmit}>
-          <fieldset disabled={props.busy}>
-            <label>Current password
-              <input name="current_password" type="password" autoComplete="current-password" required maxLength={128}
-                value={props.currentPassword} onChange={event => props.onCurrentPasswordChange(event.target.value)} />
-            </label>
-            <label>New password (15–128 characters)
-              <input name="password" type="password" autoComplete="new-password" required minLength={15} maxLength={128}
-                value={props.newPassword} onChange={event => props.onNewPasswordChange(event.target.value)} />
-            </label>
-            <button type="submit">{props.busy ? "Please wait…" : "Change password and sign out"}</button>
-          </fieldset>
-        </form>
+        <details open={props.passwordError ? true : undefined}>
+          <summary>Change password</summary>
+          <form onSubmit={props.onPasswordSubmit}>
+            <fieldset disabled={props.busy}>
+              <label>Current password
+                <input name="current_password" type="password" autoComplete="current-password" required
+                  value={props.currentPassword} onChange={event => props.onCurrentPasswordChange(event.target.value)} />
+              </label>
+              <label>New password (15–128 characters)
+                <input name="password" type="password" autoComplete="new-password" required
+                  value={props.newPassword} onChange={event => props.onNewPasswordChange(event.target.value)} />
+              </label>
+              {props.passwordError && <span role="alert" className="error">{props.passwordError}</span>}
+              <button type="submit">{props.busy ? "Please wait…" : "Change password and sign out"}</button>
+            </fieldset>
+          </form>
+        </details>
       </div>
       <div className="account-settings__card">
         <h2>Session</h2>
@@ -130,34 +152,43 @@ export function AccountSettings(props: AccountSettingsProps) {
     <section id={sectionIds.data.panel} role="tabpanel" aria-labelledby={sectionIds.data.tab} hidden={props.section !== "data"}>
       <div className="account-settings__card">
         <h2>Export workspace</h2>
-        <p>Download a JSON copy of your My Way workspace.</p>
-        <button type="button" disabled={props.busy} onClick={props.onExport}>Download my data (JSON)</button>
+        <p>Unsaved changes aren’t included. Keep this file private.</p>
+        <button type="button" disabled={props.busy} onClick={props.onExport}>{props.error.startsWith("Could not download") ? "Retry download" : "Download my data (JSON)"}</button>
       </div>
       <div className="account-settings__card">
-        <h2>Import into an empty account</h2>
-        <p>Import a My Way JSON export into an empty account.</p>
-        {fileLimits && <p>{fileLimits}</p>}
-        <form onSubmit={props.onImport}>
-          <fieldset disabled={props.busy}>
-            <label>My Way export file
-              <input name="exportFile" type="file" accept=".json,application/json" required />
-            </label>
-            <button type="submit">Import data (JSON)</button>
-          </fieldset>
-        </form>
+        <details name="transfer">
+          <summary>Import into an empty account</summary>
+          <p>Only an empty workspace with no layouts or just the original default Main qualifies.</p>
+          <p>My Way JSON · 64 MiB maximum. {fileLimits}</p>
+          <form onSubmit={props.onImport}>
+            <fieldset disabled={props.busy}>
+              <label>My Way export file
+                <input name="exportFile" type="file" onChange={props.onFileChange} accept=".json,application/json" required />
+              </label>
+              <button type="submit">Import data (JSON)</button>
+              <button type="button" onClick={event => {
+                event.currentTarget.closest("form")?.reset();
+                event.currentTarget.closest("details")?.removeAttribute("open");
+                props.onFileChange?.();
+              }}>Back</button>
+            </fieldset>
+          </form>
+        </details>
       </div>
       <div className="account-settings__card account-settings__card--restore">
-        <h2>Restore / Replace workspace</h2>
-        <p className="account-settings__warning">The current workspace will be completely replaced by the selected export.</p>
-        {fileLimits && <p>{fileLimits}</p>}
-        <form onSubmit={props.onRestorePreview}>
-          <fieldset disabled={props.busy}>
-            <label>Restore from a My Way JSON export
-              <input name="restoreFile" type="file" accept=".json,application/json" required />
-            </label>
-            <button type="submit">Preview restore</button>
-          </fieldset>
-        </form>
+        <details name="transfer">
+          <summary>Restore / Replace workspace</summary>
+          <p className="account-settings__warning">Preview a My Way JSON file up to 64 MiB before replacing the entire workspace.</p>
+
+          <form onSubmit={props.onRestorePreview}>
+            <fieldset disabled={props.busy && props.progress !== "Checking file…"}>
+              <label>Restore from a My Way JSON export
+                <input name="restoreFile" type="file" onChange={props.onFileChange} accept=".json,application/json" required />
+              </label>
+              <button type="submit" disabled={props.busy}>Preview restore</button>
+            </fieldset>
+          </form>
+        </details>
       </div>
     </section>
 
@@ -165,6 +196,7 @@ export function AccountSettings(props: AccountSettingsProps) {
       <div className="account-settings__card account-settings__danger">
         <h2>Delete account</h2>
         <p>Schedule your account and workspace for deletion. You can cancel within 30 days.</p>
+        <button type="button" disabled={props.busy} onClick={props.onExport}>{props.error.startsWith("Could not download") ? "Retry download" : "Download current workspace (JSON)"}</button>{" "}
         <button type="button" className="account-settings__danger-button" disabled={props.busy} onClick={props.onDeleteAccount}>Delete account</button>
       </div>
     </section>

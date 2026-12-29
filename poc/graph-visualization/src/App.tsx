@@ -17,7 +17,8 @@ const ReactFlowGraph = lazy(() =>
 
 function WorkspaceApp({ name }: { name: string }) {
   const [graph, setGraph] = useState<GraphResponse | null>(null)
-  const [isLoading, setIsLoading] = useState(false)
+  const [isLoading, setIsLoading] = useState(true)
+  const [attempt, setAttempt] = useState(0)
   const [error, setError] = useState<string | null>(null)
 
   async function refreshGraph() {
@@ -33,21 +34,21 @@ function WorkspaceApp({ name }: { name: string }) {
         setError(null)
 
         const graphData = await fetchGraph(controller.signal)
-        setGraph(graphData)
+        if (!controller.signal.aborted) setGraph(graphData)
       } catch (loadError) {
-        setError(
+        if (!controller.signal.aborted) setError(
           loadError instanceof Error
             ? loadError.message
             : 'Failed to load graph',
         )
       } finally {
-        setIsLoading(false)
+        if (!controller.signal.aborted) setIsLoading(false)
       }
     }
 
     void loadInitialGraph()
     return () => controller.abort()
-  }, [])
+  }, [attempt])
 
   if (graph) return <Suspense fallback={<ApplicationShell bar={<><img width="113" src={logo} alt="My Way" /><AccountButton /></>}><p>Loading map…</p></ApplicationShell>}>
     <ReactFlowGraph profileName={name} graph={graph} onGraphChanged={refreshGraph} recoveryScope={layoutRecoveryScope(graph.user_id)} />
@@ -55,7 +56,7 @@ function WorkspaceApp({ name }: { name: string }) {
 
   return (
     <ApplicationShell bar={<><img width="113" src={logo} alt="My Way" /><AccountButton /></>}>
-      {error && <p className="error">{error}</p>}
+      {error && <p role="alert">Couldn’t load your map. <button onClick={() => setAttempt(n => n + 1)}>Try again</button></p>}
 
       {isLoading && !graph && <p>Loading map…</p>}
 
@@ -67,7 +68,7 @@ function WorkspaceApp({ name }: { name: string }) {
 }
 
 function App() {
-  return <AuthGate>{(user, generation) => <WorkspaceApp name={user.display_name} key={`${user.id}:${generation}`} />}</AuthGate>
+  return <AuthGate>{(user, generation) => <WorkspaceApp name={user.display_name || "Account"} key={`${user.id}:${generation}`} />}</AuthGate>
 }
 
 export default App

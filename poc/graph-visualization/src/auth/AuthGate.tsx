@@ -6,9 +6,12 @@ import { clearWorkspaceRecovery } from "../react-flow/layoutRecoveryController";
 import { layoutRecoveryScope } from "../react-flow/layoutRecoveryScope";
 import { AccountDialog } from "./AccountDialog";
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { ApplicationShell } from "../shell/ApplicationShell";
+import { rememberPanelPreference } from "../shell/workspacePanelState";
+import { browserStorage, removeActiveLayout } from "../react-flow/workspacePreferences";
+import logo from "../assets/my-way.svg";
+import { validNewPassword } from "./profile";
 import { AccountContext } from "./accountContext";
-import { ApiError, authRequest, identityGeneration, onAuthInvalid, setCsrf, setIdentity } from "./http";
+import { ApiError, authRequest, identityGeneration, invalidateWorkspace, networkState, onNetworkChange, onAuthInvalid, setCsrf, setIdentity } from "./http";
 import { workspaceExit } from "./workspaceLifecycle";
 import "./auth.css";
 
@@ -20,36 +23,40 @@ interface PendingDeletion {
 interface Session { user: User; csrf_token: string }
 type Screen = "login" | "register" | "forgot" | "resend" | "verify-email" | "reset-password";
 const explanations: Record<string, string> = {
-  invalid_credentials: "Email or password is incorrect.",
+  authentication_required: "Your session ended. Sign in to continue.",
+  session_expired: "Your session ended. Sign in to continue.",
+  account_pending_deletion: "Account scheduled for deletion.",
+  invalid_credentials: "Check your email and password.",
   email_verification_required: "Verify your email before signing in. You can request another email below.",
   account_blocked: "Access to this account is blocked. Contact the My Way operator.",
   registration_disabled: "New registrations are temporarily closed. Existing accounts can still sign in.",
   invalid_or_expired_token: "This link is invalid or has expired. Request a new email.",
   invalid_current_password: "The current password is incorrect.",
-  rate_limited: "Too many attempts. Please wait before trying again.",
+  rate_limited: "Please wait before trying again.",
   deletion_not_pending: "This account is no longer scheduled for deletion. Try signing in again.",
   deletion_window_closed: "The cancellation deadline has passed.",
   invalid_deletion_input: "Check your account details and password.",
   csrf_failed: "Your session changed. Please sign in again.",
 };
 function message(error: unknown) {
-  if (error instanceof ApiError) return explanations[error.code] ?? error.message;
+  if (error instanceof ApiError) return error.status === 429 ? explanations.rate_limited :
+    explanations[error.code] ?? (error.status === 422 ? "Check the information you entered." : "Could not complete this request. Please try again.");
   return "Could not connect to My Way. Please try again.";
 }
 function initialLink(): { screen: Screen; token: string } {
-  const match = /^#(verify-email|reset-password)\/([A-Za-z0-9_-]{32,128})$/.exec(window.location.hash);
-  if (!match) return { screen: "login", token: "" };
-  history.replaceState(null, "", window.location.pathname + window.location.search);
-  return { screen: match[1] as Screen, token: match[2] };
+  const match = /^#(verify-email|reset-password)(?:\/(.*))?$/.exec(location.hash);
+  const closed = /^#\/?register\/?$/.test(location.hash) || /^\/register\/?$/.test(location.pathname);
+  if (!match && !closed) return { screen: "login", token: "" };
+  history.replaceState(null, "", closed ? "/" : location.pathname);
+  return match ? { screen: match[1] as Screen, token: match[2] ?? "" } : { screen: "register", token: "" };
 }
 let channel: BroadcastChannel | null = null;
 function notifyOtherTabs() { channel?.postMessage("session-changed"); }
 
 export function AuthGate({ children }: { children: (user: User, generation: number) => ReactNode }) {
-  const [link] = useState(initialLink);
-  const [screen, setScreen] = useState<Screen>(link.screen);
-  const [token, setToken] = useState(link.token);
-  const linkPending = useRef(Boolean(link.token));
+  const [link, setLink] = useState(initialLink);
+  const { screen, token } = link;
+  const linkPending = useRef(screen !== "login");
   const [user, setUser] = useState<User | null>(null);
   const userRef = useRef<User | null>(null);
   const [checking, setChecking] = useState(true);
@@ -62,7 +69,12 @@ export function AuthGate({ children }: { children: (user: User, generation: numb
   const [confirmDeletion, setConfirmDeletion] = useState(false);
   const [pendingDeletion, setPendingDeletion] = useState<PendingDeletion | null>(null);
   const [deletionPassword, setDeletionPassword] = useState("");
-  const [leaving, setLeaving] = useState(false);
+  const [leaving, setLeaving] = useState<"logout" | "password" | "delete" | null>(null);
+  const [lossWarning, setLossWarning] = useState(false);
+  const [progress, setProgress] = useState("");
+  const [passwordError, setPasswordError] = useState("");
+  const [replacing, setReplacing] = useState(false);
+  const previewId = useRef(0);
   const [revision, setRevision] = useState(0);
   const [planSnapshot, setPlanSnapshot] = useState<{ revision: number; plan: Entitlements | null }>();
   const [planRefresh, setPlanRefresh] = useState(0);
@@ -80,83 +92,101 @@ export function AuthGate({ children }: { children: (user: User, generation: numb
   const [restorePreview, setRestorePreview] = useState<{ file: File; counts: RestorePreview } | null>(null);
   const [restoreConfirmed, setRestoreConfirmed] = useState(false);
   const mounted = useRef(true);
-  const validating = useRef(false);
-  const [fields, setFields] = useState({ email: "", password: "", display_name: "", current_password: "" });
+  const validating = useRef<number | null>(null);
+  const [fields, setFields] = useState({ email: "", password: "", current_password: "" });
 
-  const preCsrf = useCallback(async () => {
+  async function preCsrf() {
     const value = await authRequest<{ csrf_token: string }>("/csrf");
     setCsrf(value.csrf_token);
-  }, []);
-  const closeWorkspace = useCallback((reason = "") => {
+  }
+  const closeWorkspace = useCallback((reason = "", preserve = true) => {
     // Snapshot captures the old scope before invalidating requests and unmounting.
-    void workspaceExit()?.preserve().catch(() => {});
+    if (preserve) void workspaceExit()?.preserve().catch(() => {});
     userRef.current = null;
     setIdentity(null, null);
-    setUser(null); setAccountOpen(false); setLeaving(false); setConfirmDeletion(false); setDeletionPassword(""); setRevision(v => v+1);
+    setUser(null); setAccountOpen(false); setLeaving(null); setConfirmDeletion(false); setDeletionPassword(""); setRevision(v => v+1);
     setRestorePreview(null); setRestoreConfirmed(false);
-    setNotice(reason); setError("");
-    setFields(value => ({ ...value, password: "", current_password: "" }));
-    void preCsrf().catch(() => {});
-  }, [preCsrf]);
+    previewId.current++;
+    setNotice(reason); setError(""); setPasswordError(""); setProgress(""); setPendingDeletion(null);
+    setLossWarning(false); setBusy(false); setConnectionError(false); setReplacing(false);
+    setFields({ email: "", password: "", current_password: "" });
+    setLink({screen:"login",token:""}); linkPending.current = false;
+  }, []);
   const validate = useCallback(async () => {
-    if (validating.current) return;
-    validating.current = true;
     const started = identityGeneration();
+    if (validating.current === started) return;
+    validating.current = started;
     try {
-      if (linkPending.current) { await preCsrf(); setConnectionError(false); return; }
+      if (linkPending.current) return;
       const session = await authRequest<Session>("/me");
       if (!mounted.current || started !== identityGeneration()) return;
       if (userRef.current?.id !== session.user.id) {
-        if (userRef.current) void workspaceExit()?.preserve().catch(() => {});
+        if (userRef.current) closeWorkspace();
+        setPendingDeletion(null); setDeletionPassword(""); setLink({screen:"login",token:""});
+        setFields({ email: "", password: "", current_password: "" }); setNotice(""); setError("");
         setIdentity(session.user.id, session.csrf_token);
         userRef.current = session.user;
         setUser(session.user); setRevision(v => v+1); setAccountOpen(false);
       } else setCsrf(session.csrf_token);
-      setConnectionError(false);
+      networkState(false);
     } catch (cause) {
       if (!mounted.current || started !== identityGeneration()) return;
       if (cause instanceof ApiError && [401, 403].includes(cause.status)) {
         if (userRef.current) closeWorkspace("Your session ended. Sign in to continue. Local recovery stays with your account.");
-        else { await preCsrf(); setConnectionError(false); }
+        else setConnectionError(false);
       } else {
-        setConnectionError(true);
+        networkState(true);
       }
     } finally {
-      validating.current = false;
+      if (validating.current === started) validating.current = null;
       if (mounted.current) setChecking(false);
     }
-  }, [closeWorkspace, preCsrf]);
+  }, [closeWorkspace]);
 
   const reloadRestoredWorkspace = useCallback(async (userId: number) => {
+    invalidateWorkspace();
     const started = identityGeneration();
     workspaceExit()?.stopRecovery();
+    setReplacing(true);
     let recoveryCleared = true;
     try {
       const scope = layoutRecoveryScope(userId);
-      if (scope) await clearWorkspaceRecovery(scope);
+      if (scope) {
+        removeActiveLayout(scope);
+        rememberPanelPreference({ open:false, graphView:"search" }, browserStorage(), scope);
+        await clearWorkspaceRecovery(scope);
+      }
     } catch {
       recoveryCleared = false;
     } finally {
-      if (started === identityGeneration()) setRevision(value => value + 1);
+      if (started === identityGeneration()) { setRevision(value => value + 1); setReplacing(false); }
     }
     return recoveryCleared;
   }, []);
 
   useEffect(() => {
     mounted.current = true;
+    onNetworkChange(setConnectionError);
     onAuthInvalid(cause => closeWorkspace(message(cause)));
     void Promise.resolve().then(() => { if (mounted.current) return validate(); });
+    // A history restore can skip normal startup. Hide the cached document before
+    // suspension and re-enter through the session gate on return.
+    const suspend = (event: PageTransitionEvent) => {
+      if (event.persisted) document.documentElement.hidden = true;
+    };
+    const resume = (event: PageTransitionEvent) => { if (event.persisted) location.reload(); };
+    window.addEventListener("pagehide", suspend);
+    window.addEventListener("pageshow", resume);
     const focus = () => { if (document.visibilityState === "visible") void validate(); };
     window.addEventListener("focus", focus);
     document.addEventListener("visibilitychange", focus);
     const heartbeat = window.setInterval(focus, 60000);
     const hashLink = () => {
       const incoming = initialLink();
-      if (!incoming.token) return;
-      linkPending.current = true;
+      if (incoming.screen === "login") return;
       setPendingDeletion(null);
       closeWorkspace();
-      setScreen(incoming.screen); setToken(incoming.token); setChecking(false); setConnectionError(false);
+      linkPending.current = true; setLink(incoming); setChecking(false); setConnectionError(false);
     };
     window.addEventListener("hashchange", hashLink);
     if (typeof BroadcastChannel !== "undefined") {
@@ -164,6 +194,9 @@ export function AuthGate({ children }: { children: (user: User, generation: numb
       channel.onmessage = event => {
         if (event.data?.type === "workspace-restored") {
           if (userRef.current?.id === event.data.userId) {
+            previewId.current++;
+            setAccountOpen(false); setBusy(false); setProgress(""); setLeaving(null); setConfirmDeletion(false);
+            setFields({ email: "", password: "", current_password: "" }); setDeletionPassword("");
             setRestorePreview(null);
             setRestoreConfirmed(false);
             void reloadRestoredWorkspace(event.data.userId);
@@ -171,12 +204,15 @@ export function AuthGate({ children }: { children: (user: User, generation: numb
           return;
         }
         // Stop the old workspace immediately; only /me establishes the next identity.
-        if (userRef.current) closeWorkspace("Session changed in another tab.");
+        if (linkPending.current) return;
+        closeWorkspace("Session changed in another tab.");
         void validate();
       };
     }
     return () => {
-      mounted.current = false; onAuthInvalid(null);
+      mounted.current = false; onAuthInvalid(null); onNetworkChange(null);
+      window.removeEventListener("pagehide", suspend);
+      window.removeEventListener("pageshow", resume);
       window.removeEventListener("focus", focus);
       document.removeEventListener("visibilitychange", focus);
       window.removeEventListener("hashchange", hashLink);
@@ -188,8 +224,8 @@ export function AuthGate({ children }: { children: (user: User, generation: numb
     const leave = workspaceExit()?.leaveEditor;
     if (!leave) return true;
     return new Promise<boolean>(resolve => leave(() => resolve(true), () => {
-      setAccountOpen(false);
-      setLeaving(false);
+      setAccountOpen(false); setPasswordError("");
+      setLeaving(null);
       setConfirmDeletion(false);
       setRestorePreview(null);
       setRestoreConfirmed(false);
@@ -199,110 +235,131 @@ export function AuthGate({ children }: { children: (user: User, generation: numb
     }));
   }
 
+  function navigate(next: Screen) {
+    linkPending.current = false; setLink({screen:next,token:""}); setError(""); setNotice("");
+    setFields(v => ({ ...v, password: "", current_password: "" }));
+  }
+
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (user && !await canLeaveEditor()) return;
+    if (busy) return;
+    if ((user || screen === "reset-password" || screen === "verify-email") && !validNewPassword(fields.password)) {
+      if (user) setPasswordError("Use 15 to 128 characters.");
+      else setError("Use 15 to 128 characters.");
+      return;
+    }
+    if (user) { setPasswordError(""); await requestExit("password"); return; }
+    const started = identityGeneration();
     setBusy(true); setError(""); setNotice("");
     try {
-      // Public actions use fresh pre-auth token; authenticated password change uses session token.
-      if (!user) await preCsrf();
-      if (user) {
-        await authRequest("/password/change", { current_password: fields.current_password, password: fields.password });
-        closeWorkspace("Password changed. Sign in again."); notifyOtherTabs();
-      } else if (screen === "login") {
+      await preCsrf();
+      if (started !== identityGeneration()) return;
+      if (screen === "login") {
         const session = await authRequest<Session>("/login", { email: fields.email, password: fields.password });
         setIdentity(session.user.id, session.csrf_token);
         userRef.current = session.user; setUser(session.user); setRevision(v => v+1);
         setConnectionError(false); notifyOtherTabs();
-      } else if (screen === "register") {
-        await authRequest("/register", { email: fields.email, password: fields.password, display_name: fields.display_name });
-        setScreen("resend"); setNotice("If eligible, a verification email will arrive. Open it and confirm your password to activate your account.");
       } else if (screen === "forgot" || screen === "resend") {
         await authRequest(screen === "forgot" ? "/password/forgot" : "/email/resend", { email: fields.email });
-        setNotice("If this address is eligible, an email will arrive shortly. Check your inbox and spam folder.");
-      } else {
+        setNotice("If eligible, you’ll receive a link."); return;
+      } else if (screen === "verify-email" || screen === "reset-password") {
         await authRequest(screen === "verify-email" ? "/email/verify" : "/password/reset", { token, password: fields.password });
-        linkPending.current = false; setToken(""); setScreen("login");
-        setNotice("Your password is set. Sign in to continue."); notifyOtherTabs();
+        navigate("login"); setNotice("Your password is set. Sign in to continue."); notifyOtherTabs();
       }
-      setFields(value => ({ ...value, password: "", current_password: "" }));
+      setFields({ email: "", password: "", current_password: "" });
     } catch (cause) {
+      if (started !== identityGeneration()) return;
       if (screen === "login" && cause instanceof ApiError && cause.code === "account_pending_deletion") {
         setPendingDeletion(cause.detail as PendingDeletion);
         setFields(value => ({ ...value, password: "" }));
       } else setError(message(cause));
-    }
-    finally { setBusy(false); }
+    } finally { setBusy(false); }
   }
-  async function logout(save: boolean) {
+
+  type Exit = NonNullable<typeof leaving>;
+  async function requestExit(action: Exit) {
+    const started = identityGeneration();
+    if (busy || !await canLeaveEditor() || started !== identityGeneration()) return;
+    setError(""); setNotice(""); setLossWarning(false);
+    if (workspaceExit()?.dirty && workspaceExit()?.busy) {
+      setError("Finish your current workspace operation first."); return;
+    }
+    if (workspaceExit()?.dirty) setLeaving(action);
+    else await finishExit(action, false);
+  }
+
+  async function finishExit(action: Exit, save: boolean) {
+    if (busy) return;
+    const started = identityGeneration();
     setBusy(true); setError("");
     try {
       const workspace = workspaceExit();
-      if (save && workspace && !await workspace.save()) { setError("Could not save. Finish the current operation or try again."); return; }
-      await workspace?.preserve().catch(() => {});
-      await authRequest("/logout", {});
-      closeWorkspace("Signed out. Local recovery stays with your account."); notifyOtherTabs();
+      if (save && (!workspace || !await workspace.save())) {
+        if (started === identityGeneration()) setError("Could not save. Your changes are still here. Try again or cancel.");
+        return;
+      }
+      if (!save && workspace?.dirty && !lossWarning) {
+        try { await workspace.preserve(); }
+        catch { if (started === identityGeneration()) setLossWarning(true); return; }
+      }
+      if (started !== identityGeneration()) return;
+      if (action === "password") {
+        await authRequest("/password/change", { current_password: fields.current_password, password: fields.password });
+        closeWorkspace("Password changed. Sign in again.", false);
+      } else if (action === "delete") {
+        await authRequest("/account/deletion", { current_password: deletionPassword });
+        closeWorkspace("Account scheduled for deletion. Sign in within 30 days to cancel.", false);
+      } else {
+        await authRequest("/logout", {});
+        closeWorkspace("Signed out.", false);
+      }
+      notifyOtherTabs();
     } catch (cause) {
-      if (cause instanceof ApiError && cause.status === 401) { closeWorkspace(); notifyOtherTabs(); }
+      if (started !== identityGeneration()) return;
+      setLeaving(null); setLossWarning(false);
+      if (action === "password") setPasswordError(message(cause));
       else setError(message(cause));
     } finally { setBusy(false); }
   }
-  const field = (name: keyof typeof fields, label: string, type = "text") => <label>{label}
-    <input name={name} type={type} value={fields[name]} required maxLength={name === "display_name" ? 255 : name === "email" ? 320 : 128}
-      minLength={name === "password" && (user || screen !== "login") ? 15 : undefined}
-      autoComplete={name === "email" ? "email" : name === "display_name" ? "name" : name === "current_password" || screen === "login" ? "current-password" : "new-password"}
-      onChange={event => setFields({ ...fields, [name]: event.target.value })} /></label>;
+
   const alerts = <>{error && <p role="alert" className="error">{error}</p>}{notice && <p role="status">{notice}</p>}</>;
-  const title = user ? "Account" : ({ login: "Welcome to My Way", register: "Create your account", forgot: "Reset your password", resend: "Verify your email", "verify-email": "Confirm your email and password", "reset-password": "Choose a new password" })[screen];
+  const title = { login: "Sign in", register: "Registration is closed", forgot: "Reset your password", resend: "Resend verification",
+    "verify-email": "Verify email and set password", "reset-password": "Set password" }[screen];
+  const setup = screen === "verify-email" || screen === "reset-password";
+  const invalidLink = setup && !/^[A-Za-z0-9_-]{32,128}$/.test(token);
   const form = <form onSubmit={event => void submit(event)}>
     <h1>{title}</h1>
-    {user && <p>{user.display_name}<br />{user.email}</p>}
-    {alerts}
-    <fieldset disabled={busy}>
-      {user ? <>{field("current_password", "Current password", "password")}{field("password", "New password (15–128 characters)", "password")}</> : <>
-        {screen === "register" && field("display_name", "Name")}
-        {!["verify-email", "reset-password"].includes(screen) && field("email", "Email", "email")}
-        {["register", "login", "verify-email", "reset-password"].includes(screen) && field("password", screen === "login" ? "Password" : "Password (15–128 characters)", "password")}
-      </>}
-      <button type="submit">{busy ? "Please wait…" : user ? "Change password and sign out" : screen === "login" ? "Sign in" : screen === "register" ? "Create account" : screen === "verify-email" ? "Verify email and set password" : screen === "reset-password" ? "Set password" : "Send email"}</button>
-    </fieldset>
-    {!user && <nav aria-label="Account options">{([ ["login", "Sign in"], ["register", "Create account"], ["forgot", "Forgot password?"], ["resend", "Resend verification"] ] as [Screen,string][]).filter(([value]) => value !== screen).map(([value,label]) => <button type="button" disabled={busy} key={value} onClick={() => { linkPending.current = false; setToken(""); setScreen(value); setError(""); setNotice(""); setFields(v => ({ ...v, password: "" })); }}>{label}</button>)}</nav>}
+    {(screen === "login" || screen === "register") && <p>Private beta. Registration is closed. Accounts are set up manually.</p>}
+    {invalidLink && <p className="error" role="alert">{explanations.invalid_or_expired_token}</p>}
+    {!invalidLink && screen !== "register" && <fieldset disabled={busy}>
+      {!setup && <label>Email<input name="email" type="email" autoComplete="username" required maxLength={320}
+        value={fields.email} onChange={e=>setFields({...fields,email:e.target.value})}/></label>}
+      {(setup || screen === "login") && <label>{setup ? "New password (15–128 characters)" : "Password"}
+        <input name="password" type="password" required autoComplete={setup ? "new-password" : "current-password"}
+          value={fields.password} onChange={e=>setFields({...fields,password:e.target.value})}/></label>}
+      {alerts}
+      <button type="submit">{busy ? "Please wait…" : setup || screen === "login" ? title : "Send email"}</button>
+    </fieldset>}
+    <nav aria-label="Account options">
+      {(screen === "login" || screen === "reset-password") && <button type="button" disabled={busy} onClick={()=>navigate("forgot")}>Forgot password?</button>}
+      {(screen === "login" || screen === "verify-email") && <button type="button" disabled={busy} onClick={()=>navigate("resend")}>Resend verification</button>}
+      {screen !== "login" && <button type="button" disabled={busy} onClick={()=>navigate("login")}>Back to sign in</button>}
+    </nav>
   </form>;
-
-  async function deleteAccount(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!await canLeaveEditor()) return;
-    setBusy(true); setError("");
-    const email = user?.email ?? "";
-    const started = identityGeneration();
-    try {
-      const result = await authRequest<{ deletion_due_at: string }>("/account/deletion", {
-        current_password: deletionPassword,
-      });
-      if (started !== identityGeneration()) return;
-      closeWorkspace();
-      setFields(value => ({ ...value, email }));
-      setPendingDeletion({ deletion_due_at: result.deletion_due_at, can_cancel: true });
-      notifyOtherTabs();
-    } catch (cause) {
-      if (started === identityGeneration()) {
-        if (cause instanceof ApiError && [401, 403].includes(cause.status)) void validate();
-        setError(message(cause));
-      }
-    } finally {
-      setDeletionPassword(""); setBusy(false);
-    }
-  }
 
   async function cancelDeletion(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (busy) return;
+    const started = identityGeneration();
     setBusy(true); setError("");
     try {
       await preCsrf();
+      if (started !== identityGeneration()) return;
       await authRequest("/account/deletion/cancel", { email: fields.email, password: deletionPassword });
       setPendingDeletion(null);
       setNotice("Deletion canceled. Sign in to open your workspace.");
     } catch (cause) {
+      if (started !== identityGeneration()) return;
       if (cause instanceof ApiError && cause.code === "deletion_window_closed") {
         setPendingDeletion(value => value && { ...value, can_cancel: false });
       }
@@ -313,7 +370,7 @@ export function AuthGate({ children }: { children: (user: User, generation: numb
   }
 
   const deletionPasswordField = <label>Current password
-    <input type="password" autoComplete="current-password" required maxLength={128}
+    <input type="password" autoComplete="current-password" required
       value={deletionPassword} onChange={event => setDeletionPassword(event.target.value)} />
   </label>;
   const pendingForm = pendingDeletion && <div>
@@ -330,11 +387,12 @@ export function AuthGate({ children }: { children: (user: User, generation: numb
       </fieldset>
     </form>}
     <button type="button" disabled={busy} onClick={() => {
-      setPendingDeletion(null); setDeletionPassword(""); setError("");
+      setPendingDeletion(null); setDeletionPassword(""); setError(""); setFields({ email:"", password:"", current_password:"" });
     }}>Back to sign in</button>
   </div>;
 
   async function exportData() {
+    if (busy) return;
     const started = identityGeneration();
     setBusy(true);
     setError("");
@@ -358,30 +416,31 @@ export function AuthGate({ children }: { children: (user: User, generation: numb
     const started = identityGeneration();
     setBusy(true);
     setError("");
-    setNotice("");
+    setNotice(""); setProgress("Importing…");
     try {
       const workspace = workspaceExit();
       if (workspace?.busy) {
         setError("Finish your current workspace edits before importing.");
         return;
       }
-      if (!await canLeaveEditor()) return;
+      if (workspace?.dirty) { setError("Save or discard layout changes before importing."); return; }
+      if (!await canLeaveEditor() || started !== identityGeneration()) return;
       const result = await importDataFile(file);
       if (started !== identityGeneration()) return;
-      if (result.nodes || result.edges || result.layouts) {
-        await workspace?.preserve().catch(() => {});
-        if (started !== identityGeneration()) return;
-        setRevision(value => value + 1);
-      }
       importForm.reset();
-      setNotice(`Import complete. Nodes: ${result.nodes}, edges: ${result.edges}, layouts: ${result.layouts}.`);
+      setNotice(`Import complete. Items: ${result.nodes}, connections: ${result.edges}, layouts: ${result.layouts}.`);
+      if (user) {
+        channel?.postMessage({ type: "workspace-restored", userId: user.id });
+        const cleared = await reloadRestoredWorkspace(user.id);
+        if (!cleared && userRef.current === user) setError("Import complete. Local recovery could not be cleared.");
+      }
     } catch (cause) {
       if (started === identityGeneration()) {
         if (cause instanceof ApiError && cause.code === "plan_limit_exceeded") refreshPlan();
         setError(importErrorMessage(cause));
       }
     } finally {
-      setBusy(false);
+      setBusy(false); setProgress("");
     }
   }
 
@@ -391,21 +450,23 @@ export function AuthGate({ children }: { children: (user: User, generation: numb
     const file = new FormData(event.currentTarget).get("restoreFile");
     if (!(file instanceof File) || !file.name) return;
     const started = identityGeneration();
-    setBusy(true); setError(""); setNotice(""); setRestoreConfirmed(false);
+    const id = ++previewId.current;
+    setProgress("Checking file…"); setBusy(true); setError(""); setNotice(""); setRestoreConfirmed(false);
     try {
       const counts = await previewRestore(file);
-      if (started === identityGeneration()) { setRestorePreview({ file, counts }); setAccountSection("data"); }
+      if (id === previewId.current && started === identityGeneration()) { setRestorePreview({ file, counts }); setAccountSection("data"); }
     } catch (cause) {
-      if (started === identityGeneration()) setError(importErrorMessage(cause, "preview"));
+      if (id === previewId.current && started === identityGeneration()) setError(importErrorMessage(cause, "preview"));
     } finally {
-      setBusy(false);
+      setBusy(false); setProgress("");
     }
   }
 
   async function confirmRestore(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!user || busy || !restorePreview?.counts.eligibility.allowed || !restoreConfirmed) return;
-    if (!await canLeaveEditor()) return;
+    const id = previewId.current;
+    if (!await canLeaveEditor() || id !== previewId.current) return;
     if (workspaceExit()?.busy) {
       setError("Finish your current workspace edits before restoring.");
       return;
@@ -413,38 +474,67 @@ export function AuthGate({ children }: { children: (user: User, generation: numb
     const started = identityGeneration();
     setBusy(true); setError(""); setNotice("");
     try {
+      setProgress("Replacing…");
       await restoreWorkspace(restorePreview.file);
       channel?.postMessage({ type: "workspace-restored", userId: user.id });
       if (started !== identityGeneration()) return;
       const recoveryCleared = await reloadRestoredWorkspace(user.id);
-      if (started !== identityGeneration()) return;
+      if (userRef.current !== user) return;
       setRestorePreview(null); setRestoreConfirmed(false);
-      setNotice("Workspace restored.");
-      if (!recoveryCleared) setError("The workspace was replaced. This browser could not clear local recovery.");
+      if (recoveryCleared) setNotice("Workspace restored.");
+      else setError("The workspace was replaced. This browser could not clear local recovery.");
     } catch (cause) {
       if (started === identityGeneration()) {
         setRestoreConfirmed(false);
+        if (!(cause instanceof ApiError) || cause.status >= 500) clearFile();
         if (cause instanceof ApiError && cause.code === "plan_limit_exceeded") refreshPlan();
         setError(importErrorMessage(cause, "restore"));
       }
     } finally {
-      setBusy(false);
+      setBusy(false); setProgress("");
     }
   }
 
-  if (checking) return <ApplicationShell bar={<strong>My Way</strong>}><p className="auth-status" role="status">Checking your session…</p></ApplicationShell>;
-  if (user && !token) return <AccountContext.Provider value={{ openAccount: () => { refreshPlan(); setAccountSection("profile"); setAccountOpen(true); setError(""); setNotice(""); } }}>
+  function clearFile() {
+    previewId.current++;
+    setRestorePreview(null); setRestoreConfirmed(false); setError(""); setNotice("");
+  }
+  function closeSettings() {
+    clearFile(); setPasswordError(""); setAccountOpen(false); setLeaving(null); setLossWarning(false);
+    setConfirmDeletion(false); setDeletionPassword(""); setFields({ email:"", password:"", current_password:"" });
+  }
+  function back() {
+    if (busy) return;
+    setError(""); setNotice("");
+    if (leaving) { setLeaving(null); setLossWarning(false); }
+    else if (restorePreview) clearFile();
+    else if (confirmDeletion) { setConfirmDeletion(false); setDeletionPassword(""); }
+    else closeSettings();
+  }
+
+  if (checking || replacing) return <main className="gate"><p role="status">{checking ? "Checking session…" : "Loading workspace…"}</p></main>;
+  if (user) return <AccountContext.Provider value={{ openAccount: () => { refreshPlan(); setAccountSection("profile"); setAccountOpen(true); setError(""); setNotice(""); } }}>
     {connectionError && <div className="connection-banner" role="status">Connection interrupted. Your workspace is still open. <button onClick={() => void validate()}>Retry</button></div>}
     <EntitlementContext.Provider value={{ plan, refresh: refreshPlan }}>
     {children(user, revision)}
-    {accountOpen && <AccountDialog busy={busy} labelledBy="account-dialog-title" onClose={() => { setAccountOpen(false); setLeaving(false); setConfirmDeletion(false); setDeletionPassword(""); setRestorePreview(null); setRestoreConfirmed(false); setFields(v => ({ ...v, password: "", current_password: "" })); }}>
-      {restorePreview ? <>
+    {accountOpen && <AccountDialog busy={busy} labelledBy="account-dialog-title" onClose={back}>
+      {leaving ? <>
+        <h1 id="account-dialog-title">Save your layout before signing out?</h1>
+        <p>{leaving === "password" ? "Changing your password signs you out everywhere." : leaving === "delete" ? "Scheduling deletion locks your workspace." : "Only layout changes will be saved."}</p>
+        {lossWarning ? <p role="alert" className="error">Local recovery is unavailable. Leaving now will lose your unsaved changes.</p>
+          : <p>If you leave without saving, a recovery copy stays with this account on this device.</p>}
+        {alerts}
+        <button className="primary" disabled={busy} onClick={() => void finishExit(leaving,true)}>Save and sign out</button>
+        <button disabled={busy} onClick={() => void finishExit(leaving,false)}>{lossWarning ? "Leave and lose changes" : "Leave without saving"}</button>
+        <button disabled={busy} onClick={back}>Cancel</button>
+      </> : restorePreview ? <>
         <h1 id="account-dialog-title">Replace your workspace?</h1>
-        <p role="alert">Restoring this file will permanently delete and replace your current workspace, including unsaved layout changes.</p>
+        <p role="alert">All current workspace data and unsaved layout changes will be lost. This cannot be undone.</p>
         <p>{restorePreview.file.name}</p>
+        <button type="button" disabled={busy} onClick={clearFile}>Choose another file</button>
         <ul>
-          <li>Nodes: {restorePreview.counts.nodes}</li>
-          <li>Edges: {restorePreview.counts.edges}</li>
+          <li>Items: {restorePreview.counts.nodes}</li>
+          <li>Connections: {restorePreview.counts.edges}</li>
           <li>Layouts: {restorePreview.counts.layouts}</li>
           <li>Positions: {restorePreview.counts.positions}</li>
           <li>Annotations: {restorePreview.counts.annotations}</li>
@@ -454,34 +544,39 @@ export function AuthGate({ children }: { children: (user: User, generation: numb
             <li key={index}>{formatPlanViolation(violation, true)}</li>)}
         </ul>}
         {alerts}
-        <button type="button" disabled={busy} onClick={() => void exportData()}>Download current workspace (JSON)</button>
+        <button type="button" disabled={busy} onClick={() => void exportData()}>
+          {error.startsWith("Could not download") ? "Retry download" : "Download current workspace (JSON)"}
+        </button>
         <form onSubmit={event => void confirmRestore(event)}>
           <fieldset disabled={busy}>
             <label className="restore-confirmation"><input type="checkbox" required checked={restoreConfirmed} disabled={!restorePreview.counts.eligibility.allowed}
               onChange={event => setRestoreConfirmed(event.target.checked)} />
-              I understand that my current workspace will be permanently replaced.
+              I agree to replace my entire workspace.
             </label>
-            <button className="restore-submit" type="submit" disabled={!restoreConfirmed || !restorePreview.counts.eligibility.allowed}>Replace workspace</button>
-            <button type="button" onClick={() => { setRestorePreview(null); setRestoreConfirmed(false); setAccountSection("data"); setError(""); }}>Cancel</button>
+            <button className="restore-submit" type="submit" disabled={!restoreConfirmed || !restorePreview.counts.eligibility.allowed}>{progress || "Replace workspace"}</button>
+            <button type="button" onClick={back}>Cancel</button>
           </fieldset>
         </form>
-      </> : confirmDeletion ? <form onSubmit={event => void deleteAccount(event)}>
+      </> : confirmDeletion ? <form onSubmit={event => { event.preventDefault(); void requestExit("delete"); }}>
         <h1 id="account-dialog-title">Delete your account?</h1>
         <p>Every session will be signed out and your workspace will be locked. You have 30 days to cancel before your account and workspace data can be permanently deleted.</p>
         {alerts}
         <fieldset disabled={busy}>
           {deletionPasswordField}
-          <button type="submit">Schedule account deletion</button>
-          <button type="button" onClick={() => { setConfirmDeletion(false); setDeletionPassword(""); setAccountSection("danger"); setError(""); }}>Back to account</button>
+          <button className="restore-submit" type="submit">Schedule account deletion</button>
+          <button type="button" onClick={back}>Cancel</button>
         </fieldset>
-      </form> : leaving ? <><h1 id="account-dialog-title">Sign out?</h1><p>Your unsaved layout can stay in local recovery for this account.</p>{alerts}
-        <button disabled={busy || workspaceExit()?.busy} onClick={() => void logout(true)}>Save and sign out</button>
-        <button disabled={busy} onClick={() => void logout(false)}>Leave without saving</button>
-        <button disabled={busy} onClick={() => { setLeaving(false); setAccountSection("profile"); }}>Cancel</button></> : <AccountSettings
+      </form> : <AccountSettings
+          passwordError={passwordError}
+          progress={progress}
+          onFileChange={clearFile}
           displayName={user.display_name}
           email={user.email}
           section={accountSection}
-          onSectionChange={setAccountSection}
+          onSectionChange={section => {
+            setAccountSection(section); setNotice(""); setError(""); setPasswordError("");
+            setFields(v => ({ ...v, password:"", current_password:"" }));
+          }}
           currentPassword={fields.current_password}
           newPassword={fields.password}
           onCurrentPasswordChange={value => setFields(fields => ({ ...fields, current_password: value }))}
@@ -497,13 +592,18 @@ export function AuthGate({ children }: { children: (user: User, generation: numb
             setAccountSection("danger"); setConfirmDeletion(true); setError(""); setNotice("");
             setFields(value => ({ ...value, password: "", current_password: "" }));
           }}
-          onSignOut={async () => { if (!await canLeaveEditor()) return; if (workspaceExit()?.dirty) setLeaving(true); else void logout(false); }}
-          onBackToWorkspace={() => { setAccountOpen(false); setFields(v => ({ ...v, password: "", current_password: "" })); }}
+          onSignOut={() => void requestExit("logout")}
+          onBackToWorkspace={closeSettings}
         />}
     </AccountDialog>}
     </EntitlementContext.Provider>
   </AccountContext.Provider>;
-  return <ApplicationShell bar={<strong>My Way</strong>}><section className="auth-card">
+  return <main className="gate"><section className="auth-card">
+    <img src={logo} alt="My Way" />
+    {screen === "login" && !pendingForm && !connectionError && <header>
+      <h2>Your life, piece by piece.</h2>
+      <p>A private space to map the people, places and moments in your life and see how they connect.</p>
+    </header>}
     {connectionError ? <><h1>Cannot connect to My Way</h1><button onClick={() => void validate()}>Try again</button></> : pendingForm ?? form}
-  </section></ApplicationShell>;
+  </section></main>;
 }

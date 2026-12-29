@@ -49,5 +49,6 @@ export function importErrorMessage(error: unknown, operation = "import"): string
     if (error.status === 422) return `Invalid My Way export. ${error.message}`;
     if (error.status === 413) return "Choose a JSON file no larger than 64 MiB.";
   }
-  return `Could not confirm the ${operation}. Check your workspace before trying again.`;
+  return operation === "preview" ? "Could not check this file. Please try again."
+    : "We couldn’t confirm the result. Check your workspace before trying again.";
 }

@@ -153,7 +153,7 @@ test("Plan and Usage renders Free, early tester, finite Pro and unavailable", as
   const common = { starts_at: null, expires_at: null, usage: { nodes: 42, layouts: 2 } };
   const proLimits = { nodes: null, annotations_per_layout: null, layouts: 15 };
   const cases = [
-    [{ ...common, plan: "free", source: "default", limits: { nodes: 300, annotations_per_layout: 15, layouts: 3 } }, /Nodes:.*42.*of.*300/],
+    [{ ...common, plan: "free", source: "default", limits: { nodes: 300, annotations_per_layout: 15, layouts: 3 } }, /Items:.*42.*of.*300/],
     [{ ...common, plan: "pro", source: "early_tester", limits: proLimits }, /Early tester access/],
     [{ ...common, plan: "pro", source: "manual", limits: proLimits, expires_at: "2027-12-31T23:59:59Z" }, /Access ends/],
     [null, /Plan information is temporarily unavailable/],
