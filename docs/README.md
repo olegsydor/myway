@@ -19,7 +19,9 @@
 
 28.12.2026 Product Owner прийняв і закрив CP6 разом з Amendment №01. [Layout та впорядкування](product/layout-arrangement.md) · [ТЗ CP6](stages/stage-26/cp6-layout-arrangement-assignment.md) · [Edge Alignment](stages/stage-26/cp6-amendment-01.md) · [Фінальний звіт CP6](stages/stage-26/cp6-layout-arrangement-report.md).
 
-29.12.2026 Product Owner остаточно прийняв CP7 · Annotations. [Продуктові правила](product/annotations.md) · [Фінальний звіт, демо й передача CP9–CP10](stages/stage-26/cp7-annotations-report.md). CP7 закрито локально. Stage 26 триває.
+29.12.2026 Product Owner остаточно прийняв CP7 · Annotations. [Продуктові правила](product/annotations.md) · [Фінальний звіт, демо й передача CP9–CP10](stages/stage-26/cp7-annotations-report.md). CP7 закрито локально.
+
+29.12.2026 Олег особисто перевірив і прийняв CP8 · Authentication, Profile & Account Settings. [Продуктові правила](product/authentication-account.md) · [ТЗ CP8](stages/stage-26/cp8-authentication-account-assignment.md) · [Фінальний звіт](stages/stage-26/cp8-authentication-account-report.md) · [Беклог на розгляд CP10](stages/stage-26/stage-26-cp10-backlog-addendum.md). CP8 закрито локально. Stage 26 триває. CP9 не розпочато.
 
 ## Stage 25 · Дизайн прийнято 24.12.2026
 
