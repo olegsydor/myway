@@ -39,10 +39,32 @@
 | 5 | Search, фільтри, Unconnected items, Paths, Paths to start, компактні результати й повернення фільтрів |
 | 6 | Layout, Save / Discard, recovery, Undo / Redo, Move closer, Select branch, ручні групи, Align, Distribute й Arrange |
 | 7 | Rectangle, Ellipse, Text, жести, шари, метадані, збереження й відновлення Annotations |
-| 8 | Авторизація, закрита реєстрація, перший запуск, демонстраційна карта, Account Settings, Export / Import / Restore, ізоляція профілів |
-| 9 | Help, About, Privacy, місце для відео, доступні клавіатурні команди. Повернення до форми без втрати введення |
+| 8 | Авторизація, закрита реєстрація, перший запуск, Account Settings, Export / Import / Restore, ізоляція профілів |
+| 9 | Help, About, Privacy, місце для відео, клавіатурні команди й окрема мала Demo (A16–17, H05). Повернення до форми без втрати введення |
 | 10 | Двостороння регресія проти чинного продукту і цільової специфікації, звірка 113 ID, великої карти, даних та взаємодій |
 | 11 | Незалежний візуальний і функціональний огляд, усунення блокерів, рішення Product Owner щодо приймання й окреме рішення про реліз |
+
+## CP9 · Закрито 31.12.2026
+
+Product Owner Олег остаточно прийняв CP9 на базі CP8 `cf07250c6f612cba4788f47f892f93bf78f4dfe5`, включно з Iteration 3, Oksana’s story, Getting started, About My Way, Help та Demo. Privacy з уточненим доступом адміністраторів прийнято для приватного тестування. Concept C збережено. CP10 не розпочато.
+
+[ТЗ CP9](cp9-help-about-privacy-demo-assignment.md) · [Фінальний звіт і відмінності](cp9-help-about-privacy-demo-report.md) · [Продуктові рішення](../../product/help-about-privacy-demo.md) · [Прийняті англійські тексти](../../product/help-about-privacy-demo-en.md) · [Маршрут PO](cp9-personal-test.md).
+
+H05 перенесено зі Stage 27 до CP9, A16–17 із початкового розподілу CP8 до CP9. На малій карті Оксани Help веде до історії, на порожній до першого Item. Велика карта Revision 03 залишається тестовою. H04 охоплює сценарії й місце в Learn.
+
+### Передача після CP9
+
+Ці пункти доповнюють усі попередні залежності, зауваження й [беклог після CP8](stage-26-cp10-backlog-addendum.md). Ці питання не реалізовували в CP9.
+
+| Коли | Питання |
+|---|---|
+| CP10 | Відтворити неочікуване підтвердження виходу з Add connection, зокрема на порожній карті. Звірити початкові та очищені поля, Esc, ×, Cancel і зміну інструмента. Відрізнити зміни форми від Layout unsaved. Зберегти захист справді змінених даних. |
+| CP10 | Дослідити нестабільність браузерного тесту Editor на 1280×720 під час очікування повідомлення про порожній ключ Details. |
+| CP10 | Повна регресія 113 сценаріїв із двосторонньою матрицею ID та доказами. |
+| Після CP10 | Створити навчальні відео за сценаріями H04. |
+| Backlog | All paths між двома Items окремо від Find path та Paths to start. |
+| Backlog | Sign out of all other devices разом з Auto-lock. Зберегти поточну сесію, узгодити відкриті вкладки, офлайн, пробудження й незбережені зміни. |
+| До публічного запуску | Перевірити юридичну достатність Privacy. |
 
 ## Статус після CP8
 
@@ -54,7 +76,7 @@
 
 29.12.2026 Product Owner остаточно прийняв [CP7 · Annotations](cp7-annotations-report.md) на базі CP6 `e2a008f`. Закрито локально. Окремо відзначено Move with items, копіювання й відновлення видаленої Annotation через Undo. [Прийняті правила](../../product/annotations.md) уточнюють початкове ТЗ. Залишаються шість кольорів і стандартні заголовки. Рух стрілками одразу змінює Layout без підтвердження, Esc скасовує активну серію, × залишає зміни.
 
-29.12.2026 Product Owner Олег після особистого проходження сценаріїв прийняв [CP8 · Authentication, Profile & Account Settings](cp8-authentication-account-report.md) на базі CP7 `4324524`. CP8 закрито локально. [Прийняті правила](../../product/authentication-account.md) уточнюють [ТЗ CP8](cp8-authentication-account-assignment.md) та Revision 03. Реєстрація у private beta закрита. Import into an empty account і Restore / Replace workspace залишаються окремими діями. CP9 не розпочато. Stage 26 триває. Реліз потребує окремого рішення.
+29.12.2026 Product Owner Олег після особистого проходження сценаріїв прийняв [CP8 · Authentication, Profile & Account Settings](cp8-authentication-account-report.md) на базі CP7 `4324524`. CP8 закрито локально. [Прийняті правила](../../product/authentication-account.md) уточнюють [ТЗ CP8](cp8-authentication-account-assignment.md) та Revision 03. Реєстрація у private beta закрита. Import into an empty account і Restore / Replace workspace залишаються окремими діями. Stage 26 триває. Реліз потребує окремого рішення.
 
 ### Рішення Product Owner від 27.12.2026 для CP6
 

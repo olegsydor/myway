@@ -21,7 +21,9 @@
 
 29.12.2026 Product Owner остаточно прийняв CP7 · Annotations. [Продуктові правила](product/annotations.md) · [Фінальний звіт, демо й передача CP9–CP10](stages/stage-26/cp7-annotations-report.md). CP7 закрито локально.
 
-29.12.2026 Олег особисто перевірив і прийняв CP8 · Authentication, Profile & Account Settings. [Продуктові правила](product/authentication-account.md) · [ТЗ CP8](stages/stage-26/cp8-authentication-account-assignment.md) · [Фінальний звіт](stages/stage-26/cp8-authentication-account-report.md) · [Беклог на розгляд CP10](stages/stage-26/stage-26-cp10-backlog-addendum.md). CP8 закрито локально. Stage 26 триває. CP9 не розпочато.
+29.12.2026 Олег особисто перевірив і прийняв CP8 · Authentication, Profile & Account Settings. [Продуктові правила](product/authentication-account.md) · [ТЗ CP8](stages/stage-26/cp8-authentication-account-assignment.md) · [Фінальний звіт](stages/stage-26/cp8-authentication-account-report.md) · [Беклог на розгляд CP10](stages/stage-26/stage-26-cp10-backlog-addendum.md). CP8 закрито локально. Stage 26 триває.
+
+31.12.2026 Product Owner остаточно прийняв CP9 · Help, About, Privacy & Demo. [Продуктові рішення](product/help-about-privacy-demo.md) · [Англійські тексти](product/help-about-privacy-demo-en.md) · [ТЗ](stages/stage-26/cp9-help-about-privacy-demo-assignment.md) · [Звіт, тексти та сценарії](stages/stage-26/cp9-help-about-privacy-demo-report.md) · [Особиста перевірка](stages/stage-26/cp9-personal-test.md). CP9 закрито локально. CP10 не розпочато.
 
 ## Stage 25 · Дизайн прийнято 24.12.2026
 
