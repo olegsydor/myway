@@ -1,3 +1,4 @@
+import {inDemo} from "../demo/mode.ts"
 export interface PreferenceStorage {
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;
@@ -10,6 +11,7 @@ export function activeLayoutKey(scope: string | null): string | null {
 }
 
 export function browserStorage(): PreferenceStorage | null {
+  if (inDemo) return null
   try { return window.localStorage; } catch { return null; }
 }
 

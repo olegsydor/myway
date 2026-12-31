@@ -1,3 +1,4 @@
+import {demoRoute, inDemo} from "../demo/mode.ts"
 export class ApiError extends Error {
   status: number;
   code: string;
@@ -35,6 +36,11 @@ export function setIdentity(id: number | null, token: string | null) {
 export function setCsrf(token: string) { csrf = token; }
 export function onAuthInvalid(handler: ((error: ApiError) => void) | null) { onInvalid = handler; }
 export async function request(path: string, init: RequestInit = {}, authFlow = false): Promise<Response> {
+  if (demoRoute) {
+    if (!__GUEST_DEMO__ || !inDemo) throw Error("Demo unavailable")
+    const {demoRequest} = await import("../demo/session.ts")
+    return demoRequest(path, init)
+  }
   const started = generation;
   if (interrupted && account !== null && !["GET", "HEAD"].includes(init.method ?? "GET")) {
     const session = await authRequest<{ user: { id: number }; csrf_token: string }>("/me");

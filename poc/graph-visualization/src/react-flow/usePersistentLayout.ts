@@ -1,3 +1,4 @@
+import {inDemo} from "../demo/mode.ts"
 import { ApiError } from "../auth/http.ts";
 import { useLayoutHistory } from "./useLayoutHistory.ts";
 import { layoutLimitMessage, planLimitMessage, useEntitlements } from "../auth/entitlements.ts";
@@ -300,7 +301,7 @@ useEffect(() => {
 }, [pending, ready, options.recoveryScope, setNodes]);
 
   useEffect(() => {
-    if (!dirty || phase === "loading" || phase === "load-error") return;
+    if (inDemo || !dirty || phase === "loading" || phase === "load-error") return;
     const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ""; };
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
@@ -490,7 +491,7 @@ useEffect(() => {
       if (alive.current) {
         acceptSnapshot(accepted);
         latest.current.onSwitched();
-        setNotice("New layout saved");
+        setNotice(inDemo ? "New layout saved in this tab only" : "New layout saved");
       }
     });
   }

@@ -1,3 +1,5 @@
+import {DemoLink} from "../demo/DemoControls"
+import {inDemo} from "../demo/mode.ts"
 import { alignments, arrangeSelection, moveCloser, patterns, type Arrangement } from "./arrangement";
 import { SelectionPanel } from "./SelectionPanel";
 import { Icon } from "../shell/Icon";
@@ -1484,7 +1486,7 @@ return (
           disabled:movementBlocked || !visible || group.nodeIds.size<2, run:()=>arrange(label),
         })),
       ] : []}
-      profileName={profileName} dirty={layout.dirty} moveLocked={moveLocked}
+      emptyMap={graphData.nodes.length===0} profileName={profileName} dirty={layout.dirty} moveLocked={moveLocked}
       toggleMove={() => setMoveLocked(value => !value)} paths={openPaths}
       closePanel={closePanel} showUnconnected={()=>explore({kind:"free"})}
       search={button=>explore({kind:"search"},button)} filters={visibility} filter={nav.filterFromHeader} paused={paused}
@@ -1628,8 +1630,8 @@ return (
         <h2>Start with a person, a place or a moment.</h2>
         <p>You can add connections later.</p>
         <button disabled={!commands.createNode.enabled} onClick={e=>focusForm("createNode",e.currentTarget)}>
-          <Icon name="plus"/>Add your first item
-        </button><br/>
+          <Icon name="plus"/>Add item
+        </button>{__GUEST_DEMO__ && !inDemo && <DemoLink/>}<br/>
         {["person","place","event"].map(type=><button key={type} disabled={!commands.createNode.enabled}
           onClick={e=>focusForm("createNode",e.currentTarget,type)}><Icon name={type}/>Add {type==="event"?"an":"a"} {type}</button>)}
       </div>}

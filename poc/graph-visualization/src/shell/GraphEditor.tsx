@@ -1,3 +1,4 @@
+import {inDemo} from "../demo/mode.ts"
 import { MoveCloser, type Closer } from "./MoveCloser"
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from 'react'
 import { createEdge, createNode, updateEdge, updateNode } from '../shared/api'
@@ -101,7 +102,7 @@ export function GraphEditor({ ref, session, graph, items, connections, reloadTyp
     root.current?.querySelector<HTMLElement>('.editor-error')?.focus()
   }, [error, busy])
   useEffect(()=>{
-    if (!dirty && !nestedDirty && !busy) return
+    if (inDemo || (!dirty && !nestedDirty && !busy)) return
     const warn = (e: BeforeUnloadEvent)=>{ e.preventDefault(); e.returnValue = '' }
     window.addEventListener('beforeunload', warn)
     return ()=>window.removeEventListener('beforeunload', warn)
@@ -195,7 +196,7 @@ export function GraphEditor({ ref, session, graph, items, connections, reloadTyp
             setData(next)
             if (connection) setPair(data)
             setLast(created)
-            setNotice((created ? 'Item added · ' + data.name.trim() + '. ' : '') + 'Saved across all layouts')
+            setNotice((created ? 'Item added · ' + data.name.trim() + '. ' : '') + (inDemo ? 'Saved in this tab only' : 'Saved across all layouts'))
             root.current?.querySelector('.editor-body')?.scrollTo(0,0)
           }
         } catch {
@@ -282,7 +283,7 @@ export function GraphEditor({ ref, session, graph, items, connections, reloadTyp
             change({rows:[...data.rows,{key:'',value:''}]})
             requestAnimationFrame(()=>root.current?.querySelectorAll<HTMLInputElement>('[aria-label=Key]')[data.rows.length]?.focus())
           }}>+ Add detail</button>
-          <small className="editor-scope">Changes apply to all layouts</small>
+          <small className="editor-scope">{inDemo ? 'All layouts in this tab only' : 'Changes apply to all layouts'}</small>
         </fieldset>
         {!nested && issue}
       </div>
@@ -311,7 +312,7 @@ export function GraphEditor({ ref, session, graph, items, connections, reloadTyp
         </form>
       </>}
     </dialog>
-    <HelpDialog open={!!help} returnFocus={help} onClose={()=>setHelp(null)}/>
+    <HelpDialog initial="edit" open={!!help} returnFocus={help} onClose={()=>setHelp(null)}/>
     <dialog ref={confirm} aria-labelledby="discard-title" aria-describedby="discard-message"
       onCancel={e=>{e.preventDefault(); decide(false)}}>
       <h3 id="discard-title">Discard unsaved changes?</h3>

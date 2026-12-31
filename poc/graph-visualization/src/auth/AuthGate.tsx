@@ -1,3 +1,5 @@
+import {HelpLinks} from "../shell/HelpDialog"
+import {DemoLink} from "../demo/DemoControls"
 import { EntitlementContext, fetchEntitlements, formatPlanViolation, type Entitlements } from "./entitlements.ts";
 import { downloadDataExport } from "./dataExport";
 import { importDataFile, importErrorMessage, previewRestore, restoreWorkspace, type RestorePreview } from "./dataImport";
@@ -338,7 +340,7 @@ export function AuthGate({ children }: { children: (user: User, generation: numb
         <input name="password" type="password" required autoComplete={setup ? "new-password" : "current-password"}
           value={fields.password} onChange={e=>setFields({...fields,password:e.target.value})}/></label>}
       {alerts}
-      <button type="submit">{busy ? "Please wait…" : setup || screen === "login" ? title : "Send email"}</button>
+      <div className="access-actions"><button type="submit">{busy ? "Please wait…" : setup || screen === "login" ? title : "Send email"}</button>{__GUEST_DEMO__ && screen==="login" && <DemoLink label="Try demo"/>}</div>
     </fieldset>}
     <nav aria-label="Account options">
       {(screen === "login" || screen === "reset-password") && <button type="button" disabled={busy} onClick={()=>navigate("forgot")}>Forgot password?</button>}
@@ -604,6 +606,7 @@ export function AuthGate({ children }: { children: (user: User, generation: numb
       <h2>Your life, piece by piece.</h2>
       <p>A private space to map the people, places and moments in your life and see how they connect.</p>
     </header>}
-    {connectionError ? <><h1>Cannot connect to My Way</h1><button onClick={() => void validate()}>Try again</button></> : pendingForm ?? form}
+    {connectionError ? <><h1>Cannot connect to My Way</h1><button onClick={() => void validate()}>Try again</button> {__GUEST_DEMO__ && <DemoLink label="Try demo"/>}</> : pendingForm ?? form}
+    <footer><HelpLinks/></footer>
   </section></main>;
 }

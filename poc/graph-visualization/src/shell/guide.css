@@ -1,0 +1,51 @@
+.demo-link {
+  color:#284e69; padding:10px 18px; border:1px solid #adbfbd; border-radius:24px;
+  text-decoration:none; font:500 15px "Helvetica Neue",Arial,sans-serif; display:inline-block;
+}
+.demo-link:hover { background:#e8efef; }
+.access-actions { display:flex; align-items:stretch; gap:12px; margin-top:5px; }
+.gate .access-actions button[type=submit] { flex:1; margin:0; }
+.access-actions .demo-link { display:flex; gap:9px; align-items:center; }
+.demo-actions,.demo-intro { display:flex; align-items:center; }
+.application-shell .demo-actions button:first-child { background:#e1efe7; color:#28584c; }
+.demo-intro {
+  position:absolute; left:22px; top:92px; background:#fffefa; border:1px solid #dadfd9;
+  border-radius:22px; font-size:14px; padding-left:16px; gap:4px; color:#284e69;
+}
+.application-shell .demo-options button { border:1px solid #bfcecd; margin-top:8px; }
+.demo-options p { line-height:1.55; }
+.guide-links { display:flex; gap:16px; justify-content:center; }
+.auth-card .guide-links > button { padding:8px 4px; background:none; border:0; }
+.gate footer { margin-top:9px; border-top:1px solid #d9dfdb; padding-top:7px; }
+.account-settings__footer,.guide-top,.guide-end { display:flex; align-items:center; justify-content:space-between; }
+dialog.layout-dialog.help-dialog {
+  width:min(554px,95vw); max-height:calc(100dvh - 74px); margin:auto; text-align:left;
+  border:1px solid #d1d9d6; border-radius:21px; background:#fffefa; color:#1e3543;
+  padding:0 28px; box-shadow:0 22px 68px #162a3333; font:16px/1.52 "Helvetica Neue",Arial,sans-serif;
+  overscroll-behavior:contain; scroll-padding-block:68px;
+}
+dialog.help-dialog::backdrop,dialog.demo-options::backdrop { background:#203e5133; }
+.guide-top,.guide-end { position:sticky; z-index:1; padding:12px 0; background:#fffefa; }
+.guide-top { top:0; color:#284e69; }
+.guide-end { bottom:0; margin-top:20px; border-top:1px solid #d9dfdb; }
+dialog.layout-dialog.help-dialog h2 { margin:4px 0 18px; font:normal 30px/1.15 Georgia,serif; outline:none; }
+dialog.layout-dialog.help-dialog h3 { font:500 18px Georgia,serif; margin:17px 0 5px; }
+dialog.layout-dialog.help-dialog p { margin:0 0 16px; color:#344e5b; text-wrap:pretty; }
+dialog.layout-dialog.help-dialog button {
+  display:flex; align-items:center; justify-content:flex-start; gap:12px; color:#284e69;
+  font:500 15px "Helvetica Neue",Arial,sans-serif; background:transparent; border:0;
+  border-radius:14px; padding:9px; cursor:pointer; min-height:36px;
+}
+dialog.layout-dialog.help-dialog button[data-topic] { width:100%; padding-block:6px; }
+.help-dialog [data-topic] svg:first-child { background:#e7eff0; color:#345c71; padding:5px; width:28px; height:28px; border-radius:50%; }
+.help-dialog [data-topic] svg:last-child { margin-left:auto; width:15px; }
+dialog.layout-dialog.help-dialog button:hover { background:#e8efef; }
+dialog.layout-dialog.help-dialog :is(a,button):focus-visible { outline:2px solid #366882; }
+.help-dialog small { color:#526871; }
+.help-dialog dl > div { display:grid; gap:6px; padding:9px 0; border-bottom:1px solid #d9dfdb; }
+.help-dialog dt { font-weight:600; }
+.help-dialog dd { margin:0; }
+@media(max-height:760px) {
+  .gate .auth-card fieldset { gap:10px; margin-top:10px; }
+  .gate footer { margin-top:2px; padding-top:3px; }
+}

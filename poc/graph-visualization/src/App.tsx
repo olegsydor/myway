@@ -1,3 +1,5 @@
+import {demoRoute, inDemo} from "./demo/mode"
+import {DemoContext} from "./demo/context"
 import logo from "./assets/my-way.svg"
 import { AccountButton } from "./auth/AuthContext"
 import { AuthGate } from "./auth/AuthGate"
@@ -50,12 +52,12 @@ function WorkspaceApp({ name }: { name: string }) {
     return () => controller.abort()
   }, [attempt])
 
-  if (graph) return <Suspense fallback={<ApplicationShell bar={<><img width="113" src={logo} alt="My Way" /><AccountButton /></>}><p>Loading map…</p></ApplicationShell>}>
-    <ReactFlowGraph profileName={name} graph={graph} onGraphChanged={refreshGraph} recoveryScope={layoutRecoveryScope(graph.user_id)} />
+  if (graph) return <Suspense fallback={<ApplicationShell bar={<><img width="113" src={logo} alt="My Way" />{!inDemo && <AccountButton />}</>}><p>Loading map…</p></ApplicationShell>}>
+    <ReactFlowGraph profileName={name} graph={graph} onGraphChanged={refreshGraph} recoveryScope={inDemo ? null : layoutRecoveryScope(graph.user_id)} />
   </Suspense>
 
   return (
-    <ApplicationShell bar={<><img width="113" src={logo} alt="My Way" /><AccountButton /></>}>
+    <ApplicationShell bar={<><img width="113" src={logo} alt="My Way" />{!inDemo && <AccountButton />}</>}>
       {error && <p role="alert">Couldn’t load your map. <button onClick={() => setAttempt(n => n + 1)}>Try again</button></p>}
 
       {isLoading && !graph && <p>Loading map…</p>}
@@ -68,6 +70,14 @@ function WorkspaceApp({ name }: { name: string }) {
 }
 
 function App() {
+  const [demo, setDemo] = useState({revision:0, sample:true})
+  if (demoRoute) return inDemo
+    ? <DemoContext.Provider value={{sample:demo.sample, reset:empty=>setDemo(prev=>({
+        revision:prev.revision+1, sample:!empty,
+      }))}}>
+        <WorkspaceApp name="Demo" key={demo.revision}/>
+      </DemoContext.Provider>
+    : <main className="gate"><p>Demo is unavailable. <a href="/">Back to sign in</a></p></main>
   return <AuthGate>{(user, generation) => <WorkspaceApp name={user.display_name || "Account"} key={`${user.id}:${generation}`} />}</AuthGate>
 }
 

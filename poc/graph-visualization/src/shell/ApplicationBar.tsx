@@ -1,3 +1,6 @@
+import {DemoContext} from '../demo/context'
+import {DemoControls} from '../demo/DemoControls'
+import {inDemo} from '../demo/mode'
 import { profileLabel } from '../auth/profile'
 import { typeLabel } from '../shared/graphEditor'
 import type { Filters } from '../shared/mapFilters'
@@ -18,11 +21,11 @@ import { isEditableTarget } from '../react-flow/graphShortcuts'
 import type { LayoutController } from "../react-flow/layoutMenu"
 
 export function ApplicationBar({ layout, selectionMenu, layoutName, status, layoutItems, save, commands, workspace,
-  modeLocked, menuBlocked, exportDiagnostics, replaceForm, panel, dirty, profileName,
+  modeLocked, menuBlocked, exportDiagnostics, replaceForm, panel, dirty, emptyMap, profileName,
   moveLocked, toggleMove, closePanel, paths, showUnconnected, search, dense, summary, filters, paused, filter }: {
   layout: LayoutController; selectionMenu: MenuItem[]; layoutName: string; status: string; layoutItems: MenuItem[]; save: Command; commands: ShellCommands
   workspace: AnnotationWorkspace; modeLocked: boolean; menuBlocked: boolean; replaceForm: (next: () => void) => void
-  exportDiagnostics?: () => void; dirty: boolean; profileName?: string
+  exportDiagnostics?: () => void; dirty: boolean; emptyMap: boolean; profileName?: string
   panel: ReturnType<typeof useWorkspacePanel>
   moveLocked: boolean; toggleMove: () => void; closePanel: () => void
   search: (button:HTMLElement)=>void; dense:()=>void; summary:string
@@ -31,6 +34,8 @@ export function ApplicationBar({ layout, selectionMenu, layoutName, status, layo
 }) {
   const [helpInvoker, setHelpInvoker] = useState<HTMLElement | null>(null)
   const { openAccount } = useContext(AccountContext)
+  const sample = useContext(DemoContext).sample && !emptyMap
+  const mapTopic = emptyMap ? 'start' : sample ? 'demo' : undefined
   const blocked = menuBlocked || Boolean(helpInvoker)
   const annotations = workspace.mode === 'annotation'
   const canOpen = () => !blocked && !document.querySelector('dialog[open], [role="dialog"][aria-modal="true"]')
@@ -59,7 +64,7 @@ export function ApplicationBar({ layout, selectionMenu, layoutName, status, layo
       trigger={<><Icon name="layers" /><span>{layoutName}</span>⌄</>}
       altAllowed={() => canOpen() && !isEditableTarget(document.activeElement)} />
     <div className="layout-status" role="status">
-      {dirty && !saving ? 'Layout unsaved' : status === 'Saved' ? '✓　Saved' : status}
+      {dirty && !saving ? 'Layout unsaved' : status === 'Saved' ? inDemo ? '✓ In this tab' : '✓　Saved' : status}
       {dirty && <button className="primary" disabled={!save.enabled || blocked} title="Save layout (Cmd/Ctrl+S)"
         onClick={save.run}>{layout.saveFailed ? 'Retry save' : 'Save'}</button>}
     </div>
@@ -94,13 +99,13 @@ export function ApplicationBar({ layout, selectionMenu, layoutName, status, layo
       })}
     </div>
     <i />
-    <button aria-label="Help" title="Help" disabled={blocked} onMouseDown={event=>event.preventDefault()}
-      onClick={event => setHelpInvoker(document.activeElement instanceof HTMLElement && document.activeElement.closest(".graph-editor") ? document.activeElement : event.currentTarget)}>
+    <button aria-label="Help" title="Help" disabled={menuBlocked} onMouseDown={event=>event.preventDefault()}
+      onClick={event => setHelpInvoker(document.activeElement instanceof HTMLElement && document.activeElement.closest(".graph-editor, .inspector, .react-flow-panel") ? document.activeElement : event.currentTarget)}>
       <Icon name="help" />
     </button>
-    <button className="profile" aria-label="Account" title={name} disabled={blocked || profileName === undefined} onClick={openAccount}>
+    {__GUEST_DEMO__ && inDemo ? <DemoControls blocked={blocked}/> : <button className="profile" aria-label="Account" title={name} disabled={blocked || profileName === undefined} onClick={openAccount}>
       <span>{name}　</span><b>{initials}</b>
-    </button>
+    </button>}
     <div className="dock" role="group" aria-label="Map tools" onKeyDown={e=>{
       if (!(e.target instanceof HTMLElement) || !e.target.matches("[data-create]")) return
       if (!["ArrowLeft","ArrowRight","Home","End"].includes(e.key)) return
@@ -127,6 +132,7 @@ export function ApplicationBar({ layout, selectionMenu, layoutName, status, layo
       <ApplicationMenu menus={[menus[1]!]} blocked={blocked} canOpen={canOpen} altAllowed={() => false}
         trigger={<Icon name="arrange" />} />
     </div>
-    <HelpDialog open={Boolean(helpInvoker)} returnFocus={helpInvoker} onClose={() => setHelpInvoker(null)} />
+    <HelpDialog sample={sample} initial={annotations ? 'annotate' : panel.context || (panel.open && panel.view.startsWith('create')) ? 'edit'
+      : panel.open ? 'search' : dirty ? 'layout' : mapTopic} open={Boolean(helpInvoker)} returnFocus={helpInvoker} onClose={() => setHelpInvoker(null)} />
   </>
 }

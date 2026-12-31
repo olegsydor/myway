@@ -1,3 +1,4 @@
+import {HelpLinks} from "../shell/HelpDialog"
 import { layoutLimitMessage, useEntitlements } from "./entitlements.ts";
 import { profileLabel } from "./profile.ts";
 import { workspaceExit } from "./workspaceLifecycle.ts";
@@ -203,6 +204,7 @@ export function AccountSettings(props: AccountSettingsProps) {
 
     <footer className="account-settings__footer">
       <button type="button" className="account-settings__secondary" disabled={props.busy} onClick={props.onBackToWorkspace}>Back to workspace</button>
+      <HelpLinks account/>
     </footer>
   </div>;
 }

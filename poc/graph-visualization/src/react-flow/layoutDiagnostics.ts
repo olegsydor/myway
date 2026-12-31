@@ -1,3 +1,4 @@
+import {inDemo} from "../demo/mode.ts"
 /** Bounded, opt-in diagnostics for graph layout interactions.
  * No node labels, descriptions, properties, or coordinate snapshots are collected.
  */
@@ -220,5 +221,5 @@ constructor(capacity = DEFAULT_CAPACITY) {
 
 /** Enable by adding ?layoutDebug=1 to the page URL, never by default. */
 export function layoutDiagnosticsEnabled(search: string): boolean {
-  return new URLSearchParams(search).get("layoutDebug") === "1";
+  return !inDemo && new URLSearchParams(search).get("layoutDebug") === "1";
 }

@@ -1,8 +1,10 @@
+import {inDemo} from "../demo/mode.ts"
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { initialPanelPreference, rememberPanelPreference, panelPresentation, WORKSPACE_PANEL_ID,
   type GraphPanelView, type PanelView } from './workspacePanelState.ts';
 
 function storage() {
+  if (inDemo) return null
   try { return window.localStorage; } catch { return null; }
 }
 const subscribe = (listener: () => void) => {

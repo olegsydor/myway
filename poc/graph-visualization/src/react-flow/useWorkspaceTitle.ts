@@ -1,3 +1,4 @@
+import {inDemo} from "../demo/mode.ts"
 import { useEffect } from "react";
 
 export function workspaceTitle(name: string | null, dirty: boolean, usable: boolean): string {
@@ -9,7 +10,7 @@ export function workspaceTitle(name: string | null, dirty: boolean, usable: bool
 export function useWorkspaceTitle(name: string | null, dirty: boolean, usable: boolean): void {
   useEffect(() => {
     if (typeof document === "undefined") return;
-    document.title = workspaceTitle(name, dirty, usable);
+    document.title = workspaceTitle(inDemo && name ? "Demo · " + name : name, dirty, usable);
     return () => { document.title = "My Way"; };
   }, [name, dirty, usable]);
 }
