@@ -28,8 +28,10 @@ async def test_vocabulary_is_additive_even_on_populated_database(monkeypatch):
             graph = (await client.get('/graph')).json()
             await upgrade_dictionary_fixture(engine)
             current = await dictionary()
-            assert nodes.items() <= current[0].items() and edges.items() <= current[1].items()
-            assert len(current[0]) == 9 and len(current[1]) == 24
+            assert nodes.items() <= current[0].items()
+            for code in ("met", "family", "located_in"):
+                assert edges[code] == current[1][code]
+            assert len(current[0]) == 9 and len(current[1]) == 15
             edge = graph['edges'][0]
             assert (await client.patch(f"/edges/{edge['id']}", json={
                 'edge_type_id': current[1]['connected_to']})).status_code == 200
@@ -70,7 +72,7 @@ async def test_details_portability_placement_and_ownership(monkeypatch):
                 assert (await a.get(f'/layouts/{lid}')).json()['positions'] == [
                     dict(node_id=first, x=x, y=30), dict(node_id=second, x=new_x, y=30)]
                 assert (await b.get(f'/layouts/{lid}')).status_code == 404
-            edge = (await a.post('/edges', json=dict(edge_type_id=links['works_at'],
+            edge = (await a.post('/edges', json=dict(edge_type_id=links['worked_at'],
                 source_node_id=first, target_node_id=second, properties=values))).json()['id']
             changed = {**values, 'new': '42'}
             for path, patch in [(f'/nodes/{first}', {'display_name': 'Згадка'}),
@@ -86,7 +88,7 @@ async def test_details_portability_placement_and_ownership(monkeypatch):
                 for data, field, title in [(graph, 'attributes', 'label'), (snapshot, 'properties', 'display_name')]:
                     by_name = {n[title]: n for n in data['nodes']}
                     link, = data['edges']
-                    assert link['type'] == 'works_at'
+                    assert link['type'] == 'worked_at'
                     assert link.get('source', link.get('source_node_id')) == by_name['Згадка']['id']
                     assert link.get('target', link.get('target_node_id')) == by_name['Б']['id']
                     exact(by_name['Згадка'][field], changed)
@@ -103,8 +105,8 @@ async def test_details_portability_placement_and_ownership(monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_historical_dictionary_export_and_parallel_writes(monkeypatch):
-    async with migrated_database(BEFORE_CP4) as engine:
+async def test_current_dictionary_export_and_parallel_writes(monkeypatch):
+    async with migrated_database("head") as engine:
         async with real_clients(engine, monkeypatch) as (a, b, _, delivered):
             await signup(a, 'archive@example.com', delivered)
             await signup(b, 'destination@example.com', delivered)
@@ -120,9 +122,24 @@ async def test_historical_dictionary_export_and_parallel_writes(monkeypatch):
             for link in links:
                 assert (await connect(ids[0], ids[1], link)).status_code == 201
             old = await export_snapshot(a)
-            await upgrade_dictionary_fixture(engine)
+            expected_items = "person place organization skill event project hobby story pet"
+            expected_links = ("connected_to family met introduced_me_to met_through told_me_about inspired_me "
+                              "worked_at worked_on took_part_in learned studied_at lived_in located_in led_to")
+            for rows, codes in ((types, expected_items), (links, expected_links)):
+                assert [(r["code"], r["name"]) for r in rows] == [
+                    (code, code.replace("_", " ").capitalize()) for code in codes.split()
+                ]
+            invalid = {**old, "edges": [{**old["edges"][0], "type": "knows"}]}
+            refused = await b.post("/import", json=invalid)
+            assert refused.status_code == 422 and refused.json()["detail"] == "Unknown edge type"
+            assert (await export_snapshot(b))["nodes"] == []
             assert (await b.post('/import', json=old)).status_code == 201
             imported = await export_snapshot(b)
+            assert [x["type"] for x in imported["edges"]] == [x["type"] for x in old["edges"]]
+            for route in ("/restore/preview", "/restore?confirmed=true"):
+                response = await b.post(route, json=invalid)
+                assert response.status_code == 422 and response.json()["detail"] == "Unknown edge type"
+            assert (await export_snapshot(b))["edges"] == imported["edges"]
             for link in imported['edges']:
                 response = await b.patch(f"/edges/{link['id']}", json={'description': 'Архів'})
                 assert response.status_code == 200
@@ -160,3 +177,19 @@ async def test_layout_version_serializes_writers_and_preserves_tenant_boundary(m
             assert (await a.patch(url, headers=headers, json={'name': 'Old'})).status_code == 412
             assert (await a.put(url + '/workspace', headers=headers, json=data)).status_code == 412
             assert (await a.get(url)).json() == next(r.json() for r in writes if r.status_code == 200)
+
+
+@pytest.mark.asyncio
+async def test_dictionary_rejects_unexpected_code_and_label():
+    async with migrated_database("head") as engine:
+        migrate(engine, "downgrade", "a26a02e4b901")
+        for field, value in (("code", "nonstandard"), ("name", "Unexpected")):
+            async with engine.begin() as db:
+                await db.execute(text(f"UPDATE node_types SET {field}=:value WHERE code='person'"), {"value": value})
+            with pytest.raises(AssertionError, match="Unexpected node_types"):
+                migrate(engine, "upgrade", "head")
+            async with engine.begin() as db:
+                assert await db.scalar(text("SELECT count(*) FROM edge_types")) == 24
+                assert await db.scalar(text("SELECT version_num FROM alembic_version")) == "a26a02e4b901"
+                await db.execute(text(f"UPDATE node_types SET code='person',name='Person' WHERE {field}=:value"),
+                                 {"value": value})

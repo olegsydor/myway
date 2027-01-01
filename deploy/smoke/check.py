@@ -307,19 +307,19 @@ def workspace(a, b, plan):
     b.login(ACCOUNT_B)
     kinds, _ = a.request("/api/node-types", 200)
     relationships, _ = a.request("/api/edge-types", 200)
-    person, knows = kinds[0], relationships[0]
+    person, connected_to = kinds[0], relationships[0]
     assert (person["code"], person["name"]) == ("person", "Person")
-    assert (knows["code"], knows["name"]) == ("knows", "Knows")
+    assert (connected_to["code"], connected_to["name"]) == ("connected_to", "Connected to")
     node, _ = a.request("/api/nodes", 201, data={"display_name": NODE_NAME, "node_type_id": person["id"]})
     other, _ = a.request("/api/nodes", 201, data={"display_name": "CP2 other person", "node_type_id": person["id"]})
     edge, _ = a.request("/api/edges", 201, data={
-        "source_node_id": node["id"], "target_node_id": other["id"], "edge_type_id": knows["id"],
+        "source_node_id": node["id"], "target_node_id": other["id"], "edge_type_id": connected_to["id"],
     })
     a.request(f"/api/nodes/{node['id']}", 200, method="PATCH", data={"description": "ACL update"})
     a.request(f"/api/edges/{edge['id']}", 200, method="PATCH", data={"description": "ACL update"})
     a.request(f"/api/edges/{edge['id']}", 204, method="DELETE", data={})
     a.request("/api/edges", 201, data={
-        "source_node_id": node["id"], "target_node_id": other["id"], "edge_type_id": knows["id"],
+        "source_node_id": node["id"], "target_node_id": other["id"], "edge_type_id": connected_to["id"],
     })
     spare, _ = a.request("/api/nodes", 201, data={"display_name": "Disposable third node", "node_type_id": person["id"]})
     a.request(f"/api/nodes/{spare['id']}", 204, method="DELETE", data={})
@@ -354,13 +354,13 @@ def workspace(a, b, plan):
     assert re.fullmatch(r'attachment; filename="my-way-export-\d{4}-\d{2}-\d{2}\.json"',
                         headers["Content-Disposition"])
     assert {record["type"] for record in snapshot["nodes"]} == {"person"}
-    assert {record["type"] for record in snapshot["edges"]} == {"knows"}
+    assert {record["type"] for record in snapshot["edges"]} == {"connected_to"}
     b.request("/api/import", 201, data=snapshot)
     b.request("/api/restore/preview", 200, data=snapshot)
     b.request("/api/restore?confirmed=true", 200, data=snapshot)
     restored, _ = b.request("/api/export", 200)
     assert {record["type"] for record in restored["nodes"]} == {"person"}
-    assert {record["type"] for record in restored["edges"]} == {"knows"}
+    assert {record["type"] for record in restored["edges"]} == {"connected_to"}
     invalid = json.loads(json.dumps(snapshot))
     invalid["nodes"][0]["type"] = "unsupported_acl_fixture_type"
     b.request("/api/restore?confirmed=true", 422, data=invalid)

@@ -9,9 +9,9 @@ test("graph filters follow dictionary order and only show types in the graph", (
 });
 
 test("graph filters keep a deterministic fallback while dictionaries load", () => {
-  const records = ["custom_z", "works_at", "knows", "custom_a"].map((type) => ({ type }));
-  assert.deepEqual(graphTypeOptions(records, [{ code: "knows" }, { code: "works_at" }]), [
-    "knows", "works_at", "custom_a", "custom_z",
+  const records = ["custom_z", "worked_at", "met", "custom_a"].map((type) => ({ type }));
+  assert.deepEqual(graphTypeOptions(records, [{ code: "met" }, { code: "worked_at" }]), [
+    "met", "worked_at", "custom_a", "custom_z",
   ]);
-  assert.deepEqual(graphTypeOptions(records, []), ["custom_a", "custom_z", "knows", "works_at"]);
+  assert.deepEqual(graphTypeOptions(records, []), ["custom_a", "custom_z", "met", "worked_at"]);
 });

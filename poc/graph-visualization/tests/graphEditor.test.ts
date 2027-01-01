@@ -4,11 +4,11 @@ import { draft, fields, readDetails, detailRows, matches, validateConnection, ty
 
 const attributes = { off: false, nil: null, count: 42, text: '42', flag: 'false', cities: ['Київ'], nested: { list: [false, 42] } }
 const nodes = [1,2,3].map(id => ({ id, type: 'story', label: 'Дім', description: null, attributes }))
-const edges = [1,2].map(id => ({ id, source:id, target:id+1, type:'works_on', description:null, attributes }))
+const edges = [1,2].map(id => ({ id, source:id, target:id+1, type:'worked_on', description:null, attributes }))
 const graph = { nodes, edges, user_id:1, meta:{nodes_count:3,edges_count:2} }
 for (const record of [nodes[0], edges[0]]) {
   const connection = 'source' in record
-  test((connection ? 'Connection' : 'Item') + ' PATCH preserves typed Details and historical type', () => {
+  test((connection ? 'Connection' : 'Item') + ' PATCH preserves typed Details and existing type', () => {
     const data = draft(graph, connection, record)
     if (connection) data.description = 'Нове'
     else data.name = 'Нове'
@@ -44,7 +44,7 @@ test('validate graph on create and edit by ID, allowing parallel connections', (
     assert.throws(()=>validateConnection({...data,from:data.to,to:data.from},graph,id), /cycle/)
     assert.doesNotThrow(()=>validateConnection({...data,type:'met'},graph,id))
   }
-  assert.equal(typeLabel(data.type),'Works on')
+  assert.equal(typeLabel(data.type),'Worked on')
 })
 test('autocomplete keeps namesakes and all 51 matching IDs', () => {
   const many = Array.from({length:51}, (_,id)=>({...nodes[0], id}))

@@ -9,7 +9,7 @@ function sample(count:number, links:number[][]=[]):GraphResponse {
   return {
     user_id:1, meta:{nodes_count:count,edges_count:links.length},
     nodes:Array.from({length:count},(_,i)=>({id:i+1,label:'Сад',type:i===2?'place':'person',description:null,attributes:{}})),
-    edges:links.map(([id,source,target])=>({id,source,target,type:id===1?'works_at':'met',description:null,attributes:{}})),
+    edges:links.map(([id,source,target])=>({id,source,target,type:id===1?'worked_at':'met',description:null,attributes:{}})),
   }
 }
 
@@ -27,7 +27,7 @@ test('live data, exact IDs, nested keys and values, names with ties, legacy type
   }
   for(const term of ['1','СВІДКИ','марія','42','false','свято'])
     assert.deepEqual(searchGraph(graph,term).map(r=>r.kind),['node','edge'])
-  for (const term of ['works_at','Works at']) assert.equal(searchGraph(graph,term)[0].kind,'edge')
+  for (const term of ['worked_at','Worked at']) assert.equal(searchGraph(graph,term)[0].kind,'edge')
   assert.deepEqual(searchGraph(graph,'Сад').at(-1)?.matchedIn,['endpoint'])
   graph.edges=[]
   graph.nodes.shift()

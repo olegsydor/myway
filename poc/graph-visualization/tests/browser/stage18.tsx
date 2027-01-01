@@ -19,7 +19,7 @@ const graph: GraphResponse = {
     type: types[index % types.length], label: labels[index % labels.length] + (index >= 16 ? ` ${index + 1}` : ''),
     description: index === 1 ? 'аптека' : 'Isolated visual review sample', attributes: { started: 1989 } })),
   edges: Array.from({ length: count - 1 }, (_, index) => ({ id: index + 1,
-    source: index + 1, target: index + 2, type: 'leads_to', description: 'Example relationship', attributes: {} })),
+    source: index + 1, target: index + 2, type: 'led_to', description: 'Example relationship', attributes: {} })),
   meta: { nodes_count: count, edges_count: count - 1 },
 };
 const seed: LayoutDetail[] = [1, 2].map((id) => ({ id, name: id === 1 ? "Fixture Main" : "Fixture Other",
@@ -50,7 +50,7 @@ window.fetch = (input, init) => {
   if (!url.pathname.startsWith("/api/")) return nativeFetch(input, init);
   const path = url.pathname.slice(4), method = init?.method ?? "GET";
   if (path === "/node-types") return json(types.map((code, index) => ({ id: index + 1, code, name: code })));
-  if (path === "/edge-types") return json([{ id: 1, code: "leads_to", name: "Leads to" }]);
+  if (path === "/edge-types") return json([{ id: 1, code: "led_to", name: "Led to" }]);
   if (path === "/graph") return json(graph);
   if (path === "/layouts" && method === "GET") return json(layouts.map(({ positions: _positions, annotations: _annotations, ...metadata }) => metadata));
   if (path === "/layouts" && method === "POST") {

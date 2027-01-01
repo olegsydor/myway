@@ -58,8 +58,8 @@ async def test_user_cannot_read_another_users_edge(
         name="Person",
     )
     edge_type = EdgeType(
-        code="knows",
-        name="Knows",
+        code="connected_to",
+        name="Connected to",
     )
 
     db_session.add_all(
@@ -123,8 +123,8 @@ async def test_api_rejects_cross_user_edge(
         name="Person",
     )
     edge_type = EdgeType(
-        code="knows",
-        name="Knows",
+        code="connected_to",
+        name="Connected to",
     )
 
     db_session.add_all(
@@ -184,8 +184,8 @@ async def test_database_rejects_cross_user_edge(
         name="Person",
     )
     edge_type = EdgeType(
-        code="knows",
-        name="Knows",
+        code="connected_to",
+        name="Connected to",
     )
 
     db_session.add_all(

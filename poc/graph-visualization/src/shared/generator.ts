@@ -108,7 +108,7 @@ export const BENCHMARK_PRESETS: BenchmarkPreset[] = [
 ]
 
 const NODE_TYPES = ['person', 'skill', 'place', 'event']
-const EDGE_TYPES = ['knows', 'has_skill', 'visited', 'participated_in']
+const EDGE_TYPES = ['connected_to', 'learned', 'lived_in', 'took_part_in']
 
 const DEFAULT_SEED = 20_260_825
 

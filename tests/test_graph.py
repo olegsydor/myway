@@ -112,8 +112,8 @@ async def test_get_graph_with_nodes_and_edges(
         code="company",
         name="Company",
     )
-    works_at_type = EdgeType(
-        code="works_at",
+    worked_at_type = EdgeType(
+        code="worked_at",
         name="Works At",
     )
 
@@ -122,7 +122,7 @@ async def test_get_graph_with_nodes_and_edges(
             user,
             person_type,
             company_type,
-            works_at_type,
+            worked_at_type,
         ]
     )
     await db_session.flush()
@@ -154,7 +154,7 @@ async def test_get_graph_with_nodes_and_edges(
         user_id=user.id,
         source_node_id=company.id,
         target_node_id=person.id,
-        edge_type_id=works_at_type.id,
+        edge_type_id=worked_at_type.id,
         description="Reverse test edge",
         properties={},
     )
@@ -163,7 +163,7 @@ async def test_get_graph_with_nodes_and_edges(
         user_id=user.id,
         source_node_id=person.id,
         target_node_id=company.id,
-        edge_type_id=works_at_type.id,
+        edge_type_id=worked_at_type.id,
         description="Current employment",
         properties={
             "role": "developer",
@@ -204,7 +204,7 @@ async def test_get_graph_with_nodes_and_edges(
     assert data["edges"] == [
         {
             "id": 100,
-            "type": "works_at",
+            "type": "worked_at",
             "source": 20,
             "target": 10,
             "description": "Current employment",
@@ -214,7 +214,7 @@ async def test_get_graph_with_nodes_and_edges(
         },
         {
             "id": 200,
-            "type": "works_at",
+            "type": "worked_at",
             "source": 10,
             "target": 20,
             "description": "Reverse test edge",
@@ -255,8 +255,8 @@ async def test_graph_returns_only_current_users_data(
         name="Person",
     )
     edge_type = EdgeType(
-        code="knows",
-        name="Knows",
+        code="connected_to",
+        name="Connected to",
     )
 
     db_session.add_all(

@@ -93,7 +93,7 @@ async def test_full_lifecycle_and_two_user_isolation(test_engine, monkeypatch):
         assert (await a.get("/graph")).json()["nodes"] == []
         assert (await a.get("/layouts")).json() == []
         async with factory() as session:
-            node_type=NodeType(code="person",name="Person");edge_type=EdgeType(code="knows",name="Knows")
+            node_type=NodeType(code="person",name="Person");edge_type=EdgeType(code="connected_to",name="Connected to")
             session.add_all([node_type,edge_type]);await session.commit()
             nt, et = node_type.id, edge_type.id
         node=(await a.post("/nodes",json={"node_type_id":nt,"display_name":"Private"})).json()

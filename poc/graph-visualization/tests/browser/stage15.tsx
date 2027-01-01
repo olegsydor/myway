@@ -13,7 +13,7 @@ const stamp = "2026-10-27T00:00:00Z";
 const graph: GraphResponse = { user_id: 1, nodes: [
   { id: 1, type: "project", label: "Plan", description: null, attributes: {} },
   { id: 2, type: "project", label: "Build", description: null, attributes: {} },
-], edges: [{ id: 1, source: 1, target: 2, type: "leads_to", description: null, attributes: {} }], meta: { nodes_count: 2, edges_count: 1 } };
+], edges: [{ id: 1, source: 1, target: 2, type: "led_to", description: null, attributes: {} }], meta: { nodes_count: 2, edges_count: 1 } };
 const seed: LayoutDetail[] = [1, 2].map((id) => ({ id, name: id === 1 ? "Fixture Main" : "Fixture Other",
   is_default: id === 1, created_at: stamp, updated_at: stamp,
   positions: [{ node_id: 1, x: 0, y: 80 }, { node_id: 2, x: 260, y: 80 }], annotations: [],
@@ -29,7 +29,7 @@ window.fetch = (input, init) => {
   if (!url.pathname.startsWith("/api/")) return nativeFetch(input, init);
   const path = url.pathname.slice(4), method = init?.method ?? "GET";
   if (path === "/node-types") return json([{ id: 1, code: "project", name: "Project" }]);
-  if (path === "/edge-types") return json([{ id: 1, code: "leads_to", name: "Leads to" }]);
+  if (path === "/edge-types") return json([{ id: 1, code: "led_to", name: "Led to" }]);
   if (path === "/graph") return json(graph);
   if (path === "/layouts" && method === "GET") return json(layouts.map(({ positions: _positions, annotations: _annotations, ...metadata }) => metadata));
   if (path === "/layouts" && method === "POST") {

@@ -14,6 +14,7 @@ STANDARD_ORDER = (
     "project",
     "hobby",
     "story",
+    "pet",
 )
 
 

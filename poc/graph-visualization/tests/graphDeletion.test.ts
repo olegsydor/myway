@@ -5,7 +5,7 @@ import type { GraphResponse } from "../src/shared/types.ts";
 
 const graph: GraphResponse = { user_id: 1, meta: {nodes_count:3, edges_count:1},
   nodes: [1,2,3].map(id => ({ id, type:"person", label:`Node ${id}`, description:null, attributes:{} })),
-  edges: [{ id:10, source:1, target:2, type:"works at", description:null, attributes:{} }] };
+  edges: [{ id:10, source:1, target:2, type:"worked_at", description:null, attributes:{} }] };
 function harness() {
   let loaded = structuredClone(graph);
   let state: DeleteState = EMPTY_DELETE_STATE;
@@ -54,7 +54,7 @@ test("canonical incident edges block incoming and outgoing node deletion", () =>
 });
 test("edge confirmation names type and canonical endpoints", () => {
   assert.equal(describeDeletion(graph,{kind:"edge",id:10})?.description,
-    'Delete connection “Works at” from “Node 1” to “Node 2”? This cannot be undone.');
+    'Delete connection “Worked at” from “Node 1” to “Node 2”? This cannot be undone.');
 });
 test("open and cancel preserve selection by never invoking mutation or success callbacks", () => {
   const h = harness();

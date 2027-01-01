@@ -15,8 +15,8 @@ async def test_create_edge(client, db_session):
         name="Person",
     )
     edge_type = EdgeType(
-        code="knows",
-        name="Knows",
+        code="connected_to",
+        name="Connected to",
     )
 
     db_session.add_all([user, node_type, edge_type])
@@ -85,8 +85,8 @@ async def test_get_edges_returns_only_current_users_edges(
         name="Person",
     )
     edge_type = EdgeType(
-        code="knows",
-        name="Knows",
+        code="connected_to",
+        name="Connected to",
     )
 
     db_session.add_all(
@@ -169,8 +169,8 @@ async def test_get_edge(client, db_session):
         name="Person",
     )
     edge_type = EdgeType(
-        code="knows",
-        name="Knows",
+        code="connected_to",
+        name="Connected to",
     )
 
     db_session.add_all([user, node_type, edge_type])
@@ -225,8 +225,8 @@ async def test_update_edge(client, db_session):
         name="Person",
     )
     edge_type = EdgeType(
-        code="knows",
-        name="Knows",
+        code="connected_to",
+        name="Connected to",
     )
 
     db_session.add_all([user, node_type, edge_type])
@@ -304,8 +304,8 @@ async def test_update_edge_to_duplicate_returns_409(
         name="Person",
     )
     edge_type = EdgeType(
-        code="knows",
-        name="Knows",
+        code="connected_to",
+        name="Connected to",
     )
 
     db_session.add_all([user, node_type, edge_type])
@@ -375,8 +375,8 @@ async def test_delete_edge(client, db_session):
         name="Person",
     )
     edge_type = EdgeType(
-        code="knows",
-        name="Knows",
+        code="connected_to",
+        name="Connected to",
     )
 
     db_session.add_all([user, node_type, edge_type])
@@ -476,8 +476,8 @@ async def test_user_cannot_update_edge_to_another_users_node(
         name="Person",
     )
     edge_type = EdgeType(
-        code="knows",
-        name="Knows",
+        code="connected_to",
+        name="Connected to",
     )
 
     db_session.add_all(
@@ -606,8 +606,8 @@ async def test_duplicate_edges_return_409(
         name="Person",
     )
     edge_type = EdgeType(
-        code="knows",
-        name="Knows",
+        code="connected_to",
+        name="Connected to",
     )
 
     db_session.add_all([user, node_type, edge_type])
@@ -672,8 +672,8 @@ async def test_node_with_edges_cannot_be_deleted(
         name="Person",
     )
     edge_type = EdgeType(
-        code="knows",
-        name="Knows",
+        code="connected_to",
+        name="Connected to",
     )
 
     db_session.add_all([user, node_type, edge_type])
@@ -742,8 +742,8 @@ async def test_node_can_be_deleted_after_edges_are_deleted(
         name="Person",
     )
     edge_type = EdgeType(
-        code="knows",
-        name="Knows",
+        code="connected_to",
+        name="Connected to",
     )
 
     db_session.add_all([user, node_type, edge_type])
@@ -868,8 +868,8 @@ async def test_user_cannot_update_another_users_edge(
         name="Person",
     )
     edge_type = EdgeType(
-        code="knows",
-        name="Knows",
+        code="connected_to",
+        name="Connected to",
     )
 
     db_session.add_all(
@@ -937,8 +937,8 @@ async def test_user_cannot_delete_another_users_edge(
         name="Person",
     )
     edge_type = EdgeType(
-        code="knows",
-        name="Knows",
+        code="connected_to",
+        name="Connected to",
     )
 
     db_session.add_all(

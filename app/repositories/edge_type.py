@@ -6,17 +6,21 @@ from app.models.edge_type import EdgeType
 
 # Established dictionary order, keyed by stable type code.
 STANDARD_ORDER = (
-    "knows",
-    "works_at",
-    "lives_in",
-    "has_skill",
-    "participates_in",
-    "works_on",
-    "located_in",
-    "leads_to",
+    "connected_to",
     "family",
-    "pushed",
-    "shared",
+    "met",
+    "introduced_me_to",
+    "met_through",
+    "told_me_about",
+    "inspired_me",
+    "worked_at",
+    "worked_on",
+    "took_part_in",
+    "learned",
+    "studied_at",
+    "lived_in",
+    "located_in",
+    "led_to",
 )
 
 

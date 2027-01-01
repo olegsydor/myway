@@ -20,7 +20,7 @@ function makeGraph(
       id: index + 1,
       source,
       target,
-      type: "knows",
+      type: "connected_to",
       description: null,
       attributes: {},
     })),

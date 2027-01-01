@@ -19,7 +19,7 @@ async def dag_graph(db_session):
         display_name="DAG Other",
     )
     node_type = NodeType(code="person", name="Person")
-    edge_type = EdgeType(code="knows", name="Knows")
+    edge_type = EdgeType(code="connected_to", name="Connected to")
 
     db_session.add_all([owner, other, node_type, edge_type])
     await db_session.flush()

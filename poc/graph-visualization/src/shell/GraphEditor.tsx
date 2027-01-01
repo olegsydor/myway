@@ -80,7 +80,6 @@ export function GraphEditor({ ref, session, graph, items, connections, reloadTyp
   const allowed = connection ? connectionCodes : itemCodes
   const codes = allowed.filter(code=>dictionary.some(t=>t.code===code))
   const incomplete = codes.length < allowed.length
-  if (original && !codes.includes(original.type)) codes.unshift(original.type)
   const itemTypes = itemCodes.filter(code=>items.some(t=>t.code===code))
   const title = connection ? original ? 'Edit connection' : 'Add a connection'
     : original ? 'Edit item' : 'Add an item'
@@ -271,7 +270,6 @@ export function GraphEditor({ ref, session, graph, items, connections, reloadTyp
           {incomplete && <div role="status">
             <small>Some types are unavailable. </small>{noTypes}
           </div>}
-          {original && !allowed.includes(original.type) && <small>Original type · {original.type}</small>}
           {!connection && <><label>Name<input data-end="name" value={data.name} onChange={e=>change({name:e.target.value})}/></label>
             {!original && limit && <small>Item limit reached.</small>}</>}
           <label>Description<textarea data-filled={!!data.description || undefined} className={connection ? "connection-description" : undefined} value={data.description} onChange={e=>change({description:e.target.value})}/></label>

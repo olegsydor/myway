@@ -117,7 +117,7 @@ async def exercise():
             check(await login(c,i,new)==200)
         stage='nodes'
         nt=next(x['id'] for x in (await a.get('/node-types')).json() if x['code']=='person')
-        et=next(x['id'] for x in (await a.get('/edge-types')).json() if x['code']=='knows')
+        et=next(x['id'] for x in (await a.get('/edge-types')).json() if x['code']=='connected_to')
         ids=[]
         for label in ('Example A','Example B'):
             res=await a.post('/nodes',json=dict(node_type_id=nt,display_name=label))

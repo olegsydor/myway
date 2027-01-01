@@ -26,7 +26,7 @@ async def test_export_is_complete_and_scoped_to_signed_in_account(test_engine, m
 
         async with factory() as session:
             node_type = NodeType(code="person", name="Person")
-            edge_type = EdgeType(code="knows", name="Knows")
+            edge_type = EdgeType(code="connected_to", name="Connected to")
             session.add_all([node_type, edge_type])
             await session.commit()
 
@@ -93,7 +93,7 @@ async def test_export_is_complete_and_scoped_to_signed_in_account(test_engine, m
         assert len(result["edges"]) == 1
         edge = result["edges"][0]
         assert (edge["id"], edge["type"], edge["source_node_id"], edge["target_node_id"]) == (
-            own[2]["id"], "knows", own[0]["id"], own[1]["id"],
+            own[2]["id"], "connected_to", own[0]["id"], own[1]["id"],
         )
         assert edge["properties"] == {"weight": 2}
         assert result["layouts"] == [own[3], own[4]]

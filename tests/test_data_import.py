@@ -18,7 +18,7 @@ async def post(client, path, payload):
 async def create_types(factory):
     async with factory.begin() as session:
         node_type = NodeType(code="person", name="Person")
-        edge_type = EdgeType(code="knows", name="Knows")
+        edge_type = EdgeType(code="connected_to", name="Connected to")
         session.add_all([node_type, edge_type])
     return node_type.id, edge_type.id
 

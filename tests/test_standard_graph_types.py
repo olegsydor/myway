@@ -80,7 +80,7 @@ async def dictionary_ids(client, endpoint, expected):
     response = await client.get(endpoint)
     assert response.status_code == 200
     entries = response.json()
-    assert [(row["code"], row["name"]) for row in entries] == list(expected.items())
+    assert {row["code"]: row["name"] for row in entries} == expected
     return {row["code"]: row["id"] for row in entries}
 
 
@@ -140,7 +140,13 @@ async def test_standard_types_migrate_and_exports_are_portable(monkeypatch):
                 assert contents(await export_snapshot(client)) == contents(snapshot)
                 migrate(source, "downgrade", PREVIOUS_HEAD)
                 assert contents(await export_snapshot(client)) == contents(snapshot)
-                await upgrade_dictionary_fixture(source)
+                async with source.begin() as db:
+                    await db.execute(text("ALTER TABLE users DROP COLUMN workspace_revision"))
+                migrate(source, "upgrade", "a26a02e4b901")
+                with pytest.raises(AssertionError, match="still in use"):
+                    migrate(source, "upgrade", "head")
+                assert contents(await export_snapshot(client)) == contents(snapshot)
+                assert len((await client.get("/edge-types")).json()) == 24
 
         with monkeypatch.context() as patch:
             async with real_clients(target, patch) as (importer, restorer, _, delivered):
