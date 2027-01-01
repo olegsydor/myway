@@ -129,7 +129,7 @@ async def verify(expected):
         node = await post(owner, "/nodes", {"node_type_id": expected["node_type"], "display_name": "After restore"})
         assert node["id"] not in {previous["id"] for previous in graph["nodes"]}
         layout["positions"].append({"node_id": node["id"], "x": 42, "y": 19})
-        saved = await owner.put(f"{layout_path}/workspace", json={
+        saved = await owner.put(f"{layout_path}/workspace", headers={"X-Layout-Version": layout["updated_at"]}, json={
             "positions": layout["positions"], "annotations": layout["annotations"],
         })
         assert saved.status_code == 200

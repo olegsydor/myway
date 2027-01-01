@@ -221,6 +221,14 @@ async function verifyTypes(page) {
   await page.fill('[data-end=name]', 'Новий запис')
   await page.press('[data-end=name]', 'Enter')
   await page.getByRole('button',{name:'View item'}).click()
+  await page.waitForSelector('.inspector:focus')
+  for (const key of ['Backspace','Delete']) {
+    await page.keyboard.press(key)
+    await page.waitForSelector('.graph-delete-dialog[open]')
+    assert.equal(await page.locator('dialog[open]').count(),1)
+    await page.getByRole('button',{name:'Cancel',exact:true}).click()
+    await page.waitForSelector('.inspector:focus')
+  }
   await page.locator('aside').getByRole('button',{name:'Add connection',exact:true}).click()
   for (const [field,label] of [['from','Семінар'],['to','Новий запис']]) {
     await page.fill('[data-end='+field+']',label)
@@ -238,7 +246,10 @@ async function verifyTypes(page) {
   await page.getByRole('option',{name:'Connected to'}).click()
   await page.getByText('+ Add detail').click()
   const submit = page.locator('.graph-editor .primary').first()
+  assert.ok(await page.locator('[aria-label=Key]').evaluate(e=>e===document.activeElement))
   await page.fill('[aria-label=Value]','Test')
+  assert.equal(await page.inputValue('[aria-label=Key]'),'')
+  assert.equal(await page.inputValue('[aria-label=Value]'),'Test')
   await submit.click()
   await page.getByText('Enter a key for each detail that has a value.').waitFor()
   await page.fill('[aria-label=Value]','')

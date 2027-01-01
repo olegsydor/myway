@@ -708,3 +708,25 @@ test("storage failures distinguish read, write and cleanup after server success"
   assert.equal(current.cleanup,null);
   assert.equal(calls.filter(c=>c.method==="PUT").length,1);
 });
+
+for (const status of [412, 428]) {
+  test(`Layout ${status} keeps the draft and requires a conscious choice`, async () => {
+    await run(() => { current.editAnnotations([rectangle]); current.move(603); });
+    const transport = globalThis.fetch;
+    let attempts = 0;
+    globalThis.fetch = async (url, init) => {
+      if (init?.method !== "PUT") return transport(url, init);
+      attempts++;
+      return Response.json({detail:"Version rejected"}, {status});
+    };
+    assert.equal(await run(() => current.save()), false);
+    assert.ok(current.conflict);
+    assert.deepEqual(state(), {annotations:[rectangle], x:603, dirty:true, active:1});
+    assert.equal(await run(() => current.save()), false);
+    assert.equal(attempts, 1);
+    assert.equal(await run(() => current.saveAsNew("Copy")), true);
+    assert.equal(layouts.get(1)?.positions[0].x, 10);
+    assert.equal(current.nodes[0].position.x, 603);
+    assert.deepEqual(current.annotations, [rectangle]);
+  });
+}

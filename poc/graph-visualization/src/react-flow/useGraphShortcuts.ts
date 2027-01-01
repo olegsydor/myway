@@ -31,7 +31,7 @@ export function useGraphShortcuts(context: Omit<ShortcutContext, "canvas" | "cre
       const modal = Boolean(document.querySelector('dialog[open], [role="dialog"][aria-modal="true"]'));
       const canvas = Boolean(target?.closest(".react-flow-container")) ||
         Boolean(target?.closest(".inspector:not(.graph-editor)") &&
-          (event.key === "F2" || (target.matches(".inspector") && event.key === "Delete")));
+          (event.key === "F2" || (target.matches(".inspector") && (event.key === "Delete" || event.key === "Backspace"))));
       const editable = isEditableTarget(event.target);
       const createSurface = panelLauncher || target === document.body;
       if (!dispatchShortcut(event, { ...latest.current, canvas, createSurface, editable, modal }) &&

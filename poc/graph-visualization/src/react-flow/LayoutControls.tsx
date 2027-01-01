@@ -128,7 +128,7 @@ export function LayoutMessages({ layout, open, save, onRefreshGraph }: {
   if (!error && !notice && !recovered && !cleanup && !storageError && !conflict) return null
   return <div className="layout-messages">
     {conflict ? <>
-      <p role="alert">This layout changed in another tab. Your changes are still here.</p>
+      <p role="alert">The saved layout changed or its version could not be verified. Your changes are still here.</p>
       {!layout.layoutCreationBlocked && <button onClick={()=>open({kind:"new"})}>Save as new layout…</button>}
       <button onClick={()=>open({kind:"reload"})}>Reload saved layout…</button>
     </> : error ? <>

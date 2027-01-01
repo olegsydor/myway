@@ -17,7 +17,7 @@ const ReactFlowGraph = lazy(() =>
   })),
 )
 
-function WorkspaceApp({ name }: { name: string }) {
+function WorkspaceApp({ name, workspaceRevision }: { name: string; workspaceRevision?: number }) {
   const [graph, setGraph] = useState<GraphResponse | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [attempt, setAttempt] = useState(0)
@@ -53,7 +53,7 @@ function WorkspaceApp({ name }: { name: string }) {
   }, [attempt])
 
   if (graph) return <Suspense fallback={<ApplicationShell bar={<><img width="113" src={logo} alt="My Way" />{!inDemo && <AccountButton />}</>}><p>Loading map…</p></ApplicationShell>}>
-    <ReactFlowGraph profileName={name} graph={graph} onGraphChanged={refreshGraph} recoveryScope={inDemo ? null : layoutRecoveryScope(graph.user_id)} />
+    <ReactFlowGraph profileName={name} graph={graph} onGraphChanged={refreshGraph} recoveryScope={inDemo ? null : layoutRecoveryScope(graph.user_id, workspaceRevision)} />
   </Suspense>
 
   return (
@@ -78,7 +78,7 @@ function App() {
         <WorkspaceApp name="Demo" key={demo.revision}/>
       </DemoContext.Provider>
     : <main className="gate"><p>Demo is unavailable. <a href="/">Back to sign in</a></p></main>
-  return <AuthGate>{(user, generation) => <WorkspaceApp name={user.display_name || "Account"} key={`${user.id}:${generation}`} />}</AuthGate>
+  return <AuthGate>{(user, generation) => <WorkspaceApp workspaceRevision={user.workspaceRevision} name={user.display_name || "Account"} key={`${user.id}:${generation}`} />}</AuthGate>
 }
 
 export default App

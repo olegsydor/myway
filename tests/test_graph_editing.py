@@ -6,6 +6,7 @@ import pytest
 from sqlalchemy import text
 
 from tests.test_auth_lifecycle import real_clients, signup
+from tests.test_standard_graph_types import support_current_auth, upgrade_dictionary_fixture
 from tests.test_standard_graph_types import HEAD as BEFORE_CP4, migrated_database, migrate, export_snapshot, create_graph
 
 
@@ -25,7 +26,7 @@ async def test_vocabulary_is_additive_even_on_populated_database(monkeypatch):
             nodes, edges = await dictionary()
             await create_graph(client, nodes['pet'], edges['met'])
             graph = (await client.get('/graph')).json()
-            migrate(engine, 'upgrade', 'head')
+            await upgrade_dictionary_fixture(engine)
             current = await dictionary()
             assert nodes.items() <= current[0].items() and edges.items() <= current[1].items()
             assert len(current[0]) == 9 and len(current[1]) == 24
@@ -34,8 +35,9 @@ async def test_vocabulary_is_additive_even_on_populated_database(monkeypatch):
                 'edge_type_id': current[1]['connected_to']})).status_code == 200
             saved = (await client.get('/graph')).json()
             migrate(engine, 'downgrade', BEFORE_CP4)
+            await support_current_auth(engine)
             assert (await client.get('/graph')).json() == saved
-            migrate(engine, 'upgrade', 'head')
+            await upgrade_dictionary_fixture(engine)
             assert await dictionary() == current
 
 
@@ -60,7 +62,7 @@ async def test_details_portability_placement_and_ownership(monkeypatch):
             for lid, x in zip(layouts, [10, 820]):
                 assert (await a.get(f'/layouts/{lid}')).json()['positions'] == [
                     dict(node_id=first, x=-70, y=-29.5)]
-                assert (await a.put(f'/layouts/{lid}/workspace', json={
+                assert (await a.put(f'/layouts/{lid}/workspace', headers={"X-Layout-Version": (await a.get(f'/layouts/{lid}')).json()["updated_at"]}, json={
                     'positions': [dict(node_id=first, x=x, y=30)], 'annotations': []})).status_code == 200
             second = (await a.post('/nodes', json=dict(item, display_name='Б', properties={},
                 placement=dict(layout_id=layouts[0], rightmost_x=640)))).json()['id']
@@ -118,7 +120,7 @@ async def test_historical_dictionary_export_and_parallel_writes(monkeypatch):
             for link in links:
                 assert (await connect(ids[0], ids[1], link)).status_code == 201
             old = await export_snapshot(a)
-            migrate(engine, 'upgrade', 'head')
+            await upgrade_dictionary_fixture(engine)
             assert (await b.post('/import', json=old)).status_code == 201
             imported = await export_snapshot(b)
             for link in imported['edges']:

@@ -12,6 +12,11 @@ export class ApiError extends Error {
 }
 export class StaleRequest extends Error { constructor() { super("Account changed; request cancelled"); } }
 let generation = 0;
+let workspaceRevision = 0;
+let writesPaused = false;
+let changed: (() => void) | null = null;
+export function onWorkspaceChanged(handler: typeof changed) { changed = handler; }
+export function pauseWorkspaceWrites(value: boolean) { writesPaused = value; }
 let csrf: string | null = null;
 let account: number | null = null;
 let onInvalid: ((error: ApiError) => void) | null = null;
@@ -25,9 +30,11 @@ export function networkState(lost: boolean) {
 const pending = new Set<AbortController>();
 export function identityGeneration() { return generation; }
 export function currentAccount() { return account; }
-export function invalidateWorkspace() { setIdentity(account, csrf); }
-export function setIdentity(id: number | null, token: string | null) {
+export function invalidateWorkspace() { setIdentity(account, csrf, workspaceRevision); }
+export function setIdentity(id: number | null, token: string | null, revision = 0) {
   generation++;
+  workspaceRevision = revision;
+  writesPaused = false;
   for (const controller of pending) controller.abort();
   pending.clear();
   interrupted = false;
@@ -51,6 +58,7 @@ export async function request(path: string, init: RequestInit = {}, authFlow = f
     }
     networkState(false);
   }
+  if (writesPaused && !["GET", "HEAD"].includes(init.method ?? "GET")) throw new StaleRequest();
   const controller = new AbortController();
   const abort = () => controller.abort();
   if (init.signal?.aborted) controller.abort();
@@ -61,6 +69,7 @@ export async function request(path: string, init: RequestInit = {}, authFlow = f
     headers.set("Content-Type", "application/json");
 
   }
+  if (account !== null && !authFlow) headers.set("X-Workspace-Revision", String(workspaceRevision));
   if (csrf) headers.set("X-CSRF-Token", csrf);
   try {
     const response = await fetch(path, { ...init, headers, credentials: "same-origin", signal: controller.signal, cache: "no-store" });
@@ -75,6 +84,7 @@ export async function request(path: string, init: RequestInit = {}, authFlow = f
       if ((!authFlow || account !== null) && (response.status === 401 || (response.status === 403 && ["account_blocked", "account_pending_deletion", "email_verification_required", "csrf_failed"].includes(code)))) {
         onInvalid?.(error);
       }
+      if (response.status === 409 && code === "workspace_changed") changed?.();
       throw error;
     }
     // Consume before releasing generation guard, including a slow response body.

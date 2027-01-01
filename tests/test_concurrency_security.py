@@ -50,7 +50,7 @@ async def test_tenant_ownership_at_api_and_database_boundaries(test_engine, monk
             assert (await b.delete(path)).status_code == 404
         for suffix, payload in (("positions", {"positions": snapshot["positions"]}), ("workspace", snapshot)):
             assert (await b.put(f"/layouts/{layout}/{suffix}", json=payload)).status_code == 404
-            assert (await a.put(f"/layouts/{layout}/{suffix}", json=payload)).status_code == 409
+            assert (await a.put(f"/layouts/{layout}/{suffix}", headers={"X-Layout-Version": (await a.get(f"/layouts/{layout}")).json()["updated_at"]}, json=payload)).status_code == 409
         assert (await a.post("/edges", json={**edge_payload, "source_node_id": foreign})).status_code == 404
         assert (await a.patch(f"/edges/{edge}", json={"target_node_id": foreign})).status_code == 404
         after = (await a.get("/export")).json()
@@ -110,12 +110,13 @@ async def test_export_snapshot_during_workspace_save(test_engine, monkeypatch):
 
         path = f"/layouts/{layout}/workspace"
         payload = {"positions": [{"node_id": node, "x": 9, "y": 5}], "annotations": []}
+        headers = {"X-Layout-Version": (await a.get(f"/layouts/{layout}")).json()["updated_at"]}
         with monkeypatch.context() as patch:
             patch.setattr(data_export, "read_data_export", paused_export)
             export = asyncio.create_task(a.get("/export"))
             try:
                 await asyncio.wait_for(entered.wait(), timeout=10)
-                saved = await asyncio.wait_for(b.put(path, json=payload), timeout=10)
+                saved = await asyncio.wait_for(b.put(path, headers=headers, json=payload), timeout=10)
                 assert saved.status_code == 200, saved.text
             finally:
                 release.set()

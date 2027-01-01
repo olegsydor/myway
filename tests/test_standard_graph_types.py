@@ -42,6 +42,8 @@ async def migrated_database(revision):
         engine = create_async_engine(url.set(database=database))
         try:
             migrate(engine, "upgrade", revision)
+            if revision != "head":
+                await support_current_auth(engine)
             yield engine
         finally:
             await engine.dispose()
@@ -49,6 +51,20 @@ async def migrated_database(revision):
                 await connection.execute(text(f"DROP DATABASE {database} WITH (FORCE)"))
     finally:
         await admin.dispose()
+
+
+async def support_current_auth(engine):
+    # These fixtures exercise historical dictionaries with today's ORM.
+    # The unmodified Stage 24 -> head path is tested separately in test_migrations.
+    async with engine.begin() as db:
+        await db.execute(text("ALTER TABLE users ADD COLUMN workspace_revision bigint NOT NULL DEFAULT 0"))
+
+
+async def upgrade_dictionary_fixture(engine):
+    async with engine.begin() as db:
+        assert not await db.scalar(text("SELECT EXISTS (SELECT FROM users WHERE workspace_revision <> 0)"))
+        await db.execute(text("ALTER TABLE users DROP COLUMN workspace_revision"))
+    migrate(engine, "upgrade", "head")
 
 
 def migrate(engine, action, revision):
@@ -124,7 +140,7 @@ async def test_standard_types_migrate_and_exports_are_portable(monkeypatch):
                 assert contents(await export_snapshot(client)) == contents(snapshot)
                 migrate(source, "downgrade", PREVIOUS_HEAD)
                 assert contents(await export_snapshot(client)) == contents(snapshot)
-                migrate(source, "upgrade", "head")
+                await upgrade_dictionary_fixture(source)
 
         with monkeypatch.context() as patch:
             async with real_clients(target, patch) as (importer, restorer, _, delivered):

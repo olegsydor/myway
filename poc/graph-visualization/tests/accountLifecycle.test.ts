@@ -74,3 +74,20 @@ test("open Search is scoped to one account and ignores unowned browser preferenc
   assert.equal(initialPanelPreference(1280,storage,"B").preference.open,false);
   assert.deepEqual(initialPanelPreference(1280,storage,"A").preference,open);
 });
+
+test("uncertain transfer blocks writes until a read verifies the revision", async t => {
+  const { pauseWorkspaceWrites, onWorkspaceChanged } = await import("../src/auth/http.ts");
+  setIdentity(1, "a", 4);
+  t.after(() => { onWorkspaceChanged(null); setIdentity(null, null); });
+  let changed = false;
+  onWorkspaceChanged(() => { changed = true; });
+  const fetch = t.mock.method(globalThis, "fetch", async (_path, init) => {
+    assert.equal(init.headers.get("X-Workspace-Revision"), "4");
+    return Response.json({detail:"workspace_changed"}, {status:409});
+  });
+  pauseWorkspaceWrites(true);
+  await assert.rejects(request("/api/nodes", {method:"POST"}), StaleRequest);
+  assert.equal(fetch.mock.callCount(), 0);
+  await assert.rejects(request("/api/graph"), /workspace_changed/);
+  assert.ok(changed);
+});

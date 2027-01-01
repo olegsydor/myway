@@ -89,11 +89,11 @@ async def login(data: LoginInput, request: Request, response: Response, session:
     session.add(AuthSession(user_id=user.id, token_hash=digest(raw), csrf_token=csrf_value, created_at=now, last_seen_at=now, absolute_expires_at=now+timedelta(days=settings.session_absolute_days)))
     await session.commit()
     response.set_cookie(settings.session_cookie, raw, max_age=settings.session_absolute_days*86400, path="/", secure=settings.is_production, httponly=True, samesite="lax")
-    return {"user": safe_user(user), "csrf_token": csrf_value}
+    return {"workspace_revision": user.workspace_revision, "user": safe_user(user), "csrf_token": csrf_value}
 
 @router.get("/me")
 async def me(request: Request, user: User = Depends(get_current_user)):
-    return {"user": safe_user(user), "csrf_token": request.state.auth_session.csrf_token}
+    return {"workspace_revision": user.workspace_revision, "user": safe_user(user), "csrf_token": request.state.auth_session.csrf_token}
 
 @router.post("/logout", status_code=204)
 async def logout(request: Request, session: AsyncSession = Depends(get_db_session)):

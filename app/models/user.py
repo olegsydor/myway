@@ -20,6 +20,7 @@ class User(Base):
         CheckConstraint("status IN ('active', 'blocked')", name="ck_users_status"),
         CheckConstraint("status = 'blocked' OR (blocked_until IS NULL AND blocked_reason IS NULL)", name="ck_users_block_fields"),
     )
+    workspace_revision: Mapped[int] = mapped_column(BigInteger, nullable=False, server_default=text("0"))
     email_normalized: Mapped[str] = mapped_column(String(320), unique=True, nullable=False)
     password_hash: Mapped[str | None] = mapped_column(Text, nullable=True)
     email_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

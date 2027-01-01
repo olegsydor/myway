@@ -419,7 +419,7 @@ useEffect(() => {
       await action();
       return alive.current;
     } catch (cause) {
-      if (cause instanceof ApiError && cause.status === 412) setConflict(true);
+      if (cause instanceof ApiError && [412, 428].includes(cause.status)) setConflict(true);
       const limit = planLimitMessage(cause);
       if (limit) refreshPlan();
       if (alive.current) setError(limit ?? (cause instanceof Error ? cause.message : "Layout operation failed"));
@@ -460,7 +460,7 @@ useEffect(() => {
         ? await saveLayout(active.id, positions, annotations, active.updated_at)
         : await createInitialLayout(positions, annotations);
     } catch (cause) {
-      setSaveFailed(!(cause instanceof ApiError && cause.status === 412));
+      setSaveFailed(!(cause instanceof ApiError && [412, 428].includes(cause.status)));
       throw cause;
     }
 

@@ -50,7 +50,7 @@ async def test_first_additional_layout_and_detail(client, graph):
 async def test_rename_and_default_preserve_positions(client, graph):
     first = await create(client, graph)
     second = await create(client, graph, "Career")
-    response = await client.patch(f'/layouts/{second["id"]}', json={"name": "Work", "is_default": True})
+    response = await client.patch(f'/layouts/{second["id"]}', headers={"X-Layout-Version": second["updated_at"]}, json={"name": "Work", "is_default": True})
     assert response.status_code == 200
     assert response.json()["name"] == "Work"
     current = (await client.get(f'/layouts/{second["id"]}')).json()
@@ -73,7 +73,7 @@ async def test_name_conflicts_rollback_default_and_coordinates(client, graph):
     second = await create(client, graph, "Other")
     response = await client.post('/layouts', json={"name": " main ", "is_default": True, **snapshot(graph, 99)})
     assert response.status_code == 409
-    response = await client.patch(f'/layouts/{second["id"]}', json={"name": "MAIN", "is_default": True})
+    response = await client.patch(f'/layouts/{second["id"]}', headers={"X-Layout-Version": second["updated_at"]}, json={"name": "MAIN", "is_default": True})
     assert response.status_code == 409
     assert (await client.get(f'/layouts/{first["id"]}')).json() == first
     assert (await client.get(f'/layouts/{second["id"]}')).json() == second
@@ -83,7 +83,7 @@ async def test_name_conflicts_rollback_default_and_coordinates(client, graph):
 async def test_replace_isolated_snapshot(client, graph):
     first = await create(client, graph)
     second = await create(client, graph, "Other")
-    response = await client.put(f'/layouts/{first["id"]}/positions', json=snapshot(graph, 999.123456))
+    response = await client.put(f'/layouts/{first["id"]}/positions', headers={"X-Layout-Version": first["updated_at"]}, json=snapshot(graph, 999.123456))
     assert response.status_code == 200
     assert response.json()["positions"] == snapshot(graph, 999.123456)["positions"]
     assert response.json()["updated_at"] >= first["updated_at"]
@@ -108,7 +108,7 @@ async def test_invalid_save_preserves_snapshot(client, graph, bad):
             "huge_id": ("node_id", 2**63),
         }[bad]
         payload["positions"][0][field] = value
-    response = await client.put(f'/layouts/{saved["id"]}/positions', json=payload)
+    response = await client.put(f'/layouts/{saved["id"]}/positions', headers={"X-Layout-Version": saved["updated_at"]}, json=payload)
     assert response.status_code == (409 if bad in {"missing", "unknown", "foreign"} else 422)
     assert (await client.get(f'/layouts/{saved["id"]}')).json() == saved
 
@@ -133,28 +133,28 @@ async def test_stale_snapshot_and_new_node(client, graph, db_session):
     db_session.add(node)
     await db_session.commit()
     node_id = node.id
-    response = await client.put(f'/layouts/{saved["id"]}/positions', json=snapshot(graph))
+    response = await client.put(f'/layouts/{saved["id"]}/positions', headers={"X-Layout-Version": saved["updated_at"]}, json=snapshot(graph))
     assert response.status_code == 409
     assert (await client.get(f'/layouts/{saved["id"]}')).json() == saved
     payload = snapshot(graph)
     payload["positions"].append({"node_id": node_id, "x": 30, "y": 40})
-    assert (await client.put(f'/layouts/{saved["id"]}/positions', json=payload)).status_code == 200
+    assert (await client.put(f'/layouts/{saved["id"]}/positions', headers={"X-Layout-Version": saved["updated_at"]}, json=payload)).status_code == 200
 
 
 @pytest.mark.asyncio
 async def test_delete_constraints_and_graph_survival(client, graph, db_session):
     first = await create(client, graph)
-    assert (await client.delete(f'/layouts/{first["id"]}')).status_code == 409
+    assert (await client.delete(f'/layouts/{first["id"]}', headers={"X-Layout-Version": first["updated_at"]})).status_code == 409
     second = await create(client, graph, "Other")
-    assert (await client.delete(f'/layouts/{first["id"]}')).status_code == 409
-    assert (await client.delete(f'/layouts/{second["id"]}')).status_code == 204
+    assert (await client.delete(f'/layouts/{first["id"]}', headers={"X-Layout-Version": first["updated_at"]})).status_code == 409
+    assert (await client.delete(f'/layouts/{second["id"]}', headers={"X-Layout-Version": second["updated_at"]})).status_code == 204
     assert (await client.get(f'/layouts/{second["id"]}')).status_code == 404
     assert (await db_session.execute(select(Node.id).where(Node.user_id == graph["user_ids"][0]))).scalar_one() == graph["node_ids"][0]
     # Recovery case: legacy single non-default layout still cannot be deleted.
     layout = await db_session.get(Layout, first["id"])
     layout.is_default = False
     await db_session.commit()
-    assert (await client.delete(f'/layouts/{first["id"]}')).status_code == 409
+    assert (await client.delete(f'/layouts/{first["id"]}', headers={"X-Layout-Version": (await client.get(f'/layouts/{first["id"]}')).json()["updated_at"]})).status_code == 409
 
 
 @pytest.mark.asyncio
@@ -197,7 +197,7 @@ async def test_error_after_replacement_rolls_back(client, graph, monkeypatch):
     with monkeypatch.context() as patch:
         patch.setattr(repository, "write_positions", fail_after_write)
         with pytest.raises(RuntimeError, match="Simulated failure"):
-            await client.put(f'/layouts/{saved["id"]}/positions', json=snapshot(graph, 99))
+            await client.put(f'/layouts/{saved["id"]}/positions', headers={"X-Layout-Version": saved["updated_at"]}, json=snapshot(graph, 99))
     assert (await client.get(f'/layouts/{saved["id"]}')).json() == saved
 
 

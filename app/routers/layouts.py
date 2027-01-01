@@ -1,6 +1,7 @@
 from datetime import datetime
 from collections.abc import Awaitable
 import math
+import re
 from typing import TypeVar
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Response
@@ -85,10 +86,22 @@ async def create_layout(
     return await run(session, repository.create_layout(session, current_user.id, data))
 
 
+def layout_version(values: list[str] | None = Header(None, alias="X-Layout-Version")) -> datetime | None:
+    # Defer rejection until after the owner-scoped lookup (foreign IDs stay 404).
+    if values and len(values) == 1 and re.fullmatch(
+        r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:[.][0-9]{1,6})?(?:Z|[+]00:00)", values[0],
+    ):
+        try:
+            return datetime.fromisoformat(values[0].replace("Z", "+00:00"))
+        except ValueError:
+            pass
+    return None
+
+
 @router.patch("/{layout_id}", response_model=LayoutRead)
 async def update_layout(
     layout_id: int, data: LayoutUpdate,
-    expected: datetime | None = Header(None, alias="X-Layout-Version"),
+    expected: datetime | None = Depends(layout_version),
     session: AsyncSession = Depends(get_db_session),
     current_user: User = Depends(get_current_user),
 ):
@@ -98,7 +111,7 @@ async def update_layout(
 @router.put("/{layout_id}/positions", response_model=LayoutDetail)
 async def replace_positions(
     layout_id: int, data: PositionSnapshot,
-    expected: datetime | None = Header(None, alias="X-Layout-Version"),
+    expected: datetime | None = Depends(layout_version),
     session: AsyncSession = Depends(get_db_session),
     current_user: User = Depends(get_current_user),
 ):
@@ -108,7 +121,7 @@ async def replace_positions(
 @router.put("/{layout_id}/workspace", response_model=LayoutDetail)
 async def replace_workspace(
     layout_id: int, data: WorkspaceSnapshot,
-    expected: datetime | None = Header(None, alias="X-Layout-Version"),
+    expected: datetime | None = Depends(layout_version),
     session: AsyncSession = Depends(get_db_session),
     current_user: User = Depends(get_current_user),
 ):
@@ -118,7 +131,7 @@ async def replace_workspace(
 @router.delete("/{layout_id}", status_code=204)
 async def delete_layout(
     layout_id: int,
-    expected: datetime | None = Header(None, alias="X-Layout-Version"),
+    expected: datetime | None = Depends(layout_version),
     session: AsyncSession = Depends(get_db_session),
     current_user: User = Depends(get_current_user),
 ):

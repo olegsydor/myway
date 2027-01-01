@@ -1,10 +1,10 @@
-import { request as authenticatedFetch } from "../auth/http.ts";
+import { ApiError, request as authenticatedFetch } from "../auth/http.ts";
 import { annotationSnapshot, type Annotation } from "./annotations.ts";
 import type { LayoutDetail, LayoutPosition, SavedLayout } from "./persistentLayouts";
 
 async function request<T>(path: string, method = "GET", body?: unknown, signal?: AbortSignal, version?: string): Promise<T> {
-  if (["PATCH","PUT","DELETE"].includes(method) && !version) {
-    throw new Error("Missing layout version. Reload the saved layout before writing.")
+  if (["PATCH","PUT","DELETE"].includes(method) && !version?.trim()) {
+    throw new ApiError(428, "Missing layout version. Reload the saved layout before writing.")
   }
   const response = await authenticatedFetch(`/api/layouts${path}`, {
     method, signal,

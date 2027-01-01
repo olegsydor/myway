@@ -29,3 +29,10 @@ test("rejects demonstration and invalid user IDs", () => {
     assert.equal(layoutRecoveryScope(userId), null);
   }
 });
+
+test("replacement isolates even the layoutless draft after failed cleanup", () => {
+  assert.equal(layoutRecoveryScope(1, 0), layoutRecoveryScope(1));
+  assert.notEqual(layoutRecoveryScope(1, 1), layoutRecoveryScope(1));
+  assert.notEqual(layoutRecoveryScope(1, 2), layoutRecoveryScope(1, 1));
+  assert.notEqual(layoutRecoveryScope(1, 2), layoutRecoveryScope(2, 2));
+});

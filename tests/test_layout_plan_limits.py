@@ -63,9 +63,9 @@ async def test_grandfathered_layouts_remain_editable_and_exportable(test_engine,
             await manage_entitlements(SimpleNamespace(action="revoke-pro", grant_id=grant_id), session)
         assert len((await client.get("/layouts")).json()) == 12
         path = f'/layouts/{saved[1]["id"]}'
-        assert (await client.put(f"{path}/positions", json={"positions": []})).status_code == 200
-        assert (await client.put(f"{path}/workspace", json={"positions": [], "annotations": []})).status_code == 200
-        assert (await client.patch(path, json={"name": "Edited", "is_default": True})).status_code == 200
+        assert (await client.put(f"{path}/positions", headers={"X-Layout-Version": (await client.get(path)).json()["updated_at"]}, json={"positions": []})).status_code == 200
+        assert (await client.put(f"{path}/workspace", headers={"X-Layout-Version": (await client.get(path)).json()["updated_at"]}, json={"positions": [], "annotations": []})).status_code == 200
+        assert (await client.patch(path, headers={"X-Layout-Version": (await client.get(path)).json()["updated_at"]}, json={"name": "Edited", "is_default": True})).status_code == 200
         snapshot = (await client.get("/export")).json()
         assert len(snapshot["layouts"]) == 12
         assert (await client.post("/restore?confirmed=true", json={
@@ -79,7 +79,7 @@ async def test_grandfathered_layouts_remain_editable_and_exportable(test_engine,
                 break
             if remaining in (12, 4, 3):
                 assert (await client.post("/layouts", json=layout("Still limited"))).status_code == 409
-            assert (await client.delete(f'/layouts/{item["id"]}')).status_code == 204
+            assert (await client.delete(f'/layouts/{item["id"]}', headers={"X-Layout-Version": (await client.get(f'/layouts/{item["id"]}')).json()["updated_at"]})).status_code == 204
             remaining -= 1
         assert (await client.post("/layouts", json=layout("Third layout"))).status_code == 201
         await grant(factory, user)

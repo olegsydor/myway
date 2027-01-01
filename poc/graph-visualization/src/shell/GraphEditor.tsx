@@ -64,6 +64,15 @@ export function GraphEditor({ ref, session, graph, items, connections, reloadTyp
   const confirm = useRef<HTMLDialogElement>(null)
   const decision = useRef<{done: () => void; keep?: () => void} | null>(null)
   const lastField = useRef<HTMLElement | null>(null)
+  const newDetail = useRef<number | null>(null)
+  // Focus in the commit that adds the row. A later frame can steal focus
+  // back from Value after the user has already moved there.
+  useLayoutEffect(()=>{
+    const index = newDetail.current
+    if (index === null) return
+    newDetail.current = null
+    root.current?.querySelectorAll<HTMLInputElement>('[aria-label=Key]')[index]?.focus()
+  }, [data.rows.length])
   const dirty = JSON.stringify(data) !== JSON.stringify(base)
   const nestedDirty = nested && (nested.initial !== nested.name || nested.type !== 'person')
   const locked = busy || !!retry
@@ -280,8 +289,8 @@ export function GraphEditor({ ref, session, graph, items, connections, reloadTyp
             </div>
           })}
           <button className="outline" type="button" onClick={()=>{
+            newDetail.current = data.rows.length
             change({rows:[...data.rows,{key:'',value:''}]})
-            requestAnimationFrame(()=>root.current?.querySelectorAll<HTMLInputElement>('[aria-label=Key]')[data.rows.length]?.focus())
           }}>+ Add detail</button>
           <small className="editor-scope">{inDemo ? 'All layouts in this tab only' : 'Changes apply to all layouts'}</small>
         </fieldset>

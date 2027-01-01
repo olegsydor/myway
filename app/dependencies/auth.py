@@ -32,6 +32,10 @@ async def get_current_user(request: Request, session: AsyncSession = Depends(get
         raise HTTPException(403, "email_verification_required")
     if request.url.path != "/auth/me" and not hmac.compare_digest(request.headers.get("x-csrf-token", ""), auth.csrf_token):
         raise HTTPException(403, "csrf_failed")
+    # Compared while holding the same owner lock as Import and Replace.
+    revision = request.headers.get("x-workspace-revision")
+    if not request.url.path.startswith("/auth/") and revision is not None and revision != str(user.workspace_revision):
+        raise HTTPException(409, "workspace_changed")
     if now-auth.last_seen_at >= timedelta(minutes=5):
         auth.last_seen_at = now
     request.state.auth_session = auth

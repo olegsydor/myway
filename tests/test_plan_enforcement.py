@@ -55,7 +55,7 @@ async def test_qa_lifecycle_operator_and_grandfathering(test_engine, monkeypatch
         assert (await client.get("/auth/entitlements")).json()["plan"] == "free"
         path = f'/layouts/{created.json()["id"]}/workspace'
         for count, status in [(19, 409), (18, 200), (17, 200), (18, 409)]:
-            result = await client.put(path, json={"positions": [], "annotations": annotations[:count]})
+            result = await client.put(path, headers={"X-Layout-Version": (await client.get(path.removesuffix('/workspace'))).json()["updated_at"]}, json={"positions": [], "annotations": annotations[:count]})
             assert result.status_code == status
         assert (await client.post("/layouts", json={
             "name": "Copy", "positions": [], "annotations": annotations[:16],

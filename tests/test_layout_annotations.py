@@ -34,7 +34,7 @@ async def test_workspace_lifecycle(client, graph, db_session):
     path = f'/layouts/{saved["id"]}'
     changed = deepcopy(annotations[::-1])
     changed[0]["text"] = "Changed"
-    result = await client.put(path+'/workspace', json={**snapshot(graph, 55), "annotations": changed})
+    result = await client.put(path+'/workspace', headers={"X-Layout-Version": saved["updated_at"]}, json={**snapshot(graph, 55), "annotations": changed})
     assert result.status_code == 200, result.text
     accepted = result.json()
     assert accepted["annotations"] == changed
@@ -42,19 +42,19 @@ async def test_workspace_lifecycle(client, graph, db_session):
     assert accepted["updated_at"] > saved["updated_at"]
     assert (await client.get(path)).json() == accepted
     assert (await client.get(f'/layouts/{copy["id"]}')).json() == copy
-    response = await client.put(path+'/positions', json=snapshot(graph, 100))
+    response = await client.put(path+'/positions', headers={"X-Layout-Version": accepted["updated_at"]}, json=snapshot(graph, 100))
     assert response.status_code == 200
     assert response.json()["annotations"] == changed
-    assert (await client.patch(path, json={"name": "Renamed", "is_default": True})).status_code == 200
+    assert (await client.patch(path, headers={"X-Layout-Version": response.json()["updated_at"]}, json={"name": "Renamed", "is_default": True})).status_code == 200
     assert (await client.get(path)).json()["annotations"] == changed
     # Graph deletion cascades positions only.
     await db_session.execute(delete(Node).where(Node.id == graph["node_ids"][0]))
     await db_session.commit()
     assert (await client.get(path)).json()["annotations"] == changed
-    assert (await client.delete(f'/layouts/{copy["id"]}')).status_code == 204
+    assert (await client.delete(f'/layouts/{copy["id"]}', headers={"X-Layout-Version": copy["updated_at"]})).status_code == 204
     assert not (await db_session.execute(select(LayoutAnnotation).where(
         LayoutAnnotation.layout_id == copy["id"]))).scalars().all()
-    assert (await client.put(path+'/workspace', json={"positions": [], "annotations": []})).json()["annotations"] == []
+    assert (await client.put(path+'/workspace', headers={"X-Layout-Version": (await client.get(path)).json()["updated_at"]}, json={"positions": [], "annotations": []})).json()["annotations"] == []
 
 
 INVALID = [
@@ -74,7 +74,7 @@ async def test_strict_rectangle_validation(client, graph, changes):
     bad.update(changes)
     response = await client.put(f'/layouts/{saved["id"]}/workspace',
         content=json.dumps({**snapshot(graph, 99), "annotations": [bad]}),
-        headers={"Content-Type": "application/json"})
+        headers={"X-Layout-Version": saved["updated_at"], "Content-Type": "application/json"})
     assert response.status_code == 422, response.text
     assert (await client.get(f'/layouts/{saved["id"]}')).json() == saved
 
@@ -101,7 +101,7 @@ async def test_snapshot_validation_and_limits(client, graph, db_session):
     for annotations in ([duplicate, equivalent], [label() for _ in range(2001)]):
         assert (await client.put(path+'/workspace', json={**snapshot(graph), "annotations": annotations})).status_code == 422
     assert (await client.put(path+'/workspace', json=snapshot(graph))).status_code == 422
-    assert (await client.put(path+'/workspace', json={"positions": [], "annotations": []})).status_code == 409
+    assert (await client.put(path+'/workspace', headers={"X-Layout-Version": saved["updated_at"]}, json={"positions": [], "annotations": []})).status_code == 409
     assert (await client.get(path)).json() == saved
     boundary = label()
     boundary["text"] = "я"*2000
@@ -111,7 +111,7 @@ async def test_snapshot_validation_and_limits(client, graph, db_session):
                                     plan_code="pro", starts_at=await db_now(db_session)))
     await db_session.commit()
     annotations = [dict(boundary, id=str(uuid4())) for _ in range(2000)]
-    response = await client.put(path+'/workspace', json={**snapshot(graph), "annotations": annotations})
+    response = await client.put(path+'/workspace', headers={"X-Layout-Version": saved["updated_at"]}, json={**snapshot(graph), "annotations": annotations})
     assert response.status_code == 200, response.text
     assert response.json()["annotations"] == annotations
 
@@ -152,11 +152,11 @@ async def test_atomic_workspace_rollback(client, graph, db_session, monkeypatch,
     with monkeypatch.context() as patch:
         patch.setattr(owner, target, fail)
         if failure == "constraint":
-            response = await client.put(path+'/workspace', json={**snapshot(graph, 99), "annotations": [rectangle()]})
+            response = await client.put(path+'/workspace', headers={"X-Layout-Version": saved["updated_at"]}, json={**snapshot(graph, 99), "annotations": [rectangle()]})
             assert response.status_code == 409
         else:
             with pytest.raises(RuntimeError, match="Injected failure"):
-                await client.put(path+'/workspace', json={**snapshot(graph, 99), "annotations": [rectangle()]})
+                await client.put(path+'/workspace', headers={"X-Layout-Version": saved["updated_at"]}, json={**snapshot(graph, 99), "annotations": [rectangle()]})
     assert (await client.get(path)).json() == saved
 
 
@@ -279,7 +279,7 @@ async def test_workspace_validates_node_set_once(client, graph, monkeypatch):
         await original(*args, **kwargs)
 
     monkeypatch.setattr(repository, 'validate_snapshot', track)
-    response = await client.put(f'/layouts/{saved["id"]}/workspace',
+    response = await client.put(f'/layouts/{saved["id"]}/workspace', headers={"X-Layout-Version": saved["updated_at"]},
         json={**snapshot(graph), "annotations": [rectangle(), label()]})
     assert response.status_code == 200
     assert len(calls) == 1
@@ -295,3 +295,26 @@ async def test_database_unicode_whitespace_rejected(db_session):
     with pytest.raises(IntegrityError):
         await db_session.commit()
     await db_session.rollback()
+
+
+@pytest.mark.asyncio
+async def test_layout_preconditions_are_atomic(client, graph):
+    other = await create(client, graph)
+    saved = await create(client, graph, "Independent", annotations=[rectangle(), label()])
+    path = f'/layouts/{saved["id"]}'
+    valid = {"X-Layout-Version": saved["updated_at"]}
+    for method, suffix, data in [
+        ("PUT", "/workspace", {**snapshot(graph, 603), "annotations": []}),
+        ("PUT", "/positions", snapshot(graph, 603)),
+        ("PATCH", "", {"name": "Unexpected", "is_default": True}),
+        ("DELETE", "", None),
+    ]:
+        for headers, status in [
+            ({}, 428), ({"X-Layout-Version": ""}, 428), ({"X-Layout-Version": "broken"}, 428),
+            ({"X-Layout-Version": "2026-01-01"}, 428), (list(valid.items()) * 2, 428),
+            ({"X-Layout-Version": other["updated_at"]}, 412),
+        ]:
+            response = await client.request(method, path + suffix, headers=headers, json=data)
+            assert response.status_code == status
+            assert (await client.get(path)).json() == saved
+            assert (await client.get(f'/layouts/{other["id"]}')).json() == other

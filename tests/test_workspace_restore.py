@@ -50,6 +50,7 @@ async def test_restore_preview_replace_repeat_rollback_and_isolation(test_engine
             assert (await target.post("/restore?confirmed=true", json=original)).status_code == 422
         assert workspace(await target.get("/export")) == before
 
+        assert (await target.get("/auth/me")).json() == account
         previous = before
         for _ in range(2):
             result = await target.post("/restore", params={"confirmed": "true", "user_id": source_id},
@@ -73,7 +74,7 @@ async def test_restore_preview_replace_repeat_rollback_and_isolation(test_engine
                     {**a, "id": b["id"]} for a, b in zip(old["annotations"], new["annotations"], strict=True)
                 ]
             previous = restored
-        assert (await target.get("/auth/me")).json() == account
+        assert (await target.get("/auth/me")).json() == {**account, "workspace_revision": account["workspace_revision"] + 2}
         assert (await target.get("/graph")).json()["user_id"] == target_id
         assert workspace(await source.get("/export")) == {k: v for k, v in original.items() if k != "exported_at"}
         empty = {**original, "nodes": [], "edges": [], "layouts": []}

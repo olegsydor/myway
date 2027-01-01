@@ -208,7 +208,7 @@ async def test_concurrent_import_export_and_writes_are_serialized(test_engine, m
                 "node_type_id": node_type, "display_name": "Created concurrently",
             }))
             save = asyncio.create_task(target.put(
-                f"/layouts/{initial['id']}/workspace", json={"positions": [], "annotations": []},
+                f"/layouts/{initial['id']}/workspace", headers={"X-Layout-Version": initial["updated_at"]}, json={"positions": [], "annotations": []},
             ))
             export = asyncio.create_task(target.get("/export"))
             try:
@@ -250,7 +250,7 @@ async def test_import_destination_regressions(test_engine, monkeypatch, kind):
                 await post(target, "/layouts", {"name": "Empty layout", "positions": []})
             else:
                 for name in ("Custom", "Main"):
-                    assert (await target.patch(f"/layouts/{layout['id']}", json={"name": name})).status_code == 200
+                    assert (await target.patch(f"/layouts/{layout['id']}", headers={"X-Layout-Version": (await target.get(f"/layouts/{layout['id']}")).json()["updated_at"]}, json={"name": name})).status_code == 200
 
         before = (await target.get("/export")).json()
         response = await target.post("/import", content=exported.content)
@@ -274,7 +274,7 @@ async def test_legacy_import_and_shape_metadata_restore(test_engine, monkeypatch
         rectangle, text = layout["annotations"]
         rectangle = {**rectangle, "name": "  Роки ", "description": "First\nSecond"}
         ellipse = {**rectangle, "id": str(uuid4()), "kind": "ellipse", "name": None}
-        response = await source.put(f"/layouts/{layout['id']}/workspace", json={
+        response = await source.put(f"/layouts/{layout['id']}/workspace", headers={"X-Layout-Version": layout["updated_at"]}, json={
             "positions": layout["positions"], "annotations": [ellipse, rectangle, text],
         })
         assert response.status_code == 200, response.text
@@ -292,3 +292,22 @@ async def test_legacy_import_and_shape_metadata_restore(test_engine, monkeypatch
         for before, after in zip(shapes, restored, strict=True):
             assert after["id"] != before["id"]
             assert after == {**before, "id": after["id"]}
+
+
+@pytest.mark.asyncio
+async def test_workspace_revision_fences_stale_writes(test_engine, monkeypatch):
+    async with real_clients(test_engine, monkeypatch) as (source, target, factory, delivered):
+        await signup(source, "from@example.com", delivered)
+        await signup(target, "to@example.com", delivered)
+        data = (await export_graph(source, factory)).json()
+        old = {"X-Workspace-Revision": "0"}
+        assert (await target.post("/import", headers=old, json=data)).status_code == 201
+        assert (await target.get("/auth/me")).json()["workspace_revision"] == 1
+        assert (await source.get("/auth/me")).json()["workspace_revision"] == 0
+        assert (await target.post("/import", json=data)).status_code == 409
+        path = "/restore?confirmed=true"
+        assert (await target.post(path, headers=old, json=data)).json()["detail"] == "workspace_changed"
+        assert (await target.post("/layouts", headers=old, json={"name": "Old", "positions": []})).status_code == 409
+        assert (await target.get("/auth/me")).json()["workspace_revision"] == 1
+        assert (await target.post(path, headers={"X-Workspace-Revision": "1"}, json=data)).status_code == 200
+        assert (await target.get("/auth/me")).json()["workspace_revision"] == 2

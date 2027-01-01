@@ -61,6 +61,7 @@ async def import_data(
     try:
         data = validated_export(body)
         await restore_data(session, current_user.id, data)
+        current_user.workspace_revision += 1
         await session.commit()
     except HTTPException:
         await session.rollback()
@@ -103,6 +104,7 @@ async def restore_workspace(
     data = validated_export(body)
     try:
         await replace_workspace(session, current_user.id, data)
+        current_user.workspace_revision += 1
         await session.commit()
     except HTTPException:
         await session.rollback()

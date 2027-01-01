@@ -332,15 +332,19 @@ def workspace(a, b, plan):
         "annotations": [{"id": ANNOTATION_ID, "kind": "text", "x": 1, "y": 2,
                          "text": "CP2 annotation", "color": "gray", "size": "medium"}],
     })
-    a.request(f"/api/layouts/{layout['id']}/positions", 200, method="PUT", data={"positions": layout["positions"]})
-    a.request(f"/api/layouts/{layout['id']}/workspace", 200, method="PUT", data={
+    layout, _ = a.request(f"/api/layouts/{layout['id']}/positions", 200, method="PUT",
+              headers={"X-Layout-Version": layout["updated_at"]}, data={"positions": layout["positions"]})
+    a.request(f"/api/layouts/{layout['id']}/workspace", 200, method="PUT",
+              headers={"X-Layout-Version": layout["updated_at"]}, data={
         "positions": layout["positions"], "annotations": layout["annotations"],
     })
     spare_layout, _ = a.request("/api/layouts", 201, data={
         "name": "Disposable layout", "positions": layout["positions"],
     })
-    a.request(f"/api/layouts/{spare_layout['id']}", 200, method="PATCH", data={"name": "Renamed disposable layout"})
-    a.request(f"/api/layouts/{spare_layout['id']}", 204, method="DELETE", data={})
+    spare_layout, _ = a.request(f"/api/layouts/{spare_layout['id']}", 200, method="PATCH",
+              headers={"X-Layout-Version": spare_layout["updated_at"]}, data={"name": "Renamed disposable layout"})
+    a.request(f"/api/layouts/{spare_layout['id']}", 204, method="DELETE",
+              headers={"X-Layout-Version": spare_layout["updated_at"]}, data={})
     b.request(f"/api/nodes/{node['id']}", 404)
     b.request(f"/api/layouts/{layout['id']}", 404)
     assert not b.request("/api/graph", 200)[0]["nodes"]

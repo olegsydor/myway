@@ -13,16 +13,16 @@ import { browserStorage, removeActiveLayout } from "../react-flow/workspacePrefe
 import logo from "../assets/my-way.svg";
 import { validNewPassword } from "./profile";
 import { AccountContext } from "./accountContext";
-import { ApiError, authRequest, identityGeneration, invalidateWorkspace, networkState, onNetworkChange, onAuthInvalid, setCsrf, setIdentity } from "./http";
+import { ApiError, authRequest, identityGeneration, onWorkspaceChanged, pauseWorkspaceWrites, networkState, onNetworkChange, onAuthInvalid, setCsrf, setIdentity } from "./http";
 import { workspaceExit } from "./workspaceLifecycle";
 import "./auth.css";
 
-interface User { id: number; email: string; display_name: string }
+interface User { workspaceRevision: number; id: number; email: string; display_name: string }
 interface PendingDeletion {
   deletion_due_at: string;
   can_cancel: boolean;
 }
-interface Session { user: User; csrf_token: string }
+interface Session { workspace_revision: number; user: Omit<User, "workspaceRevision">; csrf_token: string }
 type Screen = "login" | "register" | "forgot" | "resend" | "verify-email" | "reset-password";
 const explanations: Record<string, string> = {
   authentication_required: "Your session ended. Sign in to continue.",
@@ -94,7 +94,10 @@ export function AuthGate({ children }: { children: (user: User, generation: numb
   const [restorePreview, setRestorePreview] = useState<{ file: File; counts: RestorePreview } | null>(null);
   const [restoreConfirmed, setRestoreConfirmed] = useState(false);
   const mounted = useRef(true);
-  const validating = useRef<number | null>(null);
+  const validation = useRef(0);
+  const [uncertain, setUncertain] = useState(false);
+  const transferNotice = useRef<string | null>(null);
+  const transferPending = useRef(false);
   const [fields, setFields] = useState({ email: "", password: "", current_password: "" });
 
   async function preCsrf() {
@@ -104,6 +107,8 @@ export function AuthGate({ children }: { children: (user: User, generation: numb
   const closeWorkspace = useCallback((reason = "", preserve = true) => {
     // Snapshot captures the old scope before invalidating requests and unmounting.
     if (preserve) void workspaceExit()?.preserve().catch(() => {});
+    transferNotice.current = null;
+    setUncertain(false);
     userRef.current = null;
     setIdentity(null, null);
     setUser(null); setAccountOpen(false); setLeaving(null); setConfirmDeletion(false); setDeletionPassword(""); setRevision(v => v+1);
@@ -114,25 +119,72 @@ export function AuthGate({ children }: { children: (user: User, generation: numb
     setFields({ email: "", password: "", current_password: "" });
     setLink({screen:"login",token:""}); linkPending.current = false;
   }, []);
-  const validate = useCallback(async () => {
+  const adoptSession = useCallback((session: Session) => {
+    const next = { ...session.user, workspaceRevision: session.workspace_revision };
+    setIdentity(next.id, session.csrf_token, next.workspaceRevision);
+    userRef.current = next;
+    setUser(next);
+    setRevision(v => v + 1);
+    setConnectionError(false);
+  }, []);
+
+  const reloadRestoredWorkspace = useCallback(async (session: Session) => {
+    const previous = userRef.current;
+    if (!previous || previous.id !== session.user.id) return;
+    workspaceExit()?.stopRecovery();
+    setReplacing(true);
+    setRestorePreview(null); setRestoreConfirmed(false); previewId.current++;
+    setLeaving(null); setConfirmDeletion(false); setDeletionPassword(""); setPasswordError("");
+    setFields({ email:"", password:"", current_password:"" });
+    setBusy(false); setProgress(""); setError("");
+    adoptSession(session);
     const started = identityGeneration();
-    if (validating.current === started) return;
-    validating.current = started;
     try {
-      if (linkPending.current) return;
+      // A late cleanup must never remove a draft created after replacement.
+      const scope = layoutRecoveryScope(previous.id, previous.workspaceRevision);
+      if (scope) {
+        removeActiveLayout(scope);
+        rememberPanelPreference({ open:false, graphView:"search" }, browserStorage(), scope);
+        await clearWorkspaceRecovery(scope);
+      }
+    } catch {
+      if (started === identityGeneration()) {
+        setError("The workspace changed. This browser could not clear old local recovery.");
+        setAccountSection("data"); setAccountOpen(true);
+      }
+    } finally {
+      if (started === identityGeneration()) setReplacing(false);
+    }
+  }, [adoptSession]);
+
+  const validate = useCallback(async () => {
+    if (linkPending.current) return;
+    const started = identityGeneration();
+    const attempt = ++validation.current;
+    const current = () => mounted.current && attempt === validation.current && started === identityGeneration();
+    try {
       const session = await authRequest<Session>("/me");
-      if (!mounted.current || started !== identityGeneration()) return;
-      if (userRef.current?.id !== session.user.id) {
-        if (userRef.current) closeWorkspace();
+      if (!current()) return;
+      if (!Number.isSafeInteger(session.workspace_revision)) throw Error("Workspace version unavailable");
+      const previous = userRef.current;
+      const confirmed = transferNotice.current;
+      transferNotice.current = null;
+      setUncertain(false); pauseWorkspaceWrites(false);
+      networkState(false);
+      if (previous?.id !== session.user.id) {
+        if (previous) closeWorkspace();
         setPendingDeletion(null); setDeletionPassword(""); setLink({screen:"login",token:""});
         setFields({ email: "", password: "", current_password: "" }); setNotice(""); setError("");
-        setIdentity(session.user.id, session.csrf_token);
-        userRef.current = session.user;
-        setUser(session.user); setRevision(v => v+1); setAccountOpen(false);
-      } else setCsrf(session.csrf_token);
-      networkState(false);
+        adoptSession(session); setAccountOpen(false);
+      } else if (previous.workspaceRevision !== session.workspace_revision) {
+        setNotice(confirmed || "The workspace changed. Loading the latest saved data.");
+        await reloadRestoredWorkspace(session);
+      } else {
+        setCsrf(session.csrf_token);
+        if (confirmed !== null) setNotice("No workspace replacement was found. Your local changes are still here.");
+      }
     } catch (cause) {
-      if (!mounted.current || started !== identityGeneration()) return;
+      if (!current()) return;
       if (cause instanceof ApiError && [401, 403].includes(cause.status)) {
         if (userRef.current) closeWorkspace("Your session ended. Sign in to continue. Local recovery stays with your account.");
         else setConnectionError(false);
@@ -140,35 +192,30 @@ export function AuthGate({ children }: { children: (user: User, generation: numb
         networkState(true);
       }
     } finally {
-      if (validating.current === started) validating.current = null;
-      if (mounted.current) setChecking(false);
+      if (mounted.current && attempt === validation.current) setChecking(false);
     }
-  }, [closeWorkspace]);
+  }, [adoptSession, closeWorkspace, reloadRestoredWorkspace]);
 
-  const reloadRestoredWorkspace = useCallback(async (userId: number) => {
-    invalidateWorkspace();
-    const started = identityGeneration();
-    workspaceExit()?.stopRecovery();
-    setReplacing(true);
-    let recoveryCleared = true;
-    try {
-      const scope = layoutRecoveryScope(userId);
-      if (scope) {
-        removeActiveLayout(scope);
-        rememberPanelPreference({ open:false, graphView:"search" }, browserStorage(), scope);
-        await clearWorkspaceRecovery(scope);
-      }
-    } catch {
-      recoveryCleared = false;
-    } finally {
-      if (started === identityGeneration()) { setRevision(value => value + 1); setReplacing(false); }
-    }
-    return recoveryCleared;
-  }, []);
+  const checkTransfer = useCallback((notice = "") => {
+    if (!userRef.current) return;
+    transferNotice.current = notice;
+    pauseWorkspaceWrites(true);
+    setUncertain(true);
+    void validate();
+  }, [validate]);
+
+  function reconcile(cause: unknown, id: number) {
+    if (cause instanceof ApiError && cause.status < 500 && cause.status !== 408 && cause.code !== "workspace_changed") return false;
+    clearFile();
+    channel?.postMessage({ type: "workspace-restored", userId: id });
+    checkTransfer();
+    return true;
+  }
 
   useEffect(() => {
     mounted.current = true;
     onNetworkChange(setConnectionError);
+    onWorkspaceChanged(checkTransfer);
     onAuthInvalid(cause => closeWorkspace(message(cause)));
     void Promise.resolve().then(() => { if (mounted.current) return validate(); });
     // A history restore can skip normal startup. Hide the cached document before
@@ -201,7 +248,7 @@ export function AuthGate({ children }: { children: (user: User, generation: numb
             setFields({ email: "", password: "", current_password: "" }); setDeletionPassword("");
             setRestorePreview(null);
             setRestoreConfirmed(false);
-            void reloadRestoredWorkspace(event.data.userId);
+            checkTransfer();
           }
           return;
         }
@@ -212,7 +259,7 @@ export function AuthGate({ children }: { children: (user: User, generation: numb
       };
     }
     return () => {
-      mounted.current = false; onAuthInvalid(null); onNetworkChange(null);
+      mounted.current = false; onAuthInvalid(null); onNetworkChange(null); onWorkspaceChanged(null);
       window.removeEventListener("pagehide", suspend);
       window.removeEventListener("pageshow", resume);
       window.removeEventListener("focus", focus);
@@ -220,7 +267,7 @@ export function AuthGate({ children }: { children: (user: User, generation: numb
       window.removeEventListener("hashchange", hashLink);
       window.clearInterval(heartbeat); channel?.close(); channel = null;
     };
-  }, [closeWorkspace, reloadRestoredWorkspace, validate]);
+  }, [checkTransfer, closeWorkspace, validate]);
 
   function canLeaveEditor() {
     const leave = workspaceExit()?.leaveEditor;
@@ -258,9 +305,9 @@ export function AuthGate({ children }: { children: (user: User, generation: numb
       if (started !== identityGeneration()) return;
       if (screen === "login") {
         const session = await authRequest<Session>("/login", { email: fields.email, password: fields.password });
-        setIdentity(session.user.id, session.csrf_token);
-        userRef.current = session.user; setUser(session.user); setRevision(v => v+1);
-        setConnectionError(false); notifyOtherTabs();
+        if (!Number.isSafeInteger(session.workspace_revision)) throw Error("Workspace version unavailable");
+        adoptSession(session);
+        notifyOtherTabs();
       } else if (screen === "forgot" || screen === "resend") {
         await authRequest(screen === "forgot" ? "/password/forgot" : "/email/resend", { email: fields.email });
         setNotice("If eligible, you’ll receive a link."); return;
@@ -410,12 +457,13 @@ export function AuthGate({ children }: { children: (user: User, generation: numb
 
   async function importData(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy) return;
+    if (!user || busy || transferPending.current) return;
     const importForm = event.currentTarget;
     const file = new FormData(importForm).get("exportFile");
     if (!(file instanceof File)) return;
 
     const started = identityGeneration();
+    transferPending.current = true;
     setBusy(true);
     setError("");
     setNotice(""); setProgress("Importing…");
@@ -430,18 +478,15 @@ export function AuthGate({ children }: { children: (user: User, generation: numb
       const result = await importDataFile(file);
       if (started !== identityGeneration()) return;
       importForm.reset();
-      setNotice(`Import complete. Items: ${result.nodes}, connections: ${result.edges}, layouts: ${result.layouts}.`);
-      if (user) {
-        channel?.postMessage({ type: "workspace-restored", userId: user.id });
-        const cleared = await reloadRestoredWorkspace(user.id);
-        if (!cleared && userRef.current === user) setError("Import complete. Local recovery could not be cleared.");
-      }
+      channel?.postMessage({ type: "workspace-restored", userId: user.id });
+      checkTransfer(`Import complete. Items: ${result.nodes}, connections: ${result.edges}, layouts: ${result.layouts}.`);
     } catch (cause) {
-      if (started === identityGeneration()) {
+      if (started === identityGeneration() && !reconcile(cause, user.id)) {
         if (cause instanceof ApiError && cause.code === "plan_limit_exceeded") refreshPlan();
         setError(importErrorMessage(cause));
       }
     } finally {
+      transferPending.current = false;
       setBusy(false); setProgress("");
     }
   }
@@ -466,33 +511,31 @@ export function AuthGate({ children }: { children: (user: User, generation: numb
 
   async function confirmRestore(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!user || busy || !restorePreview?.counts.eligibility.allowed || !restoreConfirmed) return;
+    if (!user || busy || transferPending.current || !restorePreview?.counts.eligibility.allowed || !restoreConfirmed) return;
     const id = previewId.current;
-    if (!await canLeaveEditor() || id !== previewId.current) return;
+    if (!await canLeaveEditor() || id !== previewId.current || transferPending.current) return;
     if (workspaceExit()?.busy) {
       setError("Finish your current workspace edits before restoring.");
       return;
     }
     const started = identityGeneration();
     setBusy(true); setError(""); setNotice("");
+    transferPending.current = true;
     try {
       setProgress("Replacing…");
       await restoreWorkspace(restorePreview.file);
       channel?.postMessage({ type: "workspace-restored", userId: user.id });
       if (started !== identityGeneration()) return;
-      const recoveryCleared = await reloadRestoredWorkspace(user.id);
-      if (userRef.current !== user) return;
       setRestorePreview(null); setRestoreConfirmed(false);
-      if (recoveryCleared) setNotice("Workspace restored.");
-      else setError("The workspace was replaced. This browser could not clear local recovery.");
+      checkTransfer("Workspace restored.");
     } catch (cause) {
-      if (started === identityGeneration()) {
+      if (started === identityGeneration() && !reconcile(cause, user.id)) {
         setRestoreConfirmed(false);
-        if (!(cause instanceof ApiError) || cause.status >= 500) clearFile();
         if (cause instanceof ApiError && cause.code === "plan_limit_exceeded") refreshPlan();
         setError(importErrorMessage(cause, "restore"));
       }
     } finally {
+      transferPending.current = false;
       setBusy(false); setProgress("");
     }
   }
@@ -519,7 +562,12 @@ export function AuthGate({ children }: { children: (user: User, generation: numb
     {connectionError && <div className="connection-banner" role="status">Connection interrupted. Your workspace is still open. <button onClick={() => void validate()}>Retry</button></div>}
     <EntitlementContext.Provider value={{ plan, refresh: refreshPlan }}>
     {children(user, revision)}
-    {accountOpen && <AccountDialog busy={busy} labelledBy="account-dialog-title" onClose={back}>
+    {uncertain && <AccountDialog busy={true} onClose={() => {}}>
+      <h1>Check your workspace</h1>
+      <p role="alert">We need to verify the saved data before you can make changes. No upload will be repeated.</p>
+      <button onClick={() => void validate()}>Check saved workspace</button>
+    </AccountDialog>}
+    {accountOpen && !uncertain && <AccountDialog busy={busy} labelledBy="account-dialog-title" onClose={back}>
       {leaving ? <>
         <h1 id="account-dialog-title">Save your layout before signing out?</h1>
         <p>{leaving === "password" ? "Changing your password signs you out everywhere." : leaving === "delete" ? "Scheduling deletion locks your workspace." : "Only layout changes will be saved."}</p>

@@ -129,16 +129,17 @@ async def create_layout(session: AsyncSession, user_id: int, data: LayoutCreate)
 async def checked_layout(
     session: AsyncSession, user_id: int, layout_id: int, expected: datetime | None,
 ) -> Layout:
-    # The caller holds the same owner lock through commit. Older API clients
-    # omit the header. The map supplies it on every existing-layout mutation.
+    # The caller holds the owner lock through commit.
     layout = await get_layout(session, user_id, layout_id)
-    if expected is not None and layout.updated_at != expected:
+    if expected is None:
+        raise LayoutError(428, "A valid X-Layout-Version is required. Save a copy or reload the saved layout.")
+    if layout.updated_at != expected:
         raise LayoutError(412, "This layout changed in another tab.")
     return layout
 
 
 async def replace_positions(session: AsyncSession, user_id: int, layout_id: int, data: PositionSnapshot,
-    expected: datetime | None = None,
+    expected: datetime | None,
 ) -> LayoutDetail:
     await lock_owner(session, user_id)
     layout = await checked_layout(session, user_id, layout_id, expected)
@@ -153,7 +154,7 @@ async def replace_positions(session: AsyncSession, user_id: int, layout_id: int,
 
 
 async def replace_workspace(session: AsyncSession, user_id: int, layout_id: int, data: WorkspaceSnapshot,
-    expected: datetime | None = None,
+    expected: datetime | None,
 ) -> LayoutDetail:
     await lock_owner(session, user_id)
     layout = await checked_layout(session, user_id, layout_id, expected)
@@ -170,7 +171,7 @@ async def replace_workspace(session: AsyncSession, user_id: int, layout_id: int,
 
 
 async def update_layout(session: AsyncSession, user_id: int, layout_id: int, data: LayoutUpdate,
-    expected: datetime | None = None,
+    expected: datetime | None,
 ) -> LayoutRead:
     await lock_owner(session, user_id)
     layout = await checked_layout(session, user_id, layout_id, expected)
@@ -189,7 +190,7 @@ async def update_layout(session: AsyncSession, user_id: int, layout_id: int, dat
 
 
 async def delete_layout(session: AsyncSession, user_id: int, layout_id: int,
-    expected: datetime | None = None,
+    expected: datetime | None,
 ) -> None:
     await lock_owner(session, user_id)
     layout = await checked_layout(session, user_id, layout_id, expected)
