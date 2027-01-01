@@ -1,5 +1,14 @@
 # My Way · Stage 25 · CP2 — Graph Semantics
 
+## Чинне правило Stage 26 · CP10.2A · Amendment №01
+
+Єдиний порядок для API, редакторів, пошуку й фільтрів визначають стабільні коди. Числові ID чинних записів зберігаються. Назва відповідає коду з пробілами замість підкреслень і великою першою літерою.
+
+- Item · person, place, organization, skill, event, project, hobby, story, pet.
+- Connection · connected_to, family, met, introduced_me_to, met_through, told_me_about, inspired_me, worked_at, worked_on, took_part_in, learned, studied_at, lived_in, located_in, led_to. Початковий вибір — Connected to.
+
+01.01.2027 PO остаточно прийняв Clean Dictionary Baseline. Рішення замінило вимогу підтримувати старі типи. Міграція відмовляє за наявності будь-яких посилань на вилучувані коди. Дозвіл очищення стосувався лише одноразового локального переходу. Нижче збережено матеріали Stage 25 для історії.
+
 22 грудня 2026 · CP2 завершено. Product Owner погодив продуктові рішення. Цільовий словник містить 9 типів елементів і 15 типів зв’язків. Реалізація поза Stage 25.
 
 ## Що показує локальний граф
