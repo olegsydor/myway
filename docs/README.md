@@ -23,7 +23,9 @@
 
 29.12.2026 Олег особисто перевірив і прийняв CP8 · Authentication, Profile & Account Settings. [Продуктові правила](product/authentication-account.md) · [ТЗ CP8](stages/stage-26/cp8-authentication-account-assignment.md) · [Фінальний звіт](stages/stage-26/cp8-authentication-account-report.md) · [Беклог на розгляд CP10](stages/stage-26/stage-26-cp10-backlog-addendum.md). CP8 закрито локально. Stage 26 триває.
 
-31.12.2026 Product Owner остаточно прийняв CP9 · Help, About, Privacy & Demo. [Продуктові рішення](product/help-about-privacy-demo.md) · [Англійські тексти](product/help-about-privacy-demo-en.md) · [ТЗ](stages/stage-26/cp9-help-about-privacy-demo-assignment.md) · [Звіт, тексти та сценарії](stages/stage-26/cp9-help-about-privacy-demo-report.md) · [Особиста перевірка](stages/stage-26/cp9-personal-test.md). CP9 закрито локально. CP10 не розпочато.
+31.12.2026 Product Owner остаточно прийняв CP9 · Help, About, Privacy & Demo. [Продуктові рішення](product/help-about-privacy-demo.md) · [Англійські тексти](product/help-about-privacy-demo-en.md) · [ТЗ](stages/stage-26/cp9-help-about-privacy-demo-assignment.md) · [Звіт, тексти та сценарії](stages/stage-26/cp9-help-about-privacy-demo-report.md) · [Особиста перевірка](stages/stage-26/cp9-personal-test.md). CP9 закрито локально.
+
+01.01.2027 Product Owner прийняв CP10.1 · Integration Audit та погодив рекомендації PM. [Закриття та передача](stages/stage-26/cp10-1-closure.md) · [ТЗ](stages/stage-26/cp10-1-integration-audit-assignment.md) · [Звіт](stages/stage-26/cp10-1-integration-audit-report.md) · [Знахідки](stages/stage-26/cp10-1-findings.md) · [113 ID до виправлень](stages/stage-26/cp10-1-coverage.tsv). Далі заплановано CP10.2A · Data Integrity & Reliability та CP10.2B · UX Polish. Feature Freeze чинний. Приватне тестування заблоковано до усунення критичних проблем.
 
 ## Stage 25 · Дизайн прийнято 24.12.2026
 
