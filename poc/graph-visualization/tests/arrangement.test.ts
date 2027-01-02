@@ -40,7 +40,7 @@ test("row, column and grid include hidden cards, preserve center, order and unre
     assert.deepEqual(arrangeSelection(result,ids,action).nodes,result)
   }
 })
-test("Move closer tries only the five clearances in order and never moves From or blockers",()=>{
+test("Move closer tries the first five clearances in order and never moves From or blockers",()=>{
   const pair=[card(1,0,0),card(2,900,0)]
   for(const y of [0,-74,74,-148,148]) {
     const moved=moveCloser(pair,1,2).nodes
@@ -49,7 +49,10 @@ test("Move closer tries only the five clearances in order and never moves From o
     assert.equal(moveCloser(moved,1,2).nodes,moved)
     pair.push(card(pair.length+1,184,y))
   }
-  assert.equal(moveCloser(pair,1,2).nodes,pair)
+  assert.notEqual(moveCloser(pair,1,2).nodes,pair)
+  const tight = [pair[0],card(2,190,0),...pair.slice(2)]
+  assert.equal(moveCloser(tight,1,2).nodes,tight)
+  assert.equal(moveCloser(tight,1,2).message,"Couldn’t find a closer spot.")
   assert.equal(moveCloser([card(1,0,0),card(2,100,0)],1,2).message,"Already nearby.")
 })
 
@@ -78,4 +81,46 @@ test("tied edges, half widths and empty operations preserve exact anchors and hi
     assert.deepEqual(result[2].position,{x:56.5*sign,y:20})
     assert.equal(arrangeSelection(result,ids,action).nodes,result)
   }
+})
+
+test("Move closer expands beyond five exits without touching hidden cards",()=>{
+  for (const widths of [Array(6).fill(120),Array(6).fill(260),[120,260,180,130,260,170,240,110,210,200]]) {
+    let nodes = [card(0,0,0,200),...widths.map((w,i)=>card(i+1,1500*(i+1),0,w))]
+    for (let id=1;id<nodes.length;id++) {
+      const moved = moveCloser(nodes,0,id).nodes
+      assert.deepEqual(moveCloser(nodes,0,id).nodes,moved)
+      const to = moved[id], {x,y} = to.position
+      assert.ok(x>0 && Math.hypot(x,y)<1500*id)
+      if (widths.length===6 && id<=5) assert.equal(y,[0,0,-74,74,-148,148][id])
+      for (const [i,n] of nodes.entries()) if (i!==id) {
+        assert.equal(moved[i],n)
+        assert.ok(Math.abs(x-n.position.x)>=(n.data.width+to.data.width)/2+24 ||
+          Math.abs(y-n.position.y)>=(n.height+to.height)/2+24)
+      }
+      nodes=moved
+    }
+  }
+})
+
+test("Move closer searches other columns and leaves a blocked workspace intact",()=>{
+  const wall=[card(1,0,0),card(2,3000,0),card(3,184,0,160,2000)]
+  assert.ok(moveCloser(wall,1,2).nodes[1].position.x>184)
+  const dense=[...wall,card(4,610,0,1200,2100)]
+  assert.deepEqual(moveCloser(dense,1,2),{nodes:dense,message:"Couldn’t find a closer spot."})
+  assert.equal(moveCloser(dense,1,2).nodes,dense)
+})
+
+test("seven nearby cards: saved, restored and discarded coordinates determine Move closer",()=>{
+  const saved=[card(1,0,0,184),card(2,2700,0),
+    ...[28,-46,102,-120,176].map((y,i)=>card(i+3,270,y)),card(8,196,-222),card(9,196,-296)]
+  const dragged=[card(1,88.92660550458714,105.39449541284404,184),...saved.slice(1)]
+  const reload=(nodes:typeof saved)=>structuredClone(nodes).map(n=>({...n,measured:{width:n.data.width,height:n.height}}))
+  for (const nodes of [saved,dragged]) {
+    const result=moveCloser(nodes,1,2).nodes
+    assert.deepEqual(points(moveCloser(reload(nodes),1,2).nodes),points(result))
+    assert.notEqual(result,nodes)
+    for (const [i,n] of nodes.entries()) if (i!==1) assert.equal(result[i],n)
+  }
+  assert.deepEqual(moveCloser(reload(saved),1,2).nodes[1].position,{x:196,y:296})
+  assert.deepEqual(moveCloser(reload(dragged),1,2).nodes[1].position,{x:284.92660550458714,y:253.39449541284404})
 })

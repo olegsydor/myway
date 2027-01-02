@@ -11,7 +11,7 @@ export function MoveCloser({graph, source, target, move, pending, editing}:{
   if (!source || !target || target===source) return null
   return <div className="closer">
     <div>Move {name(target)} closer to {name(source)}?</div>
-    <small>{pending ? "Save the connection first." : "Only To moves in this layout."}
+    <small>{pending ? "Save the connection first." : "Finds a closer spot to the right of From. Only To moves in this layout."}
       {editing && !pending && " Cancel won’t undo this move."}</small>
     <button type="button" className="outline" disabled={!move || pending}
       onClick={()=>move?.(source,target)}>Move closer</button>

@@ -213,6 +213,42 @@ async function verify(page) {
   assert.deepEqual(writes,[])
 }
 
+async function verifySeries(page) {
+  await page.route('**/api/**', route=>route.abort())
+  await page.goto(new URL('/tests/browser/stage26.html?size=0',origin).href)
+  await page.click('[data-create=node]')
+  const name = page.locator('[data-end=name]')
+  const status = page.locator('.item-added [role=status]')
+  const type = page.locator('.graph-editor select:visible')
+  await type.selectOption('place')
+  let top
+  for (const label of ['Park','Державний Університет Львівська Політехніка','Площа']) {
+    await name.fill(label)
+    await name.press('Enter')
+    await status.getByText('Item added · '+label,{exact:true}).waitFor()
+    assert.equal(await name.inputValue(),'')
+    assert.equal(await type.inputValue(),'place')
+    assert.equal(await status.locator('strong').getAttribute('title'),label)
+    assert.match(await status.innerText(),/Saved in all layouts/)
+    assert.equal(await page.locator('.editor-notice').count(),1)
+    assert.equal(await name.evaluate(e=>e===document.activeElement && e.closest('.editor-body').scrollTop===0),true)
+    const y = (await name.boundingBox()).y
+    top ??= y
+    assert.equal(y,top)
+    assert.ok((await page.locator('.item-added').boundingBox()).height < 75)
+  }
+  await name.fill('Next')
+  for (const action of ['View item','Done','Close']) {
+    await page.locator('.graph-editor').getByRole('button',{name:action,exact:true}).click()
+    await page.getByRole('button',{name:'Keep editing'}).click()
+    assert.equal(await name.inputValue(),'Next')
+  }
+  await name.fill('')
+  await page.getByRole('button',{name:'Done',exact:true}).click()
+  await name.waitFor({state:'hidden'})
+  assert.equal(await page.locator('dialog[open]').count(),0)
+}
+
 async function verifyTypes(page) {
   await page.route('**/api/**', route => route.abort())
   await page.goto(new URL('/tests/browser/stage26.html?size=4&aikido&partialTypes',origin).href)
@@ -269,6 +305,20 @@ async function verifyTypes(page) {
   assert.deepEqual(await page.evaluate(()=>window.sent),{
     source_node_id:2,target_node_id:5,edge_type_id:1,description:null,properties:{},
   })
+  // Serial entry may offer the last saved pair only until the next draft begins.
+  const closer = page.locator('.graph-editor .closer')
+  await page.waitForSelector('[data-end=to]:focus')
+  assert.match(await closer.innerText(),/Новий запис/)
+  assert.ok(await closer.locator('button').isEnabled())
+  await page.fill('[data-end=to]','Подорож')
+  await page.press('[data-end=to]','Enter')
+  assert.match(await closer.innerText(),/Подорож/)
+  assert.ok(await closer.locator('button').isDisabled())
+  await page.fill('[data-end=to]','')
+  await page.keyboard.press('Escape')
+  assert.match(await closer.innerText(),/Новий запис/)
+  await page.locator('.graph-editor .inspector-top button').click()
+  assert.equal(await page.locator('dialog[open]').count(),0)
 }
 
 ;(async()=>{
@@ -277,6 +327,7 @@ async function verifyTypes(page) {
     for (const viewport of [{width:1440,height:900},{width:1280,height:720}]) {
       const page = await browser.newPage({viewport,deviceScaleFactor:1})
       page.setDefaultTimeout(8000)
+      await verifySeries(page)
       await verifyTypes(page)
       await verify(page)
       await page.close()

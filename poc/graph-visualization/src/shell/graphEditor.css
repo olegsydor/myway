@@ -45,6 +45,13 @@
 .editor-list small { display:block; padding:8px 10px; }
 .editor-list .add-option { font-size:14px; color:#284e69; }
 .graph-editor .editor-notice { background:#edf2ec; border-radius:13px; padding:12px 14px; margin:10px 0 15px; line-height:1.48; }
+.graph-editor .item-added { position:relative; padding:8px 10px; margin:6px 0 10px; line-height:30px; }
+.item-added strong {
+  display:block; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; line-height:1.5; font-weight:500;
+}
+.item-added strong + span { display:block; margin-right:9em; }
+.item-added .item-actions { line-height:normal; position:absolute; right:6px; bottom:8px; display:flex; gap:3px; }
+.application-shell .graph-editor .item-actions button { min-height:30px; padding:4px 7px; }
 .graph-editor .editor-hint { background:#eef1eb; border-radius:12px; padding:13px 15px; font-size:14px; line-height:1.5; margin:17px 0; }
 .graph-editor dialog:not(.help-dialog) {
   background:#fffefa; border:1px solid #d4dcd8; border-radius:20px; color:#1e3543;

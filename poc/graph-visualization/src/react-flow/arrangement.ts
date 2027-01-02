@@ -73,14 +73,25 @@ export function moveCloser<T extends Card>(nodes:T[], source:number, target:numb
   const distance = Math.hypot(to.position.x-from.position.x,to.position.y-from.position.y)
   const dx = (size(from,"x")+size(to,"x"))/2+24
   if (distance<=dx) return {nodes,message:"Already nearby."}
-  for (const step of [0,-1,1,-2,2]) {
-    const dy = step*(size(to,"y")+24)
-    if (Math.hypot(dx,dy)>=distance) break
-    const position = {x:from.position.x+dx,y:from.position.y+dy}
+  const row = size(to,"y")+24
+  const column = size(to,"x")+24
+  // Prefer the original five slots. Expand in order of distance, above before below on ties.
+  const offsets = [0,-1,1,-2,2].map(step=>({x:dx,y:step*row}))
+  const extra = []
+  for (let i=0;i<5;i++) {
+    for (let j=-12;j<=12;j++) {
+      if (i===0 && Math.abs(j)<=2) continue
+      extra.push({x:dx+i*column,y:j*row})
+    }
+  }
+  extra.sort((a,b)=>Math.hypot(a.x,a.y)-Math.hypot(b.x,b.y))
+  for (const {x,y} of [...offsets,...extra]) {
+    if (Math.hypot(x,y)>=distance) continue
+    const position = {x:from.position.x+x,y:from.position.y+y}
     if (nodes.some(n=>n!==to && n!==from &&
         Math.abs(position.x-n.position.x)<(size(n,"x")+size(to,"x"))/2+24 &&
         Math.abs(position.y-n.position.y)<(size(n,"y")+size(to,"y"))/2+24)) continue
     return {nodes:nodes.map(n=>n===to ? {...n,position} : n)}
   }
-  return {nodes,message:"No free spot to the right. Nothing moved."}
+  return {nodes,message:"Couldn’t find a closer spot."}
 }

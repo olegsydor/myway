@@ -55,7 +55,7 @@ export function GraphEditor({ ref, session, graph, items, connections, reloadTyp
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [pair, setPair] = useState<Draft>()
-  const [last, setLast] = useState<number>()
+  const [last, setLast] = useState<{id:number; name:string}>()
   const [retry, setRetry] = useState<(() => Promise<void>) | null>(null)
   const pending = useRef(false)
   const end = useRef<End>(!original && base.from.id ? 'to' : 'from')
@@ -163,7 +163,6 @@ export function GraphEditor({ ref, session, graph, items, connections, reloadTyp
     setError('')
     setNotice('')
     if (!nested) setPair(undefined)
-    setLast(undefined)
     try {
       const input = nested ? { ...draft(graph,false), name:nested.name, type:nested.type } : data
       const edge = !nested && connection
@@ -203,8 +202,8 @@ export function GraphEditor({ ref, session, graph, items, connections, reloadTyp
             setBase(next)
             setData(next)
             if (connection) setPair(data)
-            setLast(created)
-            setNotice((created ? 'Item added · ' + data.name.trim() + '. ' : '') + (inDemo ? 'Saved in this tab only' : 'Saved across all layouts'))
+            if (created) setLast({id:created, name:data.name.trim()})
+            else setNotice(inDemo ? 'Saved in this tab only' : 'Saved across all layouts')
             root.current?.querySelector('.editor-body')?.scrollTo(0,0)
           }
         } catch {
@@ -232,6 +231,9 @@ export function GraphEditor({ ref, session, graph, items, connections, reloadTyp
       }}/>
   }
 
+  // The last confirmed pair belongs to the empty continuation form only.
+  const savedPair = dirty ? undefined : pair
+  const added = !error && last
   const issue = error && <div className="editor-error" tabIndex={-1} role="alert">{error}
     {retry && <button type="button" disabled={busy} onClick={()=>void retry()}>Retry refresh</button>}</div>
   const noTypes = <button type="button" onClick={reloadTypes}>Retry loading types</button>
@@ -245,10 +247,19 @@ export function GraphEditor({ ref, session, graph, items, connections, reloadTyp
       if (e.key==='Enter' && (e.repeat || e.nativeEvent.isComposing)) e.preventDefault()
     }}>
       <div className="editor-body">
-        {notice && <div className="editor-notice" role="status">{notice}
-          {last && <div className="editor-buttons">
-            <button type="button" className="outline" onClick={()=>guard(()=>finish(last))}>View item</button>
-            <button type="button" onClick={cancel}>Done</button></div>}</div>}
+        {notice && <div className="editor-notice" role="status">{notice}</div>}
+        {!connection && !original && <div className={added ? 'editor-notice item-added' : undefined}>
+          <div role="status" aria-atomic="true">
+            {added && <span key={added.id}>
+              <strong title={added.name}>Item added · {added.name}</strong>
+              <span>{inDemo ? 'Saved in this tab only' : 'Saved in all layouts'}</span>
+            </span>}
+          </div>
+          {added && <div className="item-actions">
+            <button type="button" disabled={locked} className="outline" onClick={()=>guard(()=>finish(added.id))}>View item</button>
+            <button type="button" disabled={locked} onClick={cancel}>Done</button>
+          </div>}
+        </div>}
         <fieldset disabled={locked}>
           {connection && !choosing && <>
             <h2 className="endpoints">{data.from.text} → {data.to.text}</h2>
@@ -260,11 +271,11 @@ export function GraphEditor({ ref, session, graph, items, connections, reloadTyp
             {picker('from')}{picker('to')}
             {data.from.id && data.from.id===data.to.id && <div role="alert">An item can’t connect to itself.</div>}
           </>}
-          {connection && (original || !pair) && <MoveCloser graph={graph} move={move} editing={!!original}
+          {connection && (original || !savedPair) && <MoveCloser graph={graph} move={move} editing={!!original}
             source={data.from.id} target={data.to.id}
             pending={!original || data.from.id!==base.from.id || data.to.id!==base.to.id}/>}
-          {connection && !original && pair && <MoveCloser graph={graph} move={move}
-            source={pair.from.id} target={pair.to.id}/>}
+          {connection && !original && savedPair && <MoveCloser graph={graph} move={move}
+            source={savedPair.from.id} target={savedPair.to.id}/>}
           {connection ? <EditorPicker label="Connection type" value={data.type} codes={codes} choose={(type: string)=>change({type})}/>
             : <ItemType value={data.type} codes={codes} change={type=>change({type})}/>}
           {incomplete && <div role="status">
