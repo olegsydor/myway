@@ -9,6 +9,8 @@ async function verify(page) {
   await page.route('**/api/**', route => { writes.push(route.request().method()); return route.abort() })
   await page.goto(new URL('/tests/browser/stage26.html',origin).href)
   await page.waitForSelector('[data-id=n-1]')
+  // Individual nodes can be visible before the startup camera is restored.
+  await page.locator('.react-flow-container').waitFor({state:'visible'})
   const key = code => page.keyboard.press(code)
   const button = name => page.getByRole('button',{name,exact:true}).last().click()
   const name = page.locator('[data-end=name]:visible')
