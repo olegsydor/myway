@@ -335,13 +335,17 @@
 .application-shell .layout-messages p[role="status"] { color: #284e69; }
 
 .application-shell .inspector h2 { font-size: 25px; margin-bottom: 12px; overflow-wrap: anywhere; }
-.application-shell .inspector .endpoints button {
-  display: inline; min-height: 0; padding: 0; border-radius: 4px;
-  white-space: normal; overflow-wrap: anywhere; text-align: left; font: inherit;
-}
-.application-shell .inspector .endpoints button:hover { text-decoration: underline; }
-.application-shell .inspector .connection-actions button { border: 1px solid #c6d0d0; }
-.connection-actions { justify-content: space-between; }
+.application-shell .connection-view h2 { font-size:31px; margin-bottom:18px; }
+.connection-view .inspector-top { padding:31px 16px 18px 28px; }
+.application-shell .connection-view .connection { padding:9px 4px; }
+.connection-view .connection span { min-width:0; overflow-wrap:anywhere; }
+.connection-view .connection small { line-height:1.55; }
+.connection-view hr { margin:21px 0; }
+.application-shell .connection-view .inspector-body > .actions button { padding-inline:7px; }
+.application-shell .connection-view .actions button,
+.application-shell .inspector .outlined-actions button { border:1px solid #c6d0d0; }
+.connection-view .actions + small { display:block; margin-top:-6px; }
+.outgoing-count { background:#eef1eb; border-radius:12px; padding:13px 15px; font-size:14px; line-height:1.5; margin:17px 0; }
 
 /* Layout commands share the inspector and the compact menu surface. */
 .application-shell .application-menu__surface .menu-hint {

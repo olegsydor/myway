@@ -1568,7 +1568,8 @@ return (
           setManualGroup({nodeIds:new Set(activeBranch.nodeIds)});
           setBranchSelection(null);
         } : undefined}/> : panel.context === "details" && connectionDetail ?
-        <ConnectionDetails move={move} key={"edge-"+connectionDetail.id} graph={graphData} edge={connectionDetail}
+        <ConnectionDetails move={move} graph={graphData} edge={connectionDetail}
+          hiddenEdges={visibility.hiddenEdges} navigate={showConnection}
           close={closePanel} edit={()=>editRecord(connectionDetail)}
           back={back} paths={()=>openPaths()} select={showItem}
           remove={()=>deletion.open({kind:"edge",id:connectionDetail.id})}/>
