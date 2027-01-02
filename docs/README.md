@@ -29,7 +29,9 @@
 
 02.01.2027 Product Owner остаточно прийняв **CP10.2B · UX Polish разом з Amendment №01 v2**. [Закриття та база для CP10.3](stages/stage-26/cp10-2b-closure.md) · [ТЗ](stages/stage-26/cp10-2b-ux-polish-assignment.md) · [Amendment №01](stages/stage-26/cp10-2b-amendment-01.md) · [Звіт](stages/stage-26/cp10-2b-ux-polish-report.md).
 
-02.01.2027 Product Owner остаточно прийняв **CP10.3 · Final Regression** та особисто пройшов усі 10 кроків. [Фінальний звіт і база огляду](stages/stage-26/cp10-3-completion-report.md) · [Матриця v2](stages/stage-26/cp10-3-coverage-v2.tsv). Перехід до CP10.4 погоджено. Independent Review №005 ще не розпочато. Feature Freeze чинний. Готовність до приватного тестування потребує окремого рішення.
+02.01.2027 Product Owner остаточно прийняв **CP10.3 · Final Regression** та особисто пройшов усі 10 кроків. [Фінальний звіт і база огляду](stages/stage-26/cp10-3-completion-report.md) · [Матриця v2](stages/stage-26/cp10-3-coverage-v2.tsv).
+
+02.01.2027 **CP10.4 та CP10 закрито.** Product Owner прийняв [Independent Review №005](stages/stage-26/independent-review-005.md) з висновком **READY WITH CONDITIONS**. [Рішення й умови до запрошень](stages/stage-26/cp10-closure.md). Stage 26 триває. Feature Freeze чинний. CP11 не розпочато.
 
 ## Stage 25 · Дизайн прийнято 24.12.2026
 
