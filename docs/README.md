@@ -27,7 +27,9 @@
 
 01.01.2027 Product Owner прийняв CP10.1 · Integration Audit та погодив рекомендації PM. [Закриття та передача](stages/stage-26/cp10-1-closure.md) · [ТЗ](stages/stage-26/cp10-1-integration-audit-assignment.md) · [Звіт](stages/stage-26/cp10-1-integration-audit-report.md) · [Знахідки](stages/stage-26/cp10-1-findings.md) · [113 ID до виправлень](stages/stage-26/cp10-1-coverage.tsv). PO остаточно прийняв [CP10.2A разом з Amendment №01](stages/stage-26/cp10-2a-closure.md). [Звіт](stages/stage-26/cp10-2a-data-integrity-reliability-report.md).
 
-02.01.2027 Product Owner остаточно прийняв **CP10.2B · UX Polish разом з Amendment №01 v2**. [Закриття та база для CP10.3](stages/stage-26/cp10-2b-closure.md) · [ТЗ](stages/stage-26/cp10-2b-ux-polish-assignment.md) · [Amendment №01](stages/stage-26/cp10-2b-amendment-01.md) · [Звіт](stages/stage-26/cp10-2b-ux-polish-report.md). CP10.3 не розпочато. Feature Freeze чинний. Приватне тестування заблоковано до усунення критичних проблем.
+02.01.2027 Product Owner остаточно прийняв **CP10.2B · UX Polish разом з Amendment №01 v2**. [Закриття та база для CP10.3](stages/stage-26/cp10-2b-closure.md) · [ТЗ](stages/stage-26/cp10-2b-ux-polish-assignment.md) · [Amendment №01](stages/stage-26/cp10-2b-amendment-01.md) · [Звіт](stages/stage-26/cp10-2b-ux-polish-report.md).
+
+02.01.2027 Product Owner остаточно прийняв **CP10.3 · Final Regression** та особисто пройшов усі 10 кроків. [Фінальний звіт і база огляду](stages/stage-26/cp10-3-completion-report.md) · [Матриця v2](stages/stage-26/cp10-3-coverage-v2.tsv). Перехід до CP10.4 погоджено. Independent Review №005 ще не розпочато. Feature Freeze чинний. Готовність до приватного тестування потребує окремого рішення.
 
 ## Stage 25 · Дизайн прийнято 24.12.2026
 
